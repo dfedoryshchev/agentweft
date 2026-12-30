@@ -126,11 +126,15 @@ class Quiet(object):
             os.close(nowhere)
 
     def write(self, text):
+        # what is printed to no terminal ends in a log. an object printed as
+        # json is read by a program
+        shown = redact.kept_text(text, ".json" if text.startswith("{")
+                                 else ".txt")
         try:
-            return self.stream.write(text)
+            self.stream.write(shown)
         except OSError as e:
             self.let_go(e)
-            return len(text)
+        return len(text)
 
     def flush(self):
         try:
@@ -237,8 +241,8 @@ def call(prompt, timeout=None, cap=3, step="?", provider=None):
         reply = p.ask(prompt, timeout=timeout)
         for field in ("text", "detail"):
             said = getattr(reply, field, None)
-            if redact.redact(said) is not said:
-                setattr(reply, field, redact.redact(said))
+            if redact.keys(said) is not said:
+                setattr(reply, field, redact.keys(said))
         heard.append(reply)
         if reply:
             if getattr(reply, "ended", None):

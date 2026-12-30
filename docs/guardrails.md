@@ -909,7 +909,10 @@ there is saved under the run folder's `retro-put-back/` (a file's bytes, a
 link's target as `<name>.link`, a folder whole) and its line ends `what was
 there is saved in retro-put-back/<path>`, since another writer's change
 during the go reads the same as the retro's; when it cannot be saved, the
-path is not put back and its line says so. the runner hands the edit tools'
+path is not put back and its line says so. a secret the file sets a name to
+(`gates.md`) reads `<hidden>` in that copy and in `retro.patch`, which then
+does not apply to that line, and a file that may hold one anywhere is not
+copied: a line says so. the runner hands the edit tools'
 hook the paths the fence holds no copy of, and the folders git lists as one
 path and the links to a folder, so the retro's call is refused a write
 there before it is made. a put-back never writes or removes through a

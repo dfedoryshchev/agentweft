@@ -626,7 +626,7 @@ class Run(object):
             print("facts: the index does not say what each fact is: "
                   + type(e).__name__ + ": " + str(e))
         path = Path(folder) / factsread.INDEX
-        path.write_text(json.dumps(index, indent=1) + "\n", encoding="utf-8")
+        manifest.put(path, json.dumps(index, indent=1) + "\n")
         self.indexed = len(entries)
         return path
 

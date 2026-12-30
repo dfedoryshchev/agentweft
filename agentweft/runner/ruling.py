@@ -54,7 +54,7 @@ import os
 import re
 from pathlib import Path
 
-from agentweft.guardrails import specfiles
+from agentweft.guardrails import redact, specfiles
 from agentweft.guardrails.shellwrite import share_of
 from agentweft.orchestrate.decisions import FILE as RULINGS_FILE
 
@@ -738,6 +738,9 @@ def stood_at(workdir, rel, first, last, quote, start=None):
             lines, why = lines_of(workdir, rel, was[0], was[1], start)
             span = placed(lines, was[0], was[1], quote) \
                 if lines is not None else None
+    if span is None and quote and lines is not None and redact.HIDDEN in quote:
+        # an answer an earlier leg kept has a secret of the line hidden
+        span = placed([redact.redact(l) for l in lines], first, last, quote)
     return lines, why, span
 
 
@@ -2526,7 +2529,7 @@ def handed_line(d, rel, line, asked):
     if len(said[1]) != len(said[2]):
         return False
     have = path_of(rel).casefold()
-    return any(flat(kept) == flat(line)
+    return any(among(line, (flat(kept),))
                and path_of(cite.rpartition(":")[0]).casefold() == have
                for kept, cite in zip(said[1], said[2]))
 
@@ -2552,6 +2555,13 @@ def conflict_asked(output, workdir, start=None, ruled=None):
     return lines_asked(asked)
 
 
+def among(line, kept):
+    """whether the spec line `line` is one of `kept`, lines a leg's record
+    holds, where a secret the line says reads hidden."""
+    line = flat(line)
+    return line in kept or redact.redact(line) in kept
+
+
 def answers_lines(d, line, asked):
     """whether `d` is an `override:` answer, given with --answer, to a
     question the runner parked a leg on that named `line`. `asked` is {run
@@ -2560,7 +2570,7 @@ def answers_lines(d, line, asked):
     m = ASKED_IN.match(d.why)
     if not found or kind_of(found[1]) != OVERRIDE or not m:
         return False
-    return flat(line) in (asked or {}).get(m.group(1), ())
+    return among(line, (asked or {}).get(m.group(1), ()))
 
 
 def holds_line(d, line, asked):
@@ -2571,7 +2581,7 @@ def holds_line(d, line, asked):
     m = ASKED_IN.match(d.why)
     if not found or kind_of(found[1]) != REQUEST or not m:
         return False
-    return flat(line) in (asked or {}).get(m.group(1), ())
+    return among(line, (asked or {}).get(m.group(1), ()))
 
 
 def spec_line_ruled(decided, line, asked=None, rel=None, request="",

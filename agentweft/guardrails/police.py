@@ -1042,13 +1042,15 @@ def keep(folder, hits, read, steps, unread=0):
     nothing."""
     import json
 
+    from agentweft.guardrails import redact
+    from agentweft.runner import manifest
+
     if not hits and not read and not steps and not unread:
         return
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / KEPT).write_text(json.dumps(
+    manifest.put(folder / KEPT, json.dumps(redact.redacted(
         {"hits": list(hits), "read": [[s, t] for s, t in read],
-         "steps": steps, "unread": unread}, ensure_ascii=False),
-        encoding="utf-8")
+         "steps": steps, "unread": unread}), ensure_ascii=False))
 
 
 def add(folder, report, shadow):

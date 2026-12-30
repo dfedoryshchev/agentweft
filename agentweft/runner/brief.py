@@ -356,6 +356,13 @@ def token_lines(text, rel=None):
     return out
 
 
+def line_withheld(root, rel, lines, n):
+    """-> `withheld` for the file `rel`, or the same words where only its
+    line `n` of `lines` holds a secret (`token_lines`), "" for neither."""
+    return withheld(root, rel) or (
+        NOT_QUOTED if n in token_lines("\n".join(lines), rel) else "")
+
+
 def listed(target, loose):
     """whether `target` is one of the paths git did not track when `loose`
     was taken (`untracked`), is in a folder of them, or is outside the

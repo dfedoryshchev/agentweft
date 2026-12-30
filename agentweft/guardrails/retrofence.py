@@ -61,12 +61,13 @@ import stat
 import time
 from pathlib import Path
 
-from agentweft.guardrails import briefing, factsguard, retroedits
+from agentweft.guardrails import briefing, factsguard, redact, retroedits
 from agentweft.guardrails.shellwrite import JOURNAL_FILE, PRE
 from agentweft.guardrails.snapshot import (SKIP_DIRS, TEST_MODULE,
                                            TOOLING_DIRS, WHOLE_FILE, _git,
                                            is_runners, is_spec, is_test,
-                                           may_hold_secret)
+                                           may_hold_secret, secret_throughout,
+                                           secrets_in)
 from agentweft.mcp import preflight
 
 KEPT = "kept"
@@ -173,6 +174,7 @@ INSIDE = ("it was inside {}, which was put back as what it was, so it went"
           " with the folder")
 # under the run folder: what a put-back found before it overwrote or removed
 SAVED = "retro-put-back"
+NOT_COPIED = "(not copied: it may hold a secret)"
 NOT_SAVED = "what was there could not be saved first, so it was not put back: "
 TESTS_CHANGED = "running the tests the retro left changed {}"
 TOO_BIG = ("the place is too big for the fence to hold ({} MiB), so nothing"
@@ -683,12 +685,12 @@ def write_out(fenced, before, folder):
     if fenced.entries:
         folder.mkdir(parents=True, exist_ok=True)
         (folder / factsguard.EDITS_FILE).write_text(
-            json.dumps(entries_of(fenced), indent=1) + "\n",
+            json.dumps(redact.redacted(entries_of(fenced)), indent=1) + "\n",
             encoding="utf-8")
     text = patch_of(fenced, before) if before is not None else ""
     if not text:
         return None
-    (folder / PATCH).write_bytes(text.encode("utf-8"))
+    (folder / PATCH).write_bytes(redact.kept(text.encode("utf-8"), PATCH))
     return folder / PATCH
 
 
@@ -753,8 +755,24 @@ def mode_back(path, mode):
 def save(fenced, before, rel):
     """keep what is at `rel` now under the run folder's SAVED folder, before
     a put-back overwrites or removes it: a file's bytes, a link's target as
-    `<name>.link`, a folder whole. -> (the saved path from the run folder or
-    "", why it could not be saved or "")."""
+    `<name>.link`, a folder whole, each secret a file sets a name to hidden
+    in its copy, and a line in place of a file that may hold one anywhere.
+    -> (the saved path from the run folder or "", why it could not be saved
+    or "")."""
+
+    def copied(source, to, **_):
+        data = Path(source).read_bytes()
+        inside = Path(source).relative_to(before.place).as_posix()
+        if secret_throughout(before.place, inside, data):
+            data = (NOT_COPIED + "\n").encode("utf-8")
+        else:
+            for value in sorted(secrets_in(inside, data).values(), key=len,
+                                reverse=True):
+                data = data.replace(value.encode("utf-8"),
+                                    redact.HIDDEN.encode("utf-8"))
+        Path(to).write_bytes(data)
+        return to
+
     was = before.seen.get(rel) or Seen()
     path = before.place / rel
     now = look(path, hold=False)
@@ -773,9 +791,10 @@ def save(fenced, before, rel):
         elif now.kind == FOLDER:
             if dest.exists():
                 shutil.rmtree(str(dest))
-            shutil.copytree(str(path), str(dest), symlinks=True)
+            shutil.copytree(str(path), str(dest), symlinks=True,
+                            copy_function=copied)
         else:
-            shutil.copyfile(str(path), str(dest))
+            copied(path, dest)
     except OSError as e:
         return "", NOT_SAVED + type(e).__name__ + ": " + str(e)
     return name, ""

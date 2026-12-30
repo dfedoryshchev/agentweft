@@ -380,6 +380,7 @@ def last_seq(folder):
 def appended(path, data):
     """`data`, bytes, put at the end of `path` whole or not at all: a part a
     full disk took would run into the line written after it."""
+    data = redact.kept(data, path.name)
     with open(path, "ab", buffering=0) as f:
         end = f.seek(0, 2)
         try:
@@ -627,7 +628,8 @@ class Trail(object):
             done.written[chain.FIELD] = {
                 "prev": chain.head(self.lines)["head"],
                 "files": chain.kept(self.folder)}
-            text = redact.redact(json.dumps(done.written, ensure_ascii=False))
+            text = redact.kept_text(json.dumps(redact.redacted(
+                done.written), ensure_ascii=False), FILE)
             self.held = [h for h in self.held if h[0] is not done]
             try:
                 appended(self.folder / FILE, (text + "\n").encode("utf-8"))

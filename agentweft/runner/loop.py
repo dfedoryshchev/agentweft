@@ -892,7 +892,7 @@ def go(leg):
             run.gate_said.pop(step, None)
             step_dir = state.RUNS / run_id
             step_dir.mkdir(parents=True, exist_ok=True)
-            (step_dir / step).write_text(out.output, encoding="utf-8")
+            manifest.put(step_dir / step, out.output)
             wrote.add(step)
             run.wrote_tests(step)
             run.wrote_code(step)
@@ -1041,22 +1041,21 @@ def go(leg):
                 if unled == OBSERVE:
                     no_lead_seen(run, step)
                 entry.handoff = out.block
-                (step_dir / step).write_text(out.output, encoding="utf-8")
-                (step_dir / asked_file(step)).write_text(raw,
-                                                         encoding="utf-8")
+                manifest.put(step_dir / step, out.output)
+                manifest.put(step_dir / asked_file(step), raw)
                 if entry.file:
-                    (trail.folder / entry.file).write_text(out.output,
-                                                           encoding="utf-8")
+                    manifest.put(trail.folder / entry.file, out.output)
             said = run.asked(step, out) if honest else None
             run.held_park = None
             met = None
             if honest and not said and step == getattr(run, "lead", None):
                 again, met = consult.rung(run, step, out, given, trail)
                 if again is not out:
-                    (step_dir / (step[:-len(".md")] + ".before-consult.md")
-                     ).write_text(out.output, encoding="utf-8")
+                    manifest.put(step_dir / (step[:-len(".md")]
+                                             + ".before-consult.md"),
+                                 out.output)
                     out = again
-                    (step_dir / step).write_text(out.output, encoding="utf-8")
+                    manifest.put(step_dir / step, out.output)
                     entry.handoff = out.block
                     said = run.asked(step, out)
             own, own_asked = met if met is not None else (
@@ -1313,9 +1312,8 @@ def go(leg):
                 run.mutated = True
                 entry.gates = list(entry.gates) + [broke]
                 print("  " + repr(broke))
-                with open(step_dir / "gates.md", "a",
-                          encoding="utf-8") as gf:
-                    gf.write("## " + step + NEWLINE + repr(broke) + NEWLINE)
+                manifest.add(step_dir / "gates.md",
+                             "## " + step + NEWLINE + repr(broke) + NEWLINE)
             if survived:
                 writer = mutation.target(route, step)
                 print("small breaks of " + step + "'s code survive its tests,"
@@ -1337,10 +1335,8 @@ def go(leg):
             if proof and proof[0] is not None:
                 entry.gates = list(entry.gates) + [proof[0]]
                 print("  " + repr(proof[0]))
-                with open(step_dir / "gates.md", "a",
-                          encoding="utf-8") as gf:
-                    gf.write("## " + step + NEWLINE + repr(proof[0])
-                             + NEWLINE)
+                manifest.add(step_dir / "gates.md", "## " + step + NEWLINE
+                             + repr(proof[0]) + NEWLINE)
             elif proof:
                 print(step + " did not show the line already broken")
                 return stop(stops.PARKED, "needs a ruling: "
@@ -1551,9 +1547,7 @@ def go(leg):
                     nxt = route.next(named, EMPTY)
                 if kept:
                     print(kept)
-                    with open(step_dir / "gates.md", "a",
-                              encoding="utf-8") as gf:
-                        gf.write(kept + NEWLINE)
+                    manifest.add(step_dir / "gates.md", kept + NEWLINE)
             if step in before:
                 entry.changed = before[step] != snapshot.fingerprint(
                     run.workdir, own=state.RUNS)
@@ -1580,8 +1574,8 @@ def go(leg):
             entry = trail.open(RUNNER, [], run.provider, came_from, calls=0)
             entry.gates = [broken]
             print("  " + repr(broken))
-            with open(folder / "gates.md", "a", encoding="utf-8") as gf:
-                gf.write("## " + RUNNER + NEWLINE + repr(broken) + NEWLINE)
+            manifest.add(folder / "gates.md",
+                         "## " + RUNNER + NEWLINE + repr(broken) + NEWLINE)
             trail.close(entry, "ok", planned=False)
         if unfixed:
             print("no test of the run shows a sibling mark broken")

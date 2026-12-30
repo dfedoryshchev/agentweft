@@ -1,13 +1,15 @@
-"""a provider key never reaches a file the run writes.
+"""a provider key or a secret of the place never reaches a file the run writes.
 
 an answer, a gate's output or a provider's error can quote one: a model that
 printed its environment, a test that echoed it, a cli that named the key it
 was refused with. whatever writes a recording or the run's record passes its
-text through here first.
+text through here as it writes it, and what the runner itself reads and
+compares stays as it was said: `keys` alone goes over an answer as it is taken.
 """
 import json
 import re
 import threading
+from xml.sax.saxutils import escape
 
 # the key prefix and at least a few of its characters, so the bare prefix in
 # prose is left alone
@@ -23,33 +25,58 @@ SHORTEST = 20
 # a line break an error or a wrapped line puts inside a key, with the indent
 # after it: as it is, or as the two letters a json text spells it with
 BREAK = r"(?:(?:\r?\n|(?:\\r)?\\n)[ \t]*)?"
-# the secrets the files that were uncommitted as the run started write out on
-# a line of their own (`secretline`)
-WRITTEN = set()
+# {secret: (the file of the place that sets a name to it, the name, which one
+# of that name)} for the files git does not have as the run started
+# (`secretline`)
+WRITTEN = {}
 HIDDEN = "<hidden>"
 # with a digit or a sign in it, a value this long is no word of the language
 ODD = re.compile(r"(?=.*[A-Za-z])(?=.*[^A-Za-z_\-]).{8,}", re.S)
+# the files of a run's folder that hold its task and its goal
+ASKED = ("task.md", "goal.md")
+# the start of a test's id, which a later leg finds the test by
+IN_ID = re.compile(r"\.\w+::[^\n\"]*\Z")
 lock = threading.Lock()
 
 
-def written(value):
-    """remembers `value`, a secret a file of the place writes out, so it is
-    hidden wherever it shows up later, as it is and as a json text spells
-    it. one that may be a word is left: it would be blanked out of every
-    line that says it."""
+def written(value, where=("", "", 1)):
+    """remembers `value`, a secret a file of the place writes out (`where`,
+    as WRITTEN has it), so it is hidden wherever it shows up later. one that
+    may be a word is left: it would be blanked out of every line that says
+    it."""
     if ODD.fullmatch(value):
         with lock:
-            WRITTEN.update((value, json.dumps(value)[1:-1]))
+            WRITTEN.setdefault(value, tuple(where))
+
+
+def spelt(value):
+    """-> every way a file of the run spells `value`: as it is, in json, in
+    json inside json, and in xml."""
+    out = [value]
+    for ascii_only in (True, False):
+        once = json.dumps(value, ensure_ascii=ascii_only)[1:-1]
+        out += [once, json.dumps(once, ensure_ascii=ascii_only)[1:-1]]
+    marks = {'"': "&quot;"}
+    out += [escape(value), escape(value, marks),
+            escape(value, dict(marks, **{"'": "&#x27;"})),
+            escape(value, dict(marks, **{"'": "&apos;"}))]
+    return list(dict.fromkeys(out))
 
 
 def unwritten(text, said=lambda value: HIDDEN):
-    """-> `text` with each value `written` remembers replaced by what `said`
-    gives for it."""
+    """-> `text` with each value `written` remembers, in every spelling of it,
+    replaced by what `said` gives for it, but for one inside a test's id."""
     with lock:
-        values = sorted(WRITTEN, key=len, reverse=True)
-    for value in values:
-        if value in text:
-            text = text.replace(value, said(value))
+        values = sorted(((s, v) for v in WRITTEN for s in spelt(v)),
+                        key=lambda p: len(p[0]), reverse=True)
+    for spelling, value in values:
+        if spelling in text:
+            parts = text.split(spelling)
+            text = parts[0]
+            for part in parts[1:]:
+                line = text[-300:].rpartition("\n")[2].rpartition(" ")[2]
+                text += (spelling if IN_ID.search(line) else said(value)) \
+                    + part
     return text
 
 
@@ -61,11 +88,10 @@ def handed(value):
             HANDED.add(value)
 
 
-def redact(text, said=lambda key: SAID):
+def keys(text, said=lambda key: SAID):
     """-> text with every provider key in it replaced by what `said` gives
-    for it, a handed one also where line breaks cut it, and every secret a
-    file of the place wrote out hidden (`written`); anything that is not
-    text, or text with neither in it, is handed back as it came."""
+    for it, a handed one also where line breaks cut it; anything that is not
+    text, or text with no key in it, is handed back as it came."""
     if not isinstance(text, str):
         return text
     with lock:
@@ -82,16 +108,50 @@ def redact(text, said=lambda key: SAID):
     for value in values:
         if value in out:
             out = out.replace(value, said(value))
-    out = unwritten(out)
     return text if out == text else out
 
 
-def redacted(value):
+def redact(text):
+    """-> text as a record keeps it: no provider key (`keys`), no secret a
+    file of the place writes out (`written`), and none a name in it is set to
+    (`secretline`); handed back as it came when it holds none."""
+    from agentweft.guardrails import secretline
+
+    if not isinstance(text, str):
+        return text
+    out = unwritten(keys(text))
+    for _, a, b in sorted(secretline.found(out, plain=True), reverse=True,
+                          key=lambda f: f[1]):
+        out = out[:a] + HIDDEN + out[b:]
+    return text if out == text else out
+
+
+def redacted(value, by=redact):
     """-> value with every string inside it, at any depth, redacted."""
     if isinstance(value, str):
-        return redact(value)
+        return by(value)
     if isinstance(value, dict):
-        return {k: redacted(v) for k, v in value.items()}
+        return {k: redacted(v, by) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
-        return type(value)(redacted(v) for v in value)
+        return type(value)(redacted(v, by) for v in value)
     return value
+
+
+def kept_text(text, name):
+    """-> `text` as the file `name` of a run's folder takes it: a page for a
+    person with all of `redact`, a file a program reads back with its text as
+    it is but for the keys and the secrets the place writes out, whose marks
+    break no json. what the person asked for stays as it was typed (ASKED):
+    a later leg works on it."""
+    if name in ASKED:
+        return text
+    return redact(text) if name.endswith((".md", ".txt", ".patch")) \
+        else unwritten(keys(text))
+
+
+def kept(data, name):
+    """-> `kept_text` of bytes; those that are no text as they came."""
+    try:
+        return kept_text(data.decode("utf-8"), name).encode("utf-8")
+    except ValueError:
+        return data

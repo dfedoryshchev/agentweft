@@ -158,7 +158,7 @@ def named(root, changed, names=(), own=None, docs=DOCS, chars=CHARS,
     a file that may hold a credential is named and never quoted
     (`brief.withheld`); one named so itself is no doc (`place_refusal`).
     every doc left out at the cap goes on the list `cut`, when given one."""
-    from agentweft.runner.brief import withheld
+    from agentweft.runner.brief import NOT_QUOTED, token_lines, withheld
 
     root = Path(root)
     terms = []
@@ -193,8 +193,9 @@ def named(root, changed, names=(), own=None, docs=DOCS, chars=CHARS,
         block = ["- " + rel + (" (instruction file)" if is_instruction(rel)
                                else "") + " names " + ", ".join(said) + ":"]
         kept_back = withheld(root, rel)
+        held = token_lines("\n".join(lines), rel)
         block.extend("  " + rel + ":" + str(n) + ": " + (
-            kept_back if kept_back
+            kept_back or NOT_QUOTED if kept_back or n in held
             else ON_MACHINE if near and factsguard.machine_path(l)
             else l.strip()[:LINE]) for n, l in hits)
         size = sum(len(b) + 1 for b in block)

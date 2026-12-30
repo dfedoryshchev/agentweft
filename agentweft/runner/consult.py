@@ -31,7 +31,7 @@ import re
 from agentweft.flow.spec import OFF_ROUTE
 
 from . import goal, lead, ruling, stops, trace
-from .brief import withheld
+from .brief import line_withheld
 from .handoff import RULED_ON
 
 ROLES = OFF_ROUTE
@@ -168,7 +168,7 @@ def brief(run, role, what, asked, rec, cites):
                                    first, start)
         if lines and len(lines) >= first:
             shown.append("- " + cite + " " + (
-                withheld(run.workdir, ruling.path_of(rel))
+                line_withheld(run.workdir, ruling.path_of(rel), lines, first)
                 or '"' + lines[first - 1].strip() + '"'))
     rulings_now = run.rulings() if callable(getattr(run, "rulings", None)) \
         else []

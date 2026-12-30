@@ -279,7 +279,9 @@ class Plan(object):
         return "\n".join(out) + "\n"
 
     def write(self, folder):
-        (folder / FILE).write_text(self.text(), encoding="utf-8")
+        from agentweft.runner import manifest
+
+        manifest.put(folder / FILE, self.text())
 
     def warning(self):
         """-> the line printed before any call, "" when the plan fits."""

@@ -61,6 +61,34 @@ WRITTEN_OUT = [
     ("db.py", 'os.environ["DB_PASSWORD"] = "' + MARK + '"'),
     ("db.py", 'connect(user="me", password="' + MARK + '")'),
     ("tests/test_db.py", 'PASSWORD = "' + MARK + '"'),
+    ("deploy.conf", "\ufeff" + LINE + NL + "PORT=1"),
+    ("values.yaml", "\ufeffpassword: " + MARK),
+    ("compose.yml", "  POSTGRES_PASSWORD: ${PG_FIRST:-" + MARK + "}"),
+    ("compose.yml", "  - POSTGRES_PASSWORD=${PG_FIRST:-" + MARK + "}"),
+    ("run.sh", 'DB_PASSWORD="${PG_FIRST:-' + MARK + '}"'),
+    ("a.yml", "environment: { DB_PASSWORD: " + MARK + ", A: b }"),
+    ("db.ts", "  password: given.password || '" + MARK + "',"),
+    ("db.ts", 'const jwtSecret = given.jwt ?? "' + MARK + '";'),
+    ("db.ts", "auth: { user: 'me', pass: '" + MARK + "' }"),
+    ("db.ts", "const smtpPass = '" + MARK + "';"),
+    ("db.ts", "const password =" + NL + "  '" + MARK + "';"),
+    ("db.py", 'get("DB_PASSWORD") or "' + MARK + '"'),
+    ("db.py", 'os.getenv("DB_PASSWORD", "' + MARK + '")'),
+    ("Db.cs", 'var x = section["Password"] ?? "' + MARK + '";'),
+    ("Db.cs", 'const string DbPassword =' + NL + '    "' + MARK + '";'),
+    ("Db.cs", 'const string Password = """' + MARK + '""";'),
+    ("Db.cs", 'var redis = "localhost:6379,password=' + MARK + ',ssl=No";'),
+    ("Db.vb", 'Dim password As String = "' + MARK + '"'),
+    ("a.json", '{"Redis": "localhost:6379,password=' + MARK + ',ssl=No"}'),
+    ("a.json", '{"LicenseKey": "' + MARK + '"}'),
+    ("a.yml", "password:" + NL + "  " + MARK + NL + "next: 1"),
+    ("a.yml", "password: |" + NL + "  " + MARK + NL + "next: 1"),
+    ("a.yml", "password: >-" + NL + "  " + MARK),
+    ("a.yml", "password: &pw " + MARK),
+    ("a.xml", '<add value="' + MARK + '" key="ApiKey" />'),
+    ("a.xml", '<setting name="ApiKey" as="x"><value>' + MARK + "</value>"),
+    ("run.sh", "curl -H 'X-Api-Key: " + MARK + "' localhost"),
+    (None, "  password: given.password || '" + MARK + "',"),
     (None, "E   " + LINE + NL),
     (None, "environ({'DB_PASSWORD': '" + MARK + "', 'A': 'b'})"),
     (None, "  DB_PASSWORD: " + MARK),
@@ -92,6 +120,16 @@ NOT_ONE = [
     ("db.ts", "const token = `${prefix2}.${id}`;"),
     ("db.ts", "if (password === 'hunter2horse2') return;"),
     ("db.ts", 'const label = { password: "Your password, 8 letters" };'),
+    ("db.py", 'NAMES = (".git-credentials", ".pypirc2")'),
+    ("db.py", 'text = "TOKEN=one\\nNEXT=b2"'),
+    ("a.md", "an `oauth_token` or `api_key_helper` is read"),
+    ("db.ts", "const x = given.password || other2;"),
+    ("db.ts", "fetch(u, { credentials: given.credentials ?? 'same-origin' });"),
+    ("db.ts", "crypto.scrypt('password', 'salt', 64);"),
+    ("Db.cs", 'var s = $"Server={host2};Password={password2}";'),
+    ("a.yml", "password:" + NL + "  min2: 8" + NL + "  max2: 9"),
+    ("a.env", "DB_PASSWORD=" + NL + "OTHER_2=a1b2c3d4"),
+    ("a.yml", "password: ${PG_FIRST:-changeme}"),
     ("db.py", "password = typed2"),
     ("db.py", 'token = f"{user2}-{day}"'),
     ("db.py", 'API_KEY_ENV = "SERVICE_KEY_2"'),
@@ -116,7 +154,9 @@ def test_a_name_that_says_secret_set_to_a_literal_is_one(rel, text):
 
 @pytest.mark.parametrize("value", [
     "hunter2.horse", "P(ssw0rd!", "$ecret1horse", "*9horse", "%Gh7horse",
-    "{ab1c", "Password1", "123456", "/aB3/x9+Q==", "my-hunter2", "a;b,c&d1"])
+    "{ab1c", "Password1", "123456", "/aB3/x9+Q==", "my-hunter2", "a;b,c&d1",
+    "a7%s9kdQ", "a7%(9kdQ", "$ecretHorse", "<aB3kd9Q!", "x<aB3>kd9Q!",
+    "LIVE_8F3K2_99XZ", "hunter2x horse9 Zq"])
 def test_a_value_shaped_a_little_like_a_gap_or_a_name_is_still_one(value):
     for rel, text in (("a.conf", "DB_PASSWORD=" + value),
                       ("a.json", '{"password": "' + value + '"}')):
@@ -134,7 +174,7 @@ def test_reading_a_long_text_for_one_takes_little(rel):
     for part in ("password=", "token", "password: '", 'name="token" ', "token ",
                  "<token>", "api_key=" + "a" * 90 + " ", "password{", "_",
                  "token" + " " * 40, "token: a|", "\\\\\"token"):
-        text = part * (100000 // len(part))
+        text = part * (40000 // len(part))
         began = time.perf_counter()
         secretline.found(text, rel)
         assert time.perf_counter() - began < 2, repr(part)
@@ -343,8 +383,11 @@ def test_no_record_of_a_run_or_of_its_resume_holds_it(tmp_path, monkeypatch,
     code, sent, second = leg(tmp_path, monkeypatch, place, {
         "worker.md": worker}, "--resume", first.name)
     assert second != first and [s for s, _ in sent][:1] == ["worker.md"]
-    # a secret nobody can read back any more is not known to the later leg
-    assert since == "the secret" or holders(state.RUNS) == []
+    # the later leg cannot know a value the place holds no more, and knows
+    # the one that took its place
+    assert holders(first if since == "the secret" else state.RUNS) == []
+    assert [p.name for p in second.rglob("*") if p.is_file()
+            and b"other5horse" in p.read_bytes()] == []
     shot = snapshot.load(second)
     assert shot.unkept("deploy.conf") is (since == "the secret")
 

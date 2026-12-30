@@ -124,4 +124,4 @@ def text(seq, step, task, sessions, found):
     line = {"seq": seq, "step": step, "task": task,
             "sessions": sorted(sessions)}
     line.update(found)
-    return redact.redact(json.dumps(line, ensure_ascii=False)) + "\n"
+    return json.dumps(redact.redacted(line), ensure_ascii=False) + "\n"

@@ -5,7 +5,7 @@ import re
 import sys
 import time
 
-from agentweft.guardrails import factsguard, promises
+from agentweft.guardrails import factsguard, promises, redact
 
 from .config import steps
 from .gating import NEWLINE
@@ -56,7 +56,7 @@ def journal(flow_name, status, started, run=None, cause=None, spend=None,
     `ticks` is `time.monotonic()` at the run's start; the seconds are read
     from it, as a wall clock set back while the run went would print them
     below zero. `started` stays the line's stamp."""
-    from .manifest import after_cut
+    from .manifest import add, after_cut
 
     if ticks is None:
         secs = int((datetime.datetime.now() - started).total_seconds())
@@ -68,8 +68,7 @@ def journal(flow_name, status, started, run=None, cause=None, spend=None,
     runs.mkdir(parents=True, exist_ok=True)
     path = runs / "journal.md"
     unlinked(path)
-    with open(path, "a", encoding="utf-8") as f:
-        f.write(after_cut(path) + text + NEWLINE)
+    add(path, after_cut(path) + text + NEWLINE)
 
 
 def unlinked(path):
@@ -281,7 +280,7 @@ def finish(flow, fm, run, out, started, run_id, pick_up, leave, record=None,
             path = path.with_name(stem + "-" + str(int(n) + 1) + ".md")
             continue
         break
-    f.write(shown)
+    f.write(redact.redact(shown))
     f.close()
     print("saved " + str(path) + " (run " + (origin or run_id) + ")")
 

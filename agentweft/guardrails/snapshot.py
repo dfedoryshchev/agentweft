@@ -347,6 +347,8 @@ def is_tooling(path):
             or any(p in TOOLING_DIRS for p in parts[:-1]))
 
 
+# no settings file a person writes is longer
+SETTINGS_MOST = 1 << 20
 NOT_KEPT = ("changed since the run started, and its text then was not kept:"
             " it may hold a secret")
 
@@ -404,12 +406,26 @@ def text_of(data):
     return data.decode("utf-8", "replace")
 
 
-def secrets_in(rel, data):
+def names_set(rel, data):
     """-> {(name, which one): secret} for each name the file `rel`, holding
     `data`, sets to a secret written out (`secretline.values`)."""
     from agentweft.guardrails import secretline
 
     return secretline.values(text_of(data), rel, is_test(rel))
+
+
+def secrets_in(rel, data):
+    """-> `names_set`, and each secret another file of the place sets a name
+    to (`redact.WRITTEN`) that stands in `data` too, however it is spelt
+    there: {(that file, name, which one, which spelling): secret}."""
+    from agentweft.guardrails import redact
+
+    out, said = names_set(rel, data), text_of(data)
+    for value, where in list(redact.WRITTEN.items()):
+        if value not in out.values():
+            out.update((where + (n,), spelling) for n, spelling in enumerate(
+                redact.spelt(value)) if spelling in said)
+    return out
 
 
 def may_hold_secret(root, rel, data):
@@ -510,6 +526,7 @@ class Snapshot(object):
                 self.loose[rel] = _read(self.root / rel)
         for rel, data in self.loose.items():
             self._hide(rel, data)
+        self._hide_ignored()
 
     def _hide(self, rel, data):
         """have the record hide each secret a loose file sets a name to,
@@ -518,8 +535,33 @@ class Snapshot(object):
         from agentweft.guardrails import redact
 
         if isinstance(data, bytes) and not is_test(rel):
-            for value in secrets_in(rel, data).values():
-                redact.written(value)
+            for (name, n), value in names_set(rel, data).items():
+                redact.written(value, (rel, name, n))
+
+    def _hide_ignored(self):
+        """`_hide` for the settings files git is told to ignore, which hold
+        the live ones most often, and outside git for every settings file.
+        none of their bytes is kept, and a folder ignored whole is not looked
+        into."""
+        from agentweft.guardrails import secretline
+        from agentweft.runner import brief
+
+        said = (_git(self.place, "ls-files", "-z", "--full-name", "--others",
+                     "--ignored", "--exclude-standard", "--directory", "--",
+                     ".") or "").split("\0") if self.ingit else self.files()
+        for rel in said:
+            if not rel or rel.endswith("/") or self._mine(rel) or not (
+                    secretline.kind_of(rel) in ("lined", "config")
+                    or rel.lower().endswith((".json", ".toml", ".tfvars"))
+                    or brief.names_secret(rel)):
+                continue
+            path = self.root / rel
+            try:
+                if path.stat().st_size > SETTINGS_MOST:
+                    continue
+            except OSError:
+                continue
+            self._hide(rel, _read(path))
 
     def _mine(self, rel):
         return bool(self.own) and rel.startswith(self.own)
@@ -649,23 +691,38 @@ class Snapshot(object):
                 said.get("around"), said.get("cut")))
         else:
             data = base64.b64decode(said)
-        self._hide(rel, data)
+        self._hide(rel, data if isinstance(data, bytes)
+                   else _read(self.root / rel) if self.root else None)
         return data
 
     def _made_again(self, rel, unkept, now):
         """-> the bytes of a file kept as the text around its secrets, with
-        the secrets the file sets the same names to now, `now`, or did in the
+        the secrets the file, or the one a secret of it came from, sets the
+        same names to now (`now` is the file's own bytes), or did in the
         start commit; None when that is not what was hashed, so a secret
         nobody has any more is never guessed at."""
-        from agentweft.guardrails import secretline
+        from agentweft.guardrails import redact, secretline
 
         if unkept.around is None or unkept.back is not None:
             return unkept.back
         pieces = [base64.b64decode(p).decode("utf-8") for p in unkept.around]
-        committed = _git(self.root, "show", self.start + ":" + rel,
-                         text=False) if self.start else None
-        now, then = (secrets_in(rel, d) if d is not None else {}
-                     for d in (now, committed))
+
+        def committed(name):
+            return _git(self.root, "show", self.start + ":" + name,
+                        text=False) if self.start else None
+
+        def held_by(own, read):
+            out = names_set(rel, own) if own is not None else {}
+            for name in set(k[0] for k in unkept.cut if len(k) == 4):
+                data = read(name)
+                for key, value in (names_set(name, data) if data is not None
+                                   else {}).items():
+                    out.update(((name,) + key + (n,), spelling) for n, spelling
+                               in enumerate(redact.spelt(value)))
+            return out
+
+        now = held_by(now, lambda name: _read(self.root / name))
+        then = held_by(committed(rel), committed)
         for held in (now, then, {**then, **now}):
             text = secretline.filled(pieces, unkept.cut, held)
             if text is not None and _sha(text.encode("utf-8")) == unkept.sha:
@@ -1003,6 +1060,8 @@ def load(folder):
                             if not shot.runners(rel))
         shot.loose = dict((rel, shot._from_disk(rel, said))
                           for rel, said in (data.get("loose") or {}).items())
+        if shot.root is not None:
+            shot._hide_ignored()
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
     return shot

@@ -872,12 +872,12 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
     told = done.said()
     edited = fenced.lines()
     if not why:
-        (folder / FILE).write_text(
+        manifest.put(
+            folder / FILE,
             (said if not told else said.rstrip("\n") + "\n" + "\n"
              + upkeep.DONE_HEAD + "\n\n" + "\n".join(told) + "\n")
             + ("" if not edited else "\n" + EDITS_HEAD + "\n\n"
-               + "\n".join(edited) + "\n"),
-            encoding="utf-8")
+               + "\n".join(edited) + "\n"))
     for line in told:
         print("facts: " + line[2:])
     for line in edited:
@@ -1457,8 +1457,8 @@ def policed(run, used, tried, text, folder):
               " did with its tools was not checked")
     if not seen.hits:
         return line, None
-    with open(folder / police.FILE, "a", encoding="utf-8") as f:
-        f.write("## " + STEP + "\n" + police.as_note([seen]))
+    manifest.add(folder / police.FILE,
+                 "## " + STEP + "\n" + police.as_note([seen]))
     if mode == police.SHADOW:
         for hit in police.hit_lines([seen]):
             print("police (shadow): " + hit)

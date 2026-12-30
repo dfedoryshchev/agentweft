@@ -11,7 +11,8 @@ from agentweft.guardrails.gates.redfirst_gate import said_of
 from agentweft.guardrails.gates.redtest_gate import as_ids
 from agentweft.mcp import context, preflight
 
-from . import cachelife, commits, leftred, ruling, stops, undone, wrongtest
+from . import (cachelife, commits, leftred, manifest, ruling, stops, undone,
+               wrongtest)
 from .handoff import without
 
 NEWLINE = chr(10)
@@ -128,8 +129,8 @@ def off_task(run, step, folder=None):
         return ""
     if folder is not None:
         folder.mkdir(parents=True, exist_ok=True)
-        with open(folder / police.FILE, "a", encoding="utf-8") as f:
-            f.write("## " + step + NEWLINE + police.as_note(hit))
+        manifest.add(folder / police.FILE,
+                     "## " + step + NEWLINE + police.as_note(hit))
     if shadow:
         said = police.hit_lines(hit)
         run.shadowed.extend(said)
@@ -162,8 +163,7 @@ def held_after_stop(run, left, folder):
     said = run.kept.check(leftred.RAN)
     if not said:
         return left
-    with open(folder / "why.md", "a", encoding="utf-8") as f:
-        f.write(said + NEWLINE)
+    manifest.add(folder / "why.md", said + NEWLINE)
     return dict(left, forged=said)
 
 
@@ -486,7 +486,7 @@ def check_step(run, route, step, out, run_dir=None):
                 (Path(run_dir) / step).is_file():
             # a later leg reads the step back from this file and holds it to
             # the digest of what was handed on, which is this text
-            (Path(run_dir) / step).write_text(named, encoding="utf-8")
+            manifest.put(Path(run_dir) / step, named)
         out.output = named
         if isinstance(getattr(run, "produced", None), dict) \
                 and step in run.produced:
@@ -498,12 +498,9 @@ def check_step(run, route, step, out, run_dir=None):
         run.proven[step] = shown(step, results, out.output)
     if run_dir is not None:
         run_dir.mkdir(parents=True, exist_ok=True)
-        with open(run_dir / "gates.md", "a", encoding="utf-8") as gf:
-            gf.write("## " + step + NEWLINE)
-            for r in results:
-                gf.write(repr(r) + NEWLINE)
-            if not results:
-                gf.write("no gates" + NEWLINE)
+        manifest.add(run_dir / "gates.md", NEWLINE.join(
+            ["## " + step] + ([repr(r) for r in results] or ["no gates"])
+            + [""]))
     failed = [r for r in results if not r.ok]
     if failed:
         return failed[0].gate, ""
@@ -536,8 +533,8 @@ def proof_seen(run, step, folder=None):
     r.would = would
     print("  " + repr(r))
     if folder is not None:
-        with open(Path(folder) / "gates.md", "a", encoding="utf-8") as gf:
-            gf.write("## " + step + NEWLINE + repr(r) + NEWLINE)
+        manifest.add(Path(folder) / "gates.md",
+                     "## " + step + NEWLINE + repr(r) + NEWLINE)
     return r
 
 
@@ -853,6 +850,5 @@ def boundary_note(run, step, output, folder):
     if folder is None:
         return
     folder.mkdir(parents=True, exist_ok=True)
-    with open(folder / "boundary.md", "a", encoding="utf-8") as bf:
-        bf.write("## " + step + "\n")
-        bf.write(boundary.as_note(crossed))
+    manifest.add(folder / "boundary.md",
+                 "## " + step + "\n" + boundary.as_note(crossed))

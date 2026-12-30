@@ -541,7 +541,7 @@ def runs_and_state_of_its_own(tmp_path, monkeypatch):
     monkeypatch.setattr(state, "STATE", tmp_path / "state.json")
     # a value one test's key file handed would be redacted in the next test
     monkeypatch.setattr(redact, "HANDED", set(), raising=False)
-    monkeypatch.setattr(redact, "WRITTEN", set(), raising=False)
+    monkeypatch.setattr(redact, "WRITTEN", {}, raising=False)
     # nor the key file the machine's own environment names, nor the
     # operator's own connectors file
     monkeypatch.delenv("AGENTWEFT_KEY_FILE", raising=False)

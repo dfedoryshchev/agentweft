@@ -1594,8 +1594,9 @@ class Store(object):
         account = {"found": self.found, "written": self.written,
                    "refused": [{"scope": p.get("scope"), "why": why}
                                for p, why in self.refused]}
-        (self.folder / FILE).write_text(json.dumps(account, indent=2) + "\n",
-                                        encoding="utf-8")
+        from agentweft.runner import manifest
+
+        manifest.put(self.folder / FILE, json.dumps(account, indent=2) + "\n")
 
 
 def store_files(root):

@@ -157,17 +157,18 @@ def hidden(text):
         return text
     keys = Marks(text, redact.SAID, redact.SAID + "<%d>")
     values = Marks(text, HIDDEN, "<hidden %d>")
-    out = redact.redact(redact.unwritten(text, values.of), keys.of)
+    out = redact.keys(redact.unwritten(text, values.of), keys.of)
     for pattern in (URL_PASSWORD, BEARER):
         out = pattern.sub(lambda m: m.group(1) + values.of(m.group(2)), out)
-    for _, a, b in reversed(secretline.found(out, plain=True)):
+    for _, a, b in sorted(secretline.found(out, plain=True), reverse=True,
+                          key=lambda f: f[1]):
         out = out[:a] + values.of(out[a:b]) + out[b:]
     out = values.in_order(keys.in_order(out))
     return text if out == text else out
 
 
 def capped(text):
-    data = hidden(text or "").encode("utf-8")
+    data = hidden((text or "")[:2 * CAP]).encode("utf-8")
     if len(data) <= CAP:
         return data
     return data[:CAP].decode("utf-8", errors="ignore").encode("utf-8") \

@@ -19,7 +19,7 @@ import sys
 import threading
 from pathlib import Path
 
-from agentweft.guardrails.redact import redacted
+from agentweft.guardrails.redact import keys, redacted, unwritten
 from agentweft.providers.base import Life, Provider, Reply, Usage, unserved
 from agentweft.providers.fake_provider import write_into
 
@@ -162,7 +162,8 @@ def kept(reply):
         out["again"] = reply.again
     if getattr(reply, "again_first", 0):
         out["again_first"] = reply.again_first
-    return redacted(out)
+    # an answer is replayed as it was given, so its shapes are left alone
+    return redacted(out, lambda text: unwritten(keys(text)))
 
 
 def reply_of(call):

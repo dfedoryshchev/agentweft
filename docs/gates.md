@@ -547,13 +547,21 @@ reads `<hidden 2>`, the third `<hidden 3>`, and the same value the same number,
 so a test that wanted one token and got another still shows that they differ (a
 second provider key reads `sk-ant-REDACTED<2>`). a number says nothing of a
 value, and nothing across two texts. a test's own id is kept as it is, since
-a later leg finds the test by it. a secret a name is set to
-(`DB_PASSWORD=...`, below) is hidden there too, and so, in every line of the
-record, is one that a file uncommitted as the run started sets a name to,
-wherever a test or a step says it and with no name by it: one of eight
-characters or more with a digit or a sign in it, and none of a test file. a
-shorter one, one of letters alone, and any other secret a test prints with no
-name by it are kept as printed. a place's
+a later leg finds the test by it. in everything a run writes to its folder,
+and in what it prints to anything but a terminal, two more are hidden as they
+are written, never in what the runner compares:
+- a secret a name is set to (`DB_PASSWORD=...`, below), in the pages and in the
+  words a json file holds
+- a value that a file git does not have as the run starts sets such a name to,
+  with no name by it too, and as json or xml spells it: an uncommitted file, or
+  a settings file git is told to ignore (`.env.local`, `deploy.local.yml`),
+  which is read for that and never copied. one in a folder ignored whole is not
+  read, and one over a megabyte is not. the value has eight characters or more
+  with a digit or a sign in it, and is not a test file's own
+
+a shorter value, one of letters alone, a committed file's, and any other
+secret, said with no name by it, are kept as printed. the task and the goal are
+kept as they were typed, since a later leg works on them. a place's
 own `.env` cannot turn the keeping off. a file that cannot be written is
 skipped and changes no reading.
 
@@ -1025,7 +1033,7 @@ file (the product), plus the bytes of the files that already differed from
 the start commit. content, never mtimes. of those files, one that may hold a
 secret is written there as its sha256 alone, never its bytes: `{"sha256":
 "..."}`, with the ids of its tests and a sha256 of each one's code, and of each
-case of a list `parametrize` reads, for a python test file. three things say so:
+case of a list `parametrize` reads, for a python test file. four things say so:
 - its name, one `docs/flows.md` lists for the brief, judged by where a link
   leads
 - its text, whatever its name: a token of a known shape, or a connection
@@ -1033,19 +1041,24 @@ case of a list `parametrize` reads, for a python test file. three things say so:
   `postgres://user:...@host`). a file that only speaks of a password, sets a
   variable called one or builds the string from names is kept whole
 - a name in its text that says secret (password, passwd, pwd, passphrase,
-  secret, token, credential, or an api, private or access key, in any case and
+  secret, token, credential, pass, or an api, private, access, signing,
+  encryption, account, license, subscription or storage key, in any case and
   with anything before or after it) set to a value written out, in a settings
-  file, xml or code. a value that is empty, a gap to fill in (`changeme`,
-  `<...>`, `${...}`), a call, a type, another variable, a path, under four
-  characters or a text with spaces is none, a value with no quotes in code is a
-  name, and a word of letters in a test file or in prose is no secret. a secret
-  under a name that does not say so (`DB_PW`), or handed to a call by its
-  place, is not seen, and its file is kept whole
+  file, xml or code: on its line or the next, as a default (`${NAME:-...}`,
+  `x || '...'`, `x ?? "..."`), or inside a quoted text (`password=...,ssl=no`).
+  a value that is empty, a gap to fill in (`changeme`, `<...>`, `${...}`), a
+  call, a type, another variable, a path, under four characters or a sentence
+  is none, a value with no quotes in code is a name, and a word of letters in a
+  test file or in prose is no secret. a secret under a name that does not say
+  so (`DB_PW`, `Jwt:Key`), or handed to a call by its place, is not seen, nor
+  the second part of one put together with `+`
+- a value another of those files, or an ignored one, sets such a name to (the
+  one the record hides, above)
 
-a file that only the last one speaks of is kept with its text around each
+a file that only the last two speak of is kept with its text around each
 secret too (`around`, in base64, and `cut`, the names), when it is utf-8. a
-later leg puts the secrets back in from what the file, as it is now or in the
-start commit, sets the same names to, and takes the result for the start only
+later leg puts the secrets back in from what the file, or the one the value
+came from, sets the same names to, as it is now or in the start commit, and takes the result for the start only
 when its sha256 is the one kept. so such a file can change and still be replayed
 and put back as it was, until the secret itself is gone from both. a weak
 password can still be guessed at from the sha256 and the text around it: a run's

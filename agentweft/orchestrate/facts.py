@@ -802,11 +802,11 @@ def run_check(root, text, own=None):
     said = "grep exits " + str(code) + ", the fact says " + str(check.want)
     if first:
         # not at the top: the on-read hook loads this file by its path alone
-        from agentweft.runner.brief import withheld
+        from agentweft.runner.brief import line_withheld
 
         rel = rel_of(root, first[0])
         said = (said + ": " + rel + ":" + str(first[1]) + ":"
-                + (withheld(root, rel) or first[2]))
+                + (line_withheld(root, rel, lines, first[1]) or first[2]))
     return False, said
 
 

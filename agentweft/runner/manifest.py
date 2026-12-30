@@ -558,7 +558,10 @@ class Manifest(object):
     def mark(self, name, state, run=None, output=None, place=None, own=None):
         """a passed step given its `place` keeps the place's `tree` as it
         left it, so a run killed in a later step can name what that step
-        left behind."""
+        left behind. the digest is of the answer as its file holds it."""
+        from agentweft.guardrails import redact
+
+        output = redact.redact(output)
         s = self.step(name)
         if s is None:
             s = {"step": name}
@@ -672,10 +675,15 @@ class Manifest(object):
             was = load(self.folder)
             if was is not None and was.data.get("cancelled"):
                 self.data["cancelled"] = was.data["cancelled"]
+        from agentweft.guardrails import redact
+
         tmp = writer_tmp(path)
+        said = redact.redacted(self.data)
+        if self.task is not None:
+            # a resumed leg goes on with it, and is refused another
+            said["task"] = self.task
         try:
-            tmp.write_bytes((json.dumps(self.data, indent=2,
-                                        ensure_ascii=False)
+            tmp.write_bytes((json.dumps(said, indent=2, ensure_ascii=False)
                              + "\n").encode("utf-8"))
             replaced(tmp, path, secs)
         finally:
@@ -735,14 +743,46 @@ def alone(gate, wait):
                 factsguard.give(fh)
 
 
+def put(path, text):
+    """`text` as the whole of `path`, a file of a run's folder, with what no
+    record keeps hidden in it (`redact.kept`)."""
+    from agentweft.guardrails import redact
+
+    Path(path).write_text(redact.kept_text(text, Path(path).name),
+                          encoding="utf-8")
+
+
+def add(path, text):
+    """`text` at the end of `path`, a file of a run's folder, hidden the way
+    `put` hides it."""
+    from agentweft.guardrails import redact
+
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(redact.kept_text(text, Path(path).name))
+
+
+def in_runs(path):
+    """whether `path` is under the folder the runs are kept in, and not in
+    the place, whose own files are written as they are."""
+    from . import state
+
+    return os.path.abspath(str(path)).startswith(
+        os.path.abspath(str(state.RUNS)) + os.sep)
+
+
 def written_whole(path, data):
-    """`data`, bytes, as the whole of `path`: written beside it and swapped
+    """`data`, bytes, as the whole of `path`, with what no record keeps hidden
+    in a run's folder (`redact.kept`): written beside it and swapped
     in, so a reader finds the old file or the new one and never a part, and
     a link at `path` is replaced, not written through. a file for a person
     (`FOR_A_PERSON`) whose swap another program holds up past `PERSON_WAIT`
     is written in place, and said on stderr when that fails too; a handoff's
     text is then kept beside it (`LATE`). -> whether it was written."""
     path = Path(path)
+    if in_runs(path):
+        from agentweft.guardrails import redact
+
+        data = redact.kept(data, path.name)
     person = path.name in FOR_A_PERSON
     behind = handoff_behind(path.parent) if path.name == HANDOFF else ""
     tmp = writer_tmp(path)
@@ -1070,14 +1110,16 @@ def after_cut(path):
 
 def task_done(folder, step, task, line, handoff):
     """one task of a fanned-out step, written down the moment it finished."""
-    row = {"step": step, "task": task, "line": line, "output": handoff.output,
-           "verdict": handoff.verdict, "asked": handoff.meta.get("asked")}
+    from agentweft.guardrails import redact
+
+    row = redact.redacted({
+        "step": step, "task": task, "output": handoff.output,
+        "verdict": handoff.verdict, "asked": handoff.meta.get("asked")})
+    row["line"] = line
     with _writing:
         Path(folder).mkdir(parents=True, exist_ok=True)
         path = Path(folder) / TASKS
-        with open(path, "a", encoding="utf-8") as f:
-            f.write(after_cut(path) + json.dumps(row, ensure_ascii=False)
-                    + "\n")
+        add(path, after_cut(path) + json.dumps(row, ensure_ascii=False) + "\n")
 
 
 def tasks_done(folder, step):
