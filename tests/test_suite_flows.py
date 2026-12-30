@@ -132,6 +132,35 @@ def test_a_run_whose_proved_test_is_skipped_now_is_not_done(web):
     assert "nothing shows the change mends it" in web.sent[-1]
 
 
+@pytest.mark.parametrize("edited", [False, True])
+def test_a_token_that_changes_on_each_load_does_not_end_the_run(web, edited):
+    """each load of the file gives the title another token. with the file
+    edited since, a title that is gone may be a test somebody took out."""
+    real, loads = suites.outcome, []
+
+    def outcome(suite, file, *a, **k):
+        o = real(suite, file, *a, **k)
+        if not file.endswith("a.test.ts"):
+            return o
+        loads.append(file)
+        n = [1, 0, 0] if o.state == suites.GREEN else [0, 1, 0]
+        return o._replace(cases={"rejects Bearer " + "z" * 12
+                                 + str(len(loads)): n})
+
+    web.patch.setattr(suites, "outcome", outcome)
+    code, asked = web.run("build-feature", {
+        "planner.md": [PLAN], "tester.md": [TESTER], "worker.md": [WORKER],
+        "reviewer.md": [OK], "reviewer-runs.md": [OK]},
+        {"tester.md": [[(A, "count")]], "worker.md": [
+            [CODE] + ([(A, "count" + NL + "other")] if edited else [])]})
+    page = read(web.folder() / "handoff.md")
+    if not edited:
+        assert code == stops.EXIT_OK, page
+        assert ": 1 written first and red" in page
+    else:
+        assert ": 1 written first and red" not in page
+
+
 def test_a_setup_that_throws_is_never_the_proof_of_a_run(web):
     code, asked = web.run("build-feature", {
         "planner.md": [PLAN], "tester.md": [TESTER], "worker.md": [WORKER],

@@ -233,6 +233,34 @@ def test_in_the_same_leg_the_one_that_failed_is_asked_after_alone(one, two):
                                       {one: OFF, two: RAN})
 
 
+LOADS = ["rejects Bearer " + c * 8 + "1" for c in "abcdefgh"]
+
+
+def test_a_token_that_changes_on_each_load_is_asked_after_by_how_many():
+    """the file is as it was, so nobody renamed or took out a test in it."""
+    kept = kept_red({LOADS[0]: FAILED, LOADS[1]: RAN, LOADS[2]: OFF})
+    assert mended(kept, {LOADS[3]: RAN, LOADS[4]: RAN, LOADS[5]: OFF},
+                  False) == ""
+    # one of them is gone, one more is off, or none is there
+    assert "ran 2 times then and 1 now" in mended(
+        kept, {LOADS[3]: RAN, LOADS[5]: OFF}, False)
+    assert "is skipped now" in mended(
+        kept, {LOADS[3]: RAN, LOADS[4]: OFF, LOADS[5]: OFF}, False)
+    assert "is not in the results now" in mended(kept, {"adds": RAN}, False)
+    # in a file somebody edited a title that is gone may be a test taken out
+    assert "is not in the results now" in mended(
+        kept, {LOADS[3]: RAN, LOADS[4]: RAN, LOADS[5]: OFF}, True)
+
+
+def test_a_fixed_title_beside_one_that_changes_is_still_asked_after_alone():
+    kept = kept_red({LOADS[0]: FAILED, LOADS[1]: FAILED, LOADS[2]: OFF})
+    assert mended(kept, {LOADS[0]: RAN, LOADS[3]: RAN, LOADS[2]: OFF},
+                  False) == ""
+    # skipped now, with one that was off standing in for it in the count
+    assert "is skipped now" in mended(
+        kept, {LOADS[0]: OFF, LOADS[3]: RAN, LOADS[2]: RAN}, False)
+
+
 def test_what_tells_two_titles_apart_gives_no_way_back_to_the_word():
     """four letters are found by trying each: the hash is keyed, and the key
     is in no record."""

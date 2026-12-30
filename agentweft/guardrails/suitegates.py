@@ -690,25 +690,31 @@ def apart(outcome):
     return out
 
 
-def asked_after(name, was, held, cases):
+def asked_after(name, was, held, cases, edited=False):
     """-> (how many tests that read as `name` have to pass now, how many do,
     how many are off that were not) for one that failed `was` times, `held`
     what `apart` kept of it, None for nothing. in the leg that kept it each
-    title is asked after alone; another leg cannot tell them apart, so there
-    as many have to pass as ran, and no more be off than were."""
-    passed, _, off = by_title(cases).get(name) or (0, 0, 0)
+    title is asked after alone. one that is not there was taken out when the
+    file was `edited`; when it was not, the file gives another title on each
+    load, which is told apart no more than in another leg: there as many have
+    to pass as ran, and no more be off than were."""
+    ran, _, idle = by_title(cases).get(name) or (0, 0, 0)
     if not held:
-        return was, passed, off
-    if held.get("leg") != LEG:
-        then = held["alike"]
-        return then[0] + then[1], passed, max(0, off - then[2])
+        return was, ran, idle
     now = dict((told_by(title), n) for title, n in (cases or {}).items())
-    out = was, was, 0
+    gone = 0
     for title, n in sorted(held["failed"].items()):
         passed, _, off = now.get(title) or (0, 0, 0)
-        if passed < n or off:
-            out = n, passed, off
-    return out
+        if title not in now:
+            gone = n
+        elif passed < n or off:
+            return n, passed, off
+    if not gone:
+        return was, was, 0
+    if edited and held.get("leg") == LEG:
+        return gone, 0, 0
+    then = held["alike"]
+    return then[0] + then[1], ran, max(0, idle - then[2])
 
 
 def by_title(cases):
@@ -813,7 +819,7 @@ def not_mended(seen, outcome, edited):
         for name, was in sorted(names.items()):
             name = testlog.hidden(name)
             was, passed, off = asked_after(name, was, held.get(name),
-                                           outcome.cases)
+                                           outcome.cases, edited)
             if passed >= was and not off:
                 continue
             return "`" + suites._cut(name) + "`, which failed before the" \
