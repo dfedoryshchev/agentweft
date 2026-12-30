@@ -81,6 +81,18 @@ def test_the_count_of_more_comes_after_the_last_item_once():
     assert sum("more in the handoff" in l for l in lines) == 1
 
 
+def test_the_command_that_takes_the_change_home_is_a_block_of_its_own():
+    home = front.TAKE_HOME.format(run="f-1")
+    head = front.view(["# f f-1: done"], [], [], [
+        (front.DOUBTS_LEFT, ["a junior is charged"])], [], spans=set(),
+        home=home)
+    assert head[-2:] == ["", home]
+    show = show_of(ended("\n".join(head)))
+    assert show.endswith("\n- a junior is charged\n\n" + home
+                         + "\n\nhandoff: runs/f-1/handoff.md")
+    assert front.open_items(head) == ["- a junior is charged"]
+
+
 def test_a_doubt_on_a_full_head_is_in_the_view_and_the_rest_counted():
     head = front.view(["# f f-1: done"], [], [], [
         (front.WOULD_STOP, ["line %d" % n for n in range(30)]),

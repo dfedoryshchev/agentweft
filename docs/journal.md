@@ -1025,7 +1025,13 @@ not at all, one item of each before a second of any, and the view's last line
 counts what is only in the record, by kind: `(+22 more in the full record
 below: 2 not verified, 1 doubt, 12 reasons, 7 assumed)`. a section whose items
 are all below says how many of each (`2 not verified: in the full record
-below.`); `- none` is a section that holds nothing at all. what
+below.`); `- none` is a section that holds nothing at all. a run that got
+through and changed files ends the view, under that count, on `take it home:
+agentweft patch <run>` (`docs/front-door.md`), a line of the 25 that is never left out. it is not there where `patch` could
+write nothing (no step says what it `writes:`, no commit to start from), nor
+where the run was started inside the place itself and git holds that as
+neither a linked worktree nor a clone of a folder on this machine: the change
+is in the operator's tree already. a run started from any other folder gets it. what
 the runner read and what waits on the operator are never left out: the
 heading, the run line, the `suite:`, `changed:` and `tests:` lines, the line on
 what a stop left, each defect found beside the change and left, every open

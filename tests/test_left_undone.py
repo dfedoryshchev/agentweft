@@ -522,8 +522,10 @@ def test_every_part_left_before_a_product_change_is_shown_and_no_more_said(
     lines = [told(what) for what, _ in LEFT_PARTS] + [told("the --until flag")]
     assert head.index(front.TAKEN_ON) > head.index("## not done")
     assert under(head, front.TAKEN_ON) == lines
-    assert ends_with(head) == ["to know:"] + lines[:3] + [
+    *shown, last = ends_with(head)
+    assert shown == ["to know:"] + lines[:3] + [
         "- and 6 more of the parts a step left, in the handoff"]
+    assert last.startswith("take it home: agentweft patch ")
     assert not [c for c in CLAIMS for l in lines + [front.TAKEN_ON]
                 if c in l]
 
@@ -542,7 +544,7 @@ def test_more_parts_than_the_head_holds_are_all_in_the_handoff_s_own_list(
     assert seen[-1] == "- (+%d %s)" % (41 - len(seen), front.MORE)
     assert under(head, "## parts a step left") == lines
     assert head.index("## parts a step left") > head.index("## full record")
-    assert ends_with(head) == ["to know:"] + lines[:3] + [
+    assert ends_with(head)[:-1] == ["to know:"] + lines[:3] + [
         "- and 37 more of the parts a step left, in the handoff"]
 
 

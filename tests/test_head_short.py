@@ -153,6 +153,40 @@ def test_a_step_that_gave_no_reason_is_no_reason_held_back():
         assert head[-1] == last
 
 
+HOME = "take it home: agentweft patch build-feature-1"
+
+
+@pytest.mark.parametrize("many", [1, 3, 12])
+def test_the_command_that_takes_the_change_home_is_the_heads_last_line(many):
+    head = head_of(fees(many, home=True))
+    assert head[-2:] == [HOME, ""] and front.MORE in head[-3]
+    assert len(head) <= front.MOST_LINES, NL.join(head)
+    assert HOME not in head_of(fees(many))
+
+
+def test_that_command_is_not_dropped_for_room_nor_given_on_a_stop():
+    beside = [front.Observed("line " + str(n), front.WOULD_STOP)
+              for n in range(30)]
+    assert head_of(fees(3, lost=beside, home=True))[-2] == HOME
+    assert HOME not in fees(stopped=STOPPED, home=True)
+    lines = summary.build("f-2", "f", "t", [a_pass(
+        "worker", "product", did=["mul added"])], {"git": False}, [], "1 call",
+        origin="f-1", home=True)
+    assert head_of(lines)[-3:] == ["", HOME.replace("build-feature-1", "f-1"),
+                                   ""]
+
+
+def test_what_the_retro_adds_to_the_head_goes_above_that_command(tmp_path):
+    path = tmp_path / "handoff.md"
+    path.write_text(NL.join(fees(home=True)), encoding="utf-8")
+    summary.after_retro(path, [dict(a_pass("retro"), facts={"kept_facts": {
+        "stale": [{"at": "TASK.md:3", "line": "a", "proposed": "b",
+                   "quoted": True, "by": "the retro"}]}})],
+                        "8 calls, $4.0414 priced", clock={"wall": 1147.0})
+    head = head_of(path.read_text(encoding="utf-8").split(NL))
+    assert head[-2] == HOME and len(head) <= front.MOST_LINES
+
+
 @pytest.mark.parametrize("clock, spend, said", [
     ({"wall": 130.0, "before": 890.0}, SPEND, "17 min, $3.07"),
     ({"wall": 130.0, "before": None}, SPEND,

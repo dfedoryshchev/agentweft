@@ -453,6 +453,8 @@ def go(leg):
                 print("facts: closed " + line)
         outcome = summary.outcome(stopped, summary.unproven(every),
                                   part or run.own_defect)
+        home = not stopped and observed_or_why(lambda: [
+            worktrees.to_take_home(run.start, made)])[0] == [True]
         lines = summary.build(run_id, fm["name"], asked, ran,
                               changes, run.decided(),
                               run.budget.summary(), stopped=stopped,
@@ -465,7 +467,8 @@ def go(leg):
                               skipped=skips.said(run.skipped),
                               kept=run.committer.said(),
                               worktree=worktrees.lines(
-                                  made, run.committer.branch),
+                                  made, run.committer.branch, home),
+                              home=home,
                               headline=worktrees.headline(made),
                               project_file=" ".join(filter(None, (
                                   run.project.said(),

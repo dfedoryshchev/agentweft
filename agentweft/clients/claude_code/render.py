@@ -291,7 +291,8 @@ def view(head, status=None, unanswered=True, spent=""):
     parts a step left (`left_parts`) next, each its
     label and its lines, none when the head holds neither. a cancelled run
     waits on nothing: what it waited on and what it left are said after the
-    lead's decisions (`cancelled`)."""
+    lead's decisions (`cancelled`). the head's own last line, the command
+    that takes the change home (`front.TAKE_HOME`), is a block of its own."""
     parts = sections(head)
     out = []
     waits = waiting_on(parts)
@@ -304,6 +305,9 @@ def view(head, status=None, unanswered=True, spent=""):
     notes = decided(parts) + left_parts(parts) + notes
     if notes:
         out.append([KNOW] + notes)
+    home = front.TAKE_HOME.split("{")[0]
+    out += [[l] for lines in parts.values() for l in lines
+            if l.startswith(home)][-1:]
     from agentweft.roles.names import named
 
     return [[clipped(named(l)) for l in block] for block in out]

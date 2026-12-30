@@ -64,9 +64,41 @@ def discard(made):
         worktree.remove(made["repo"], made["path"])
 
 
-def lines(made, branch=None):
+def persons_own(place):
+    """whether `place` can be told to be the tree the person works in: the
+    command was started inside it, and git holds it as neither a linked
+    worktree nor a clone of a folder on this machine."""
+    from agentweft.guardrails.snapshot import _git
+
+    here, place = Path.cwd().resolve(), Path(place).resolve()
+    if place != here and place not in here.parents:
+        return False
+    folders = _git(place, "rev-parse", "--path-format=absolute", "--git-dir",
+                   "--git-common-dir")
+    if folders is None or len(set(folders.split("\n")[:2])) > 1:
+        return False
+    origin = (_git(place, "config", "remote.origin.url") or "").strip()
+    return not origin or not (origin.startswith("file:")
+                              or (place / origin).exists())
+
+
+def to_take_home(shot, made):
+    """whether `agentweft patch` has a file to take home of the run that began
+    with `shot`: one in its own checkout `made`, or in a place that is not
+    the person's own as far as that can be told."""
+    from . import patch
+
+    if shot is None or shot.start is None or not made and persons_own(
+            shot.place):
+        return False
+    return any(not shot.runners(n) and not shot.unkept(n)
+               and not (shot.root / n).is_dir() for n in patch.names_of(shot))
+
+
+def lines(made, branch=None, patch=False):
     """-> the handoff's lines on the run's checkout, [] when it had none.
-    `branch` is the run's own when it commits, and the checkout is on it."""
+    `branch` is the run's own when it commits, and the checkout is on it.
+    `patch` says that `agentweft patch` has a change of the run to take."""
     if not made:
         return []
     path, base = made["path"], made["base"]
@@ -75,6 +107,10 @@ def lines(made, branch=None):
            "## worktree",
            "- the run worked in " + path + ", made from " + base[:12]
            + "; the tree it was started from was not touched."]
+    if patch:
+        out += ["- to take its change home as one patch, with the git command"
+                " that brings it in:",
+                "  agentweft patch " + run_id]
     if branch:
         out += ["- its commits are on " + branch + " there. to bring them"
                 " back, merge that branch where you work:",
@@ -83,16 +119,11 @@ def lines(made, branch=None):
                 + " status"]
     else:
         branch = "agentweft/" + run_id
-        out += ["- to bring the change back, commit it on a branch there and"
-                " merge that branch where you work:",
+        out += ["- to bring it back on a branch: start one there, commit what"
+                " you want of the change, and merge it where you work:",
                 "  git -C " + path + " switch -c " + branch,
-                "  git -C " + path + " add -A",
-                "  git -C " + path + " commit",
                 "  git merge " + branch]
     return out + [
-        "- or take it as a patch: git -C " + path + " diff " + base[:12],
-        "  (files the run added show there once they are added with"
-        " `git -C " + path + " add -A`)",
         "- to remove it: agentweft worktree remove " + run_id
         + " (it refuses while the worktree holds work no branch has;"
         " --force removes it anyway)"]

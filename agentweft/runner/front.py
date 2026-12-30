@@ -43,6 +43,8 @@ MORE = "more in the full record below"
 COUNT = "(+{} " + MORE + ": {})"
 # the same line, or one written before it named the kinds
 COUNTED = re.compile(r"^\(\+(\d+) " + re.escape(MORE) + r"(?:: [^()]*)?\)$")
+# the head's last line, for a run whose change is in no tree of the person's
+TAKE_HOME = "take it home: agentweft patch {run}"
 CARRY = ("what it needs from the operator and the command to carry on are"
          " under needs the operator, below.")
 DECLINED = ("nothing carries it on; the step's reason is under needs the"
@@ -1004,7 +1006,7 @@ def untemplated(found, why, not_done, product_gaps, spans):
 
 def view(head, found, why, not_done, product_gaps, stop=None, led=(),
          spread=(), stale=(), broken=(), part=(), answers=(), spans=None,
-         fates=(), yours=0):
+         fates=(), yours=0, home=""):
     """-> the default view: `head` as it is, then the one decision, why,
     not done and product gaps, in MOST_LINES lines and BUDGET tokens. no
     line is cut short: what the steps said goes in whole or not at all
@@ -1029,7 +1031,9 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
     (`templated`, against `spans`, else `taught()`) is printed, but a part
     under AS_LEFT. those are no reason to cut another list: the rest is
     fitted as if none were there, then the first of them go in whole, in
-    what is left of BUDGET and never under PARTS_LEAST (`few`)."""
+    what is left of BUDGET and never under PARTS_LEAST (`few`). `home` is the
+    command that takes the change home (TAKE_HOME), the last line whatever
+    else is on it, "" for none."""
     found, why, not_done, product_gaps = untemplated(
         found, why, not_done, product_gaps,
         taught() if spans is None else spans)
@@ -1050,7 +1054,7 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
                 if product_gaps else []):
             out.append("")
             out.extend(_section(title, groups, more))
-        return out
+        return out + ([home] if home else [])
 
     rest = [(label, items) for label, items in not_done
             if label not in AS_LEFT]
@@ -1063,8 +1067,9 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
         room = max(BUDGET - tokens(out + beside), PARTS_LEAST)
         out = laid(why, rest + few(left, room), held)
     more = held[1] + held[0]
-    return out + (["", COUNT.format(sum(n for _, n in more), kinds(more))]
-                  if more else [])
+    last = ([COUNT.format(sum(n for _, n in more), kinds(more))]
+            if more else []) + ([home] if home else [])
+    return (out[:-1] if home else out) + ([""] + last if last else [])
 
 
 def fitted(why, not_done, laid):

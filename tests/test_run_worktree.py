@@ -9,7 +9,7 @@ import pytest
 sys.path.insert(0, ".")
 from agentweft.providers import fake_provider
 from agentweft.providers.base import Reply
-from agentweft.runner import cli, engine, prompts, resume, state
+from agentweft.runner import cli, engine, prompts, resume, state, worktrees
 
 REPLY = "VERDICT: ok\n\n- made.txt | added | the step's work\n"
 
@@ -131,6 +131,75 @@ def test_the_handoff_names_the_worktree_and_how_to_bring_it_back(
     assert "git -C " + tree + " switch -c " in handoff
     assert "agentweft worktree remove " in handoff
     assert tree in capsys.readouterr().out
+
+
+def test_the_handoff_takes_the_change_home_as_a_patch_and_stages_nothing(
+        tmp_path, monkeypatch, capsys):
+    project = a_repo(tmp_path)
+    a_flow(tmp_path, monkeypatch, extra="spec_files: additions\n")
+    go(monkeypatch, "--workdir", "project", "--worktree")
+    text = (run_folders(tmp_path)[-1] / "handoff.md").read_text(
+        encoding="utf-8")
+    run = kept(tmp_path)["run"]
+    head = text.split("\n\n## full record")[0].split("\n")
+    part = text.split("## worktree")[1].split("\n## ")[0].split("\n")
+    line = "agentweft patch " + run
+    assert head[-1] == "take it home: " + line and "  " + line in part
+    assert not [l for l in part if "add -A" in l or " diff " in l]
+    capsys.readouterr()
+    assert command(monkeypatch, "patch", run) == 0
+    [way] = [l for l in capsys.readouterr().out.split("\n")
+             if l.startswith("  git -C <tree> apply ")]
+    status = git(project, "status", "--porcelain")
+    git(project, "apply", way.split(" apply ")[1].strip('"'))
+    assert (project / "made.txt").exists()
+    assert git(project, "status", "--porcelain") == status + "?? made.txt\n"
+
+
+@pytest.mark.parametrize("where, wrote, said", [
+    ("clone", "made\n", True), ("clone", None, False),
+    ("project", "made\n", False)])
+def test_the_head_of_a_run_ends_on_the_command_that_takes_its_change_home(
+        tmp_path, monkeypatch, where, wrote, said):
+    """a run in a clone that changed a file; not one that changed none, nor
+    one started inside the person's own tree."""
+    project = a_repo(tmp_path)
+    git(tmp_path, "clone", "-q", str(project), str(tmp_path / "clone"))
+    a_flow(tmp_path, monkeypatch, extra="spec_files: additions\n")
+    monkeypatch.setattr(prompts, "FLOW_ROOT", [str(tmp_path / "flows")])
+    if wrote is None:
+        monkeypatch.setattr(fake_provider.FakeProvider, "ask",
+                            lambda self, prompt, timeout=None: Reply(REPLY))
+    if where == "project":
+        monkeypatch.chdir(project)
+    assert go(monkeypatch, "--workdir", str(tmp_path / where)) == 0
+    [folder] = [p for p in state.RUNS.iterdir()
+                if (p / "manifest.json").is_file()]
+    text = (folder / "handoff.md").read_text(encoding="utf-8")
+    head = text.split("\n\n## full record")[0].split("\n")
+    assert (head[-1] == "take it home: agentweft patch "
+            + folder.name) is said
+    assert ("agentweft patch" in text) is said
+
+
+def test_a_place_is_the_persons_own_only_where_that_can_be_told(tmp_path,
+                                                                monkeypatch):
+    project, clone = a_repo(tmp_path), tmp_path / "clone"
+    git(tmp_path, "clone", "-q", str(project), str(clone))
+    monkeypatch.chdir(tmp_path)
+    assert not worktrees.persons_own(project)
+    (project / "src").mkdir()
+    monkeypatch.chdir(project / "src")
+    assert worktrees.persons_own(project)
+    git(project, "remote", "add", "origin", "https://git.invalid/a/b.git")
+    assert worktrees.persons_own(project)
+    git(project, "worktree", "add", "-q", "--detach", str(tmp_path / "side"))
+    for place in (clone, tmp_path / "side"):
+        monkeypatch.chdir(place)
+        assert not worktrees.persons_own(place)
+    git(clone, "remote", "set-url", "origin", project.resolve().as_uri())
+    monkeypatch.chdir(clone)
+    assert not worktrees.persons_own(clone)
 
 
 def test_the_gates_watch_the_worktree(tmp_path, monkeypatch):

@@ -3270,7 +3270,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           origin=None, unproved=(), proof_gone=(), proof_idle=(),
           project_file="", unseen=(), beside_lines=None, beyond=(),
           found_ends=None, own_defect=False, named=((), ()), changed_red=(),
-          empty=""):
+          empty="", home=False):
     """-> the lines of handoff.md, titled with the run's id: `origin`, the
     id its first leg took, for a leg that carries a run on, else `run_id`.
 
@@ -3287,6 +3287,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     (`tickets.close`). `changed_red` is each proved file whose red is not
     counted (`Order.not_counted`). `empty` is the acceptance checks and why
     they counted nothing (`acceptance.counted_nothing`), "" when they did.
+    `home` says that the change of a run that got through is to be taken home
+    with `agentweft patch`, which the head then ends on (`front.TAKE_HOME`).
 
     `passes` is this run's passes in order and `before` the ones of the run
     it picked up, if any; `changes` is `Tree.changes()`; `decided` is every
@@ -3637,7 +3639,9 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                       answers=[(past_marked(q, counts), past_marked(a, counts),
                                 when) for q, a, when in answers_given(
                                     decided, every, run_id)],
-                      spans=spans)
+                      spans=spans, home=front.TAKE_HOME.format(
+                          run=origin or run_id) if home and not stopped
+                      else "")
     out[:] = view
     out.append("")
     out.extend(front.pointer(run_id))
