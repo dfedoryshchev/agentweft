@@ -617,8 +617,9 @@ class Run(object):
                     "important": f.label == "important",
                     "project_wide": facts.project_wide(f),
                     "ruling": bool(f.get(kept.RULING)),
-                    "line": list(plain.line(f, alone=True)),
-                    "text": plain.fact_chunk(f)} for f in found]
+                    "line": redact.redacted(list(plain.line(f, alone=True))),
+                    "text": redact.redact(plain.fact_chunk(f))}
+                   for f in found]
         index = {"facts": entries}
         try:
             more = [considered.told_of(store.root, f) for f in found]

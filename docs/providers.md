@@ -1424,7 +1424,8 @@ rulings before the rest, and the nearest first among those.
   lines below it, as an edit by hand leaves them, up to the entry's next field
   that the runner writes. an entry with
   none says `no claim is written on it, its why: ...`, and a claim that holds a
-  token `(not quoted: it may hold a secret)`.
+  token `(not quoted: it may hold a secret)`. a secret the record hides
+  (`docs/gates.md`) reads `<hidden>` in it, and the fact keeps its number.
 - whose word a decision, a convention or a why is stands before the claim, in
   the brief too: `the operator's` for a decision the runner did not write, or a
   convention or why whose `written` line names another than the runner; `per

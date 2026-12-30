@@ -1328,7 +1328,7 @@ class Store(object):
         claim = norm_claim(redact(p.get("claim")))
         for f in self.read():
             if f.status == facts.LIVE and sorted(f.scopes) == sorted(scopes) \
-                    and norm_claim(f.claim) == claim:
+                    and norm_claim(redact(f.claim)) == claim:
                 if f.id not in self.counted:
                     self.counted.add(f.id)
                     self.count(f, "proposed")

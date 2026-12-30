@@ -81,6 +81,18 @@ def test_a_step_that_edits_a_fact_fails_like_a_gate_and_it_is_put_back(
         encoding="utf-8") == before
 
 
+def test_a_note_written_by_hand_with_a_secret_is_the_same_note_again(tmp_path):
+    from agentweft.guardrails import redact
+
+    said = "parse takes Zq81kd02aa from anyone"
+    redact.written("Zq81kd02aa")
+    put(tmp_path, "facts/pkg/a.py.md", entry("F-0001", "pkg/a.py", said))
+    store, record = a_store(tmp_path)
+    fact, why = store.add(proposal(claim=said), record)
+    assert why == "" and fact.id == "F-0001"
+    assert [f.id for f in store.read()] == ["F-0001"]
+
+
 def test_a_step_that_adds_a_facts_file_fails_and_it_is_taken_away(tmp_path):
     store = factsguard.Store(tmp_path)
     put(tmp_path, "facts/pkg/_folder.md", entry("F-0001", "pkg/", "made up"))

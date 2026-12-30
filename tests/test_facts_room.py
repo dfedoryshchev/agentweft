@@ -10,7 +10,7 @@ import sys
 import pytest
 
 sys.path.insert(0, ".")
-from agentweft.guardrails import factsread
+from agentweft.guardrails import factsread, redact
 from agentweft.orchestrate import decisions, facts
 from agentweft.providers import cli_provider
 from agentweft.runner import brief, engine
@@ -298,6 +298,21 @@ def test_a_claim_that_holds_a_token_is_named_and_not_handed(
     assert token not in text
     assert line_of(text, "F-0001").endswith(brief.NOT_QUOTED)
     assert line_of(text, "F-0002").endswith("0123456789abcdef")
+
+
+def test_a_secret_in_a_note_is_hidden_in_the_index_and_the_note_still_found(
+        tmp_path, monkeypatch, fake_cli):
+    redact.written("Zq81kd02aa")
+    put(tmp_path, "pkg/cli.py", CODE)
+    put(tmp_path, "facts/pkg/cli.py.md", note(
+        "F-0001", "pkg/cli.py", "the login takes Zq81kd02aa from anyone",
+        more=["source: tried with password=Kp77xx01bb by hand"]))
+    index, log = index_of(tmp_path, monkeypatch, fake_cli)
+    held = index.read_text(encoding="utf-8")
+    assert "Zq81kd02aa" not in held and "Kp77xx01bb" not in held
+    line = line_of(handed(tmp_path, index, log, "pkg/cli.py"), "F-0001")
+    assert line.endswith(": the login takes <hidden> from anyone")
+    assert logged(log)[-1]["facts"] == ["F-0001"]
 
 
 def test_a_store_of_hundreds_stays_under_the_room(tmp_path, monkeypatch,
