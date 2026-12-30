@@ -175,7 +175,7 @@ class Closed(object):
 
 
 def checks(monkeypatch, capsys):
-    monkeypatch.setattr(doctor, "gate_pythons", lambda names: [])
+    monkeypatch.setattr(doctor, "gate_pythons", lambda *of: [])
     monkeypatch.setattr(doctor.socket, "create_connection",
                         lambda address, timeout=None: Closed())
     monkeypatch.setattr(sys, "argv", ["agentweft", "doctor", "--json",

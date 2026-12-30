@@ -144,7 +144,7 @@ def a_retro_nothing_serves(bare, monkeypatch):
                     "select:\n  default: near\n",
                     encoding="utf-8")
     os.environ["AGENTWEFT_CONNECTORS"] = str(path)
-    monkeypatch.setattr(doctor, "gate_pythons", lambda names: [])
+    monkeypatch.setattr(doctor, "gate_pythons", lambda *of: [])
     monkeypatch.setattr(doctor.socket, "create_connection",
                         lambda address, timeout=None: FakeSocket())
     tiered_check(monkeypatch)
@@ -191,7 +191,7 @@ def a_local_connector(bare, monkeypatch, base_url):
                     "      standard: {model: m}\n      strong: {model: m}\n"
                     "select:\n  default: near\n", encoding="utf-8")
     os.environ["AGENTWEFT_CONNECTORS"] = str(path)
-    monkeypatch.setattr(doctor, "gate_pythons", lambda names: [])
+    monkeypatch.setattr(doctor, "gate_pythons", lambda *of: [])
 
 
 class FakeSocket(object):
