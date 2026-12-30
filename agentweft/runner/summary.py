@@ -2061,9 +2061,11 @@ def changed_after(beside, passes, still=None):
 
 
 def later_said(found):
-    """-> what `changed_after` holds of a defect, "" for none."""
-    return "; ".join(a + " changed by " + step + " after this was written,"
-                     " not shown fixed" for a, step in found.get("later") or ())
+    """-> what `changed_after` holds of a defect, "" for none; one that is
+    fixed changed no less, and is not said to be not shown fixed."""
+    return "; ".join(a + " changed by " + step + " after this was written"
+                     + ("" if found.get("fixed") else ", not shown fixed")
+                     for a, step in found.get("later") or ())
 
 
 def in_part(found):

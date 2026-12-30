@@ -795,7 +795,8 @@ since is no word. the first that matches holds:
 every one but fixed gets its ticket. the head's first line counts
 the ones left on the request's own path and the ones not settled (`done in
 part, with 1 defect left on the request's own path and 2 not settled`), and
-the one decision then reads `nothing holds the run; 3 lines below are yours`.
+the one decision then reads `nothing holds the run; 3 lines below wait on
+the operator`.
 two steps' items on one defect are one line, under the state that asks more of
 you.
 

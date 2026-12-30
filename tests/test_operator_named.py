@@ -156,6 +156,8 @@ SAID_TO_ANOTHER = {
         "facts handed to the step that opened the file",
     ("agentweft/guardrails/police.py", r"your\s+"):
         "a pattern for injected text, not words anyone is told",
+    ("agentweft/guardrails/secretline.py", "|here|your)"):
+        "a pattern for a value to fill in, not words anyone is told",
     ("agentweft/guardrails/shellwrite.py", "in your handoff block"):
         "a refusal sent back to the step's tool call",
     ("agentweft/guardrails/shellwrite.py", "needs in your answer."):

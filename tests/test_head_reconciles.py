@@ -523,7 +523,7 @@ def test_a_line_changed_after_a_finding_is_said_once_by_its_first_step():
     got = summary.changed_after([(defect, ["planner"]), (fixed, ["tester"])],
                                 passes)
     assert got[0][0]["later"] == [("calc.py:2", "worker.md")]
-    assert "later" not in got[1][0]
+    assert "not shown fixed" not in summary.beside_said(got[1][0])
     assert summary.beside_said(got[0][0]) == (
         "not fixed; calc.py:2 changed by worker.md after this was written,"
         " not shown fixed")
@@ -767,7 +767,7 @@ def test_the_also_fixed_lines_are_never_cut_to_fit_the_head():
     view = front.view(["# f f-1: done", ""], [], why, [], [], spans=set())
     at = view.index(front.ALSO_FIXED)
     assert view[at + 1:at + 9] == ["- " + f for f in fixed]
-    assert any(l.endswith("...") for l in view[:at])
+    assert view[-1] == "(+11 " + front.MORE + ": 11 of what a step did)"
 
 
 def test_a_step_raised_question_with_no_recommendation_says_so_as_before():

@@ -606,7 +606,8 @@ def nothing(yours=0):
     """-> the line of a run that waits on no answer; with findings under not
     done that are the operator's to read (`yours`), one that says so."""
     return NOTHING_HOLDS + str(yours) + (
-        " line below is yours." if yours == 1 else " lines below are yours.") \
+        " line below waits on the operator." if yours == 1
+        else " lines below wait on the operator.") \
         if yours else NOTHING_WAITS
 STALE_LINE = '- a change to the spec is proposed at {at} "{line}"'
 STALE_SO = ("  proposed: {proposed} (raised by {by}; the run did not wait on it,"
