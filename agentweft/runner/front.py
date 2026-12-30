@@ -7,9 +7,10 @@ itself; first, any question of its own the lead decided, for the person to
 overrule), then why (what the last working step did and what the steps
 assumed), what was not done (on a stop, a plain line on what is left; then
 what nobody verified and the doubts left as they are), and the spec lines an open question turns on. it is held to
-BUDGET tokens, about four characters to a token; a list that does not fit
-is cut, and the line that cuts it points at the full record below. the
-suite line, the decisions and their recommendations are never cut.
+MOST_LINES lines and BUDGET tokens, about four characters to a token: no
+line of it is cut short, what the steps said goes in whole or not at all, and
+one line at the end counts what is only in the full record below. what the
+runner read and what waits on the person are never left out for it.
 
 a question asked seven times is one decision. questions are gathered from a
 step's NEEDS and CONFLICT lines, from the QUESTION lines of its block (which
@@ -34,6 +35,9 @@ SUITE = "suite: "
 SPEC_REF = re.compile(r"[\w./-]+\.md:\d+(?:-\d+)?")
 WORD = re.compile(r"[a-z0-9]+")
 MORE = "more in the full record below"
+# the view's last line. no item, so no reader takes it for one of the group
+# above it
+COUNT = "(+{} " + MORE + ")"
 CARRY = ("what it needs from the operator and the command to carry on are"
          " under needs the operator, below.")
 DECLINED = ("nothing carries it on; the step's reason is under needs the"
@@ -64,8 +68,13 @@ def advice(stopped, command):
 # question that did not stop it
 WAITS = ("needs", "conflict")
 
-# (most items per list, widest line) tried in turn until the view fits
-STEPS = ((6, 300), (4, 240), (3, 200), (2, 160), (1, 120), (1, 80))
+# the lines the view takes, its title and the line that counts the rest in,
+# unless what is never left out takes more
+MOST_LINES = 25
+# the lines a change to the spec the retro proposes takes, once it is written
+AFTER_RETRO = 2
+ASSUMED = "assumed - tell me if wrong:"
+NOT_TAKEN = "answers the runner did not take:"
 
 
 def tokens(lines):
@@ -494,31 +503,22 @@ def raised_by(c):
     return out
 
 
-def _cut(line, width):
-    if width is None or len(line) <= width:
-        return line
-    return line[:width - 3].rstrip() + "..."
-
-
 HEAD_MOST = 600
 REST = " (the rest in the full record below)"
 
 
-def _held(line):
-    """-> a head line whole, unless it runs past HEAD_MOST characters (a
-    whole tool output as a stop's reason, a task written on one line): then
-    up to the last space before that, saying where the rest is."""
-    if len(line) <= HEAD_MOST:
+# the request's first line in the title, with room for the run's figures after
+TASK_MOST = 400
+
+
+def _held(line, most=HEAD_MOST):
+    """-> a head line whole, unless it runs past `most` characters (a whole
+    tool output as a stop's reason, a task written on one line): then up to
+    the last space before that, saying where the rest is."""
+    if len(line) <= most:
         return line
-    cut = line.rfind(" ", 0, HEAD_MOST)
-    return line[:cut if cut > 0 else HEAD_MOST].rstrip() + REST
-
-
-def _list(items, most, width, indent="- "):
-    out = [_cut(indent + i, width) for i in items[:most]]
-    if len(items) > most:
-        out.append(indent + "(+" + str(len(items) - most) + " " + MORE + ")")
-    return out
+    cut = line.rfind(" ", 0, most)
+    return line[:cut if cut > 0 else most].rstrip() + REST
 
 
 PROVED, DENIED, UNREAD = "proved", "denied", "unread"
@@ -601,15 +601,16 @@ def nothing(yours=0):
     return NOTHING_HOLDS + str(yours) + (
         " line below is yours." if yours == 1 else " lines below are yours.") \
         if yours else NOTHING_WAITS
-STALE_LINE = '- a spec line that may be stale: {at} "{line}"'
+STALE_LINE = '- a change to the spec is proposed at {at} "{line}"'
 STALE_SO = ("  proposed: {proposed} (raised by {by}; the run did not wait on it,"
-            " and the line is the operator's to change)")
+            " and the spec is the operator's to change)")
 
 
 def stale_lines(stale):
     """-> the head's lines for each spec or doc line a step or the retro
-    found out of date: the line as the run found it, then the text proposed
-    for it, quoted when it is the whole line as it would read."""
+    proposes a change at: the line as the run found it, then the text
+    proposed, quoted when it is the whole line as it would read. the line may
+    be right and take others under it, so it is not called out of date."""
     out = []
     for s in stale or ():
         out.append(STALE_LINE.format(at=s["at"], line=s["line"]))
@@ -656,12 +657,12 @@ ANSWERED = claim("the operator's answer")
 THE_ANSWER = "  the answer: {answer} (on record in decisions.md, {stamp})"
 
 
-def _decision(found, most, width, stop=None, led=(), spread=(), stale=(),
-              broken=(), answers=(), fates=(), yours=0):
+def _decision(found, stop=None, led=(), spread=(), stale=(), broken=(),
+              answers=(), fates=(), yours=0):
     """the questions, the lead's own decisions and every recommendation are
-    printed whole whatever the width: a cut one is a choice the person
-    cannot make from the head. a stop's own reason may be a tool's whole
-    output, and is in full in the record below. a spec line the run changed
+    printed whole: a cut one is a choice the person cannot make from the
+    head. a stop's own reason may be a tool's whole output, held as a head
+    line is (`_held`), and is in full in the record below. a spec line the run changed
     beyond the ones a ruling named, by the replacement those made
     (`spread`), comes first: whoever reads that line reads a changed
     contract. a spec line found out of date (`stale`) and a fact whose last
@@ -702,11 +703,11 @@ def _decision(found, most, width, stop=None, led=(), spread=(), stale=(),
     if (led or stale or broken or fates) and not stop and not found:
         return out
     if stop:
-        out.append(_cut("- " + stop[0], width))
+        out.append(_held("- " + stop[0]))
         out.append("  " + stop[1])
         if len(stop) > 2 and stop[2]:
             out.append("  recommendation: " + stop[2])
-        return out + _also(found, most)
+        return out + _also(found)
     if not found:
         out.append(nothing(yours))
         return out
@@ -715,21 +716,21 @@ def _decision(found, most, width, stop=None, led=(), spread=(), stale=(),
     raised = "  raised by " + raised_by(first)
     if first["refs"]:
         raised = raised + "; cites " + ", ".join(first["refs"])
-    out.append(_cut(raised, width))
+    out.append(raised)
     out.append("  " + recommended(first))
     if first.get("beside"):
         who, rec, size = first["beside"]
         out.append("  " + who + "'s recommendation: " + rec
                    + (" (size: " + size + ")" if size else ""))
-    return out + _also(found[1:], most)
+    return out + _also(found[1:])
 
 
-def _also(found, most):
+def _also(found):
     if not found:
         return []
-    return ["  also open:"] + _list(
-        [c["text"] + " (" + ", ".join(c["roles"]) + "; " + recommended(c)
-         + ")" for c in found], most, None, "  - ")
+    return ["  also open:"] + [
+        "  - " + c["text"] + " (" + ", ".join(c["roles"]) + "; "
+        + recommended(c) + ")" for c in found]
 
 
 def recommended(c):
@@ -754,20 +755,12 @@ def is_check(role):
     return (role or "").startswith("the ")
 
 
-def _section(title, groups, most, width, whole=(), entire=()):
-    """`whole` holds the labels of the groups whose items are never cut to
-    the width, `entire` those cut in nothing: not the label, nor the items'
-    width or number."""
+def _section(title, groups):
     out = ["## " + title]
     for label, items in groups:
-        if not items:
-            continue
-        if label:
-            out.append(_cut(label, None if label in entire else width))
-        if label in entire:
-            out.extend("- " + i for i in items)
-            continue
-        out.extend(_list(items, most, None if label in whole else width))
+        if items and label:
+            out.append(label)
+        out.extend("- " + i for i in items)
     if len(out) == 1:
         out.append("- none")
     return out
@@ -856,6 +849,9 @@ WHOLE = (None, STAY, OWN_LEFT, UNSETTLED, BESIDE_LEFT, ONLY_FOUND, LOST_SEEN,
          WOULD_STOP,
          STOPPED_SEEN, NOT_READ, TO_READ, WOULD_HOLD, WOULD_LET,
          BY_EFFECT) + AS_LEFT
+STRUCK = "struck by the runner, as fixes it handed in:"
+# those of the why groups, which the runner read and no step claims
+READ_WHY = (ALSO_FIXED, CLOSED, PUT_RIGHT,besides.BEYOND, STRUCK)
 
 
 # the tokens the parts a step left may take on the head whatever else is on it
@@ -972,7 +968,9 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
          spread=(), stale=(), broken=(), part=(), answers=(), spans=None,
          fates=(), yours=0):
     """-> the default view: `head` as it is, then the one decision, why,
-    not done and product gaps, cut until it fits BUDGET. `why` and
+    not done and product gaps, in MOST_LINES lines and BUDGET tokens. no
+    line is cut short: what the steps said goes in whole or not at all
+    (`fitted`), and one line at the end counts what did not. `why` and
     `not_done` are [(label or None, [items])]. `stop` is (how the run
     stopped, what to do about it) for a stop no step asked a question on,
     and is then the decision itself: a gate or a cap is what the person
@@ -997,44 +995,72 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
     found, why, not_done, product_gaps = untemplated(
         found, why, not_done, product_gaps,
         taught() if spans is None else spans)
-    not_done = observed(not_done)
+    why, not_done = list(why), observed(not_done)
 
-    def laid(most, width, not_done):
+    def laid(why, not_done):
         out = [l if l.startswith(SUITE) else _held(l) for l in head]
         out.append("")
         if part:
             out.append(LEFT)
             out.extend("- " + item for item in part)
             out.append("")
-        out.extend(_decision(found, most, width, stop, led, spread, stale,
-                             broken, answers, fates, yours))
-        out.append("")
-        out.extend(_section("why", why, most, width,
-                            entire=(ALSO_FIXED, CLOSED, PUT_RIGHT,
-                                    besides.BEYOND)))
-        out.append("")
-        out.extend(_section("not done", not_done, most, width, WHOLE,
-                            entire=AS_LEFT + (STAY, OWN_LEFT, UNSETTLED,
-                                              BESIDE_LEFT, ONLY_FOUND)))
-        out.append("")
-        out.extend(_section("product gaps", [(None, product_gaps)], most,
-                            width))
+        out.extend(_decision(found, stop, led, spread, stale, broken, answers,
+                             fates, yours))
+        for title, groups in [("why", why), ("not done", not_done)] + (
+                [("product gaps", [(None, product_gaps)])] if product_gaps
+                else []):
+            out.append("")
+            out.extend(_section(title, groups))
         return out
 
     rest = [(label, items) for label, items in not_done
             if label not in AS_LEFT]
     left = [(label, items) for label, items in not_done
             if label in AS_LEFT and items]
-    out = []
-    for most, width in STEPS:
-        out = laid(most, width, rest)
-        if tokens(out) <= BUDGET:
-            break
+    why, rest, more = fitted(why, rest, laid)
+    out = laid(why, rest)
     if left:
         beside = [label for label, _ in left] + ["- (+00 " + MORE + ")"]
         room = max(BUDGET - tokens(out + beside), PARTS_LEAST)
-        out = laid(most, width, rest + few(left, room))
-    return out
+        out = laid(why, rest + few(left, room))
+    return out + (["", COUNT.format(more)] if more else [])
+
+
+def fitted(why, not_done, laid):
+    """-> (`why`, `not_done`, how many items neither holds now): the groups
+    the runner answers for (WHOLE, READ_WHY) as they are, and of the others,
+    a step's word only, the first items of each that go in whole, by the lines
+    and the tokens `laid` takes with them. what the building step says it did
+    comes first, its first line always, then what nobody checked and doubts, then what was assumed, and
+    each group gives one item before any gives a second."""
+    said = [[why, n, 0 if label and label.endswith(" did:") else
+             2 if label == ASSUMED else 3]
+            for n, (label, _) in enumerate(why)
+            if label is not None and label not in READ_WHY]
+    said += [[not_done, n, 4 if label == NOT_TAKEN else 1]
+             for n, (label, _) in enumerate(not_done) if label not in WHOLE]
+    said = [(side, n) for side, n, _ in sorted(said, key=lambda s: s[2])]
+    whole = [(side, n, list(side[n][1])) for side, n in said]
+    for side, n in said:
+        side[n] = (side[n][0], [])
+    going = [w for w in whole if w[2]]
+    if going and (going[0][0][going[0][1]][0] or "").endswith(" did:"):
+        side, n, items = going[0]
+        side[n] = (side[n][0], items[:1])
+        going = going[1:] + (going[:1] if items[1:] else [])
+    while going:
+        for one in list(going):
+            side, n, items = one
+            label, held = side[n]
+            side[n] = (label, held + [items[len(held)]])
+            out = laid(why, not_done)
+            if len(out) + 2 + AFTER_RETRO > MOST_LINES or tokens(out) > BUDGET:
+                side[n] = (label, held)
+                going.remove(one)
+            elif len(held) + 1 == len(items):
+                going.remove(one)
+    return why, not_done, sum(len(items) - len(side[n][1])
+                              for side, n, items in whole)
 
 
 SETTLED = tuple(words for (_, state), words in CLAIMS.items()

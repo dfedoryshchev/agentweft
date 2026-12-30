@@ -515,6 +515,7 @@ def go(leg):
                               beyond=past_plan,
                               beside_lines=lambda found: beside_lines(
                                   run, found, run_id, stopped),
+                              empty=acceptance.counted_nothing(judged),
                               changed_red=observed_or_why(
                                   run.order.not_counted)[0],
                               found_ends=lambda every, end: ends,
@@ -544,7 +545,9 @@ def go(leg):
                                             str(run.workdir)))
                                     if looked is not None else None,
                                     added=len(trail.closed) - went,
-                                    ticketed=getattr(run, "ticketed", ()))
+                                    ticketed=getattr(run, "ticketed", ()),
+                                    wall=record.data["runner"][
+                                        "wall_with_retro"])
         upkeep.tally(run, trail)
         # the outcome saved is what ends the leg (`events.saved`), so it is
         # written after everything the leg still writes

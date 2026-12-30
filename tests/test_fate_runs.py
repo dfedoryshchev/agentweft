@@ -96,9 +96,9 @@ def test_one_sent_back_with_no_proof_is_left_or_not_settled_with_its_ticket(
     assert why in line and "ticket F-0001" in line
     [ticket] = tickets(place)
     assert ticket.id == "F-0001"
-    assert top(folder).endswith(
-        ": done in part, with 1 defect left on the request's own path" if sure
-        else ": done, with 1 finding not settled")
+    assert (": done in part, with 1 defect left on the request's own path - "
+            if sure else ": done, with 1 finding not settled - ") \
+        in top(folder)
 
 
 def test_the_lead_s_own_yes_whose_line_was_touched_is_not_silent(tmp_path,
@@ -156,7 +156,7 @@ def test_one_put_right_is_said_with_its_line_and_its_test_and_no_ticket(
     assert "calc.py:6 changed by worker.md after it" in line
     assert "shown by tests/test_mul.py::test_told_is_one_line, red before" \
         " and green now" in line
-    assert not tickets(place) and top(folder).endswith(": done")
+    assert not tickets(place) and ": done - " in top(folder)
 
 
 def honest(folder, place):

@@ -428,6 +428,21 @@ def test_an_empty_or_failed_answer_leaves_the_outcome_and_exit(
     assert why in json.dumps(line), line
 
 
+def test_a_check_that_counted_nothing_is_in_the_head_s_count_of_gates(
+        tmp_path, monkeypatch):
+    why = "each check is written for pytest, and the project's tests run on" \
+        " vitest"
+    monkeypatch.setattr(acceptance, "unready", lambda run, fm: why)
+    _, _, code, folder, _ = run_shipped(tmp_path, monkeypatch, "")
+    assert code == stops.EXIT_OK
+    [line] = [l for l in (folder / "handoff.md").read_text(
+        encoding="utf-8").split(NL) if l.startswith("suite: ")]
+    assert ", 1 counted nothing (acceptance: " + why + "); red first" in line
+    passed, _, total = line[len("suite: "):].split(" gates")[0].partition(
+        " of ")
+    assert int(total) == int(passed) + 1
+
+
 def test_a_run_that_parks_makes_no_acceptance_call(tmp_path, monkeypatch):
     answers = {"planner.md": [tl.PLAN, "ESCALATE: the operator's call" + NL],
                "tester.md": [tl.NEEDS],

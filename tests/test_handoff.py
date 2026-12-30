@@ -2129,7 +2129,7 @@ def stopped_build(stopped, needs, changes=None):
 
 def not_done_of(lines):
     view = lines[:lines.index("## full record")]
-    return view[view.index("## not done"):view.index("## product gaps")]
+    return view[view.index("## not done"):]
 
 
 CHANGED = {"git": True, "commits": [], "start": None,

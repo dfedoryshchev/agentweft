@@ -328,6 +328,10 @@ def _checks(c):
                   if unchecked else ""))
 
 
+# the head's own last line, which counts what is only in its record
+COUNTED = re.compile(r"^\(\+\d+ " + re.escape(front.MORE) + r"\)$")
+
+
 def _why(c):
     lines = [l for l in c["secs"].get("why", []) if l.strip()]
     if not lines or any("no step handed over a block" in l for l in lines):
@@ -335,7 +339,8 @@ def _why(c):
     tried = [l for l in c["text"].split("\n")
              if l.startswith("- tried and dropped:")]
     if tried and not any("tried and dropped" in l or "ruled out" in l
-                         for l in lines):
+                         for l in lines) and not any(
+            COUNTED.match(l) for l in c["text"].split("\n")):
         return 0, (str(len(tried)) + " alternatives tried and dropped sit"
                    " outside the why section")
     said = ("the cause and the fix" + (" against the alternatives"

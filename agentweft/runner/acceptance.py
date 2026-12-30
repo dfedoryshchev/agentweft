@@ -471,10 +471,18 @@ def asked(run, trail, fm):
     return found
 
 
+def counted_nothing(found):
+    """-> the head's words for a count the flow asks for and that was not
+    made, with why, "" for one that was or a flow that asks for none."""
+    if found is None or not found.skipped:
+        return ""
+    return GATE + ": " + " ".join(found.detail.removeprefix(NOT_RUN).split())
+
+
 def on_record(found):
     """-> the lines of the full record for the Result `found`, the count
-    observed only; [] for one not made, whose why is on the call's own line.
-    the head says nothing of either."""
+    observed only; [] for one not made, which the head's count of gates says
+    (`counted_nothing`). the head says nothing of a count that was made."""
     if found is None or found.skipped:
         return []
     return ["- " + STEP + ": observed only - " + found.detail]

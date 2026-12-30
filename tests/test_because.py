@@ -20,7 +20,7 @@ sys.path.insert(0, ".")
 from agentweft.bench import ladder
 from agentweft.orchestrate import decisions
 from agentweft.roles import resolver
-from agentweft.runner import handoff, retro, summary
+from agentweft.runner import front, handoff, retro, summary
 
 REASONS = ("BECAUSE:\n"
            "- TASK.md:3 says amounts round half up\n"
@@ -67,6 +67,14 @@ GIT = {"git": True, "start": None, "commits": [], "status": [], "log": [],
 PROOF = {"how": "gate", "step": "worker.md", "gate": "red-test",
          "source": "written", "tests": {"tests/test_calc.py": "0" * 64},
          "ids": ["tests/test_calc.py::test_add_rounds"]}
+
+
+@pytest.fixture(autouse=True)
+def all_of_it(monkeypatch):
+    """a view with room for every group; what goes in first when there is
+    not is test_head_short's."""
+    monkeypatch.setattr(front, "MOST_LINES", 200)
+    monkeypatch.setattr(front, "BUDGET", 9000)
 
 
 def built(block, writes="product", decided=(), proof=PROOF, changes=GIT):

@@ -197,7 +197,7 @@ def test_with_the_judge_on_an_unsure_check_finishes_with_it_on_record(
     folder = next(p for p in (tmp_path / "runs").iterdir()
                   if (p / "steps.jsonl").exists())
     handed = (folder / "handoff.md").read_text(encoding="utf-8")
-    assert handed.split(NL)[0].endswith(": done, 1 check unproven")
+    assert ": done, 1 check unproven - " in handed.split(NL)[0]
     assert "- verify.md unproven: " + unsure in handed
     lines = [json.loads(l) for l in (folder / "steps.jsonl").read_text(
         encoding="utf-8").split(NL) if l.strip()]

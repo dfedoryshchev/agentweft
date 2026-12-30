@@ -321,8 +321,8 @@ def test_a_routed_run_leads_with_the_work_not_the_one_case_added_after(
               "worker.md": [("calc.py", AFTER)]}
     folder = run_it(tmp_path, monkeypatch, answers, writes)[3]
     assert lines(folder)[4]["case"]["step"] == "reviewer.md"
-    top = (folder / "handoff.md").read_text(encoding="utf-8").split(NL)[0]
-    assert top.endswith(": done - worker.md: calc.py: mul(a, b) added"), top
+    top = (folder / "handoff.md").read_text(encoding="utf-8").split(NL)
+    assert top[top.index("worker did:") + 1] == "- calc.py: mul(a, b) added"
     passes = summary.passes_of(folder, {}, types.SimpleNamespace(steps=[]))
     assert [bool(p["case"]) for p in passes][:6] == [False, False, False,
                                                      False, True, False]
@@ -336,7 +336,7 @@ def test_a_run_whose_only_working_pass_added_a_case_heads_with_no_step_s_words()
                          False, "ok", said, case={"seq": 1, "red": False})
     lines_ = summary.build("f-1", "f", "t", [one], {"git": False}, [],
                            "1 call")
-    assert lines_[0] == "# f f-1: done"
+    assert lines_[0] == "# f f-1: done - t."
 
 
 def test_the_suite_run_that_checks_the_case_is_timed_as_a_gate(

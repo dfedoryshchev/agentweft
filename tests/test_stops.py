@@ -604,7 +604,7 @@ def test_a_finished_run_is_done_on_record(tmp_path, monkeypatch, capsys):
     assert engine.main() == 0
     folder = the_folder()
     first = (folder / "handoff.md").read_text(encoding="utf-8").split("\n")[0]
-    assert first == "# f " + folder.name + ": done"
+    assert first.startswith("# f " + folder.name + ": done - ")
     kept = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     assert kept["outcome"] == "done"
     assert first in capsys.readouterr().out

@@ -71,7 +71,7 @@ def test_the_default_view_takes_no_step_s_word_that_it_fixed_a_defect():
     lines = built(handoff.parse(BLOCK), GIT)
     view = lines[:lines.index("## full record")]
     why = view[view.index("## why"):view.index("## not done")]
-    left = view[view.index("## not done"):view.index("## product gaps")]
+    left = view[view.index("## not done"):]
     assert "also fixed beside the change:" not in why
     assert ("- reader.py:14 crashes on an empty file with IndexError, said"
             " fixed, shown by tests/test_reader.py::test_empty_file, which"
@@ -102,7 +102,7 @@ def test_a_fix_shown_by_a_test_red_at_the_end_is_not_said_fixed():
             "tests/test_reader.py::test_empty_file", "assert 1 == 0"]]})
     view = lines[:lines.index("## full record")]
     why = view[view.index("## why"):view.index("## not done")]
-    left = view[view.index("## not done"):view.index("## product gaps")]
+    left = view[view.index("## not done"):]
     assert not [l for l in why if "reader.py:14" in l], why
     assert ("- reader.py:14 crashes on an empty file with IndexError, said"
             " fixed, shown by tests/test_reader.py::test_empty_file, which is"

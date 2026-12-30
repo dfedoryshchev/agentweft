@@ -157,8 +157,8 @@ def test_a_long_suite_line_is_never_cut():
         + "END HANDOFF" + NL)) for n in range(12)]
     lines = summary.build("f-1", "f", "add it " + "z" * 4000, passes + [
         a_pass("worker.md", did("built it"), gates=[failed])], NO_GIT, [],
-        "1 call")
-    assert lines[2].endswith(front.REST), lines[2]
+        "1 call, $1.0000 priced")
+    assert lines[0].endswith(front.REST + ". $1.00"), lines[0]
     line = suite(lines)
     assert line.endswith("y" * 300 + "."), line
 

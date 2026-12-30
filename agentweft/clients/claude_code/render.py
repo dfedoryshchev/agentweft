@@ -173,6 +173,8 @@ def clipped(line):
 
 
 COUNTED = re.compile(r"^- \(\+(\d+) " + re.escape(front.MORE) + r"\)$")
+# the view's own last line (`front.COUNT`)
+REST = re.compile(r"^\(\+(\d+) " + re.escape(front.MORE) + r"\)$")
 # the line forms a step writes for the runner: a line naming one is about
 # the protocol, not the work, and stays in the handoff. SHARED words are also
 # the work's own (HTTP OPTIONS, a merge CONFLICT), so one of them is the
@@ -251,7 +253,9 @@ def known(parts, first=()):
         if e[0].startswith(UNWAITED):
             out.append(e[0])
     more = len(said) + sum(int(COUNTED.match(l).group(1)) for l in out
-                           if COUNTED.match(l))
+                           if COUNTED.match(l)) + sum(
+        int(REST.match(l).group(1)) for lines in parts.values()
+        for l in lines if REST.match(l))
     out = [l.replace(front.MORE, IN_HANDOFF) for l in out
            if not COUNTED.match(l)]
     if len(out) > NOTES_MOST:

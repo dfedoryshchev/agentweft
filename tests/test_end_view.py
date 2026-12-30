@@ -188,14 +188,18 @@ def test_the_parts_a_step_left_push_no_other_line_out(count, size, early,
     named = [("part %02d " % i).ljust(size, "z") for i in range(count + early)]
     doubts, head = full_head(named[:count], named[count:], long)
     others = [l for l in head if "left it undone" not in l
-              and l not in front.AS_LEFT and front.MORE not in l]
-    assert others == [l for l in without if front.MORE not in l]
+              and l not in front.AS_LEFT + ("", "- none")
+              and front.MORE not in l]
+    assert others == [l for l in without if l not in ("", "- none")
+                      and front.MORE not in l]
     shown = [l for l in head if "left it undone" in l]
     assert shown and shown[0] == '- "' + named[0] + AFTER
     cost = front.tokens([l for l in shown[1:]])
     assert cost <= max(front.PARTS_LEAST, front.BUDGET - front.tokens(without))
-    left_out = sum(int(l.split()[1][2:]) for l in head if front.MORE in l
-                   and l not in without)
+    left_out = sum(int(l.split()[1][2:]) for l in head
+                   if l.startswith("- (+"))
+    assert [l for l in head if l.startswith("(+")] == [
+        l for l in without if l.startswith("(+")]
     assert left_out == count + early - len(shown)
     seen = show_of(ended("\n".join(head))).split("\n")
     assert [l for l in seen if l.startswith("- doubt")] == [

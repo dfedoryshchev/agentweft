@@ -970,7 +970,8 @@ is observed: the count is in the handoff's full record and not on its head,
 and the outcome and the exit code are never changed for it. a count it could not make (no start commit, no red-test command, a
 project whose `tests:` name another runner than pytest, the call cap reached,
 a failed call, an empty answer, nothing counted, an error) says `did not run: <why>`
-on that line and never stops the run. a run that stops makes no such call. no step may be called `acceptance` or
+on that line, is in the head's count of gates as `1 counted nothing (acceptance:
+<why>)`, and never stops the run. a run that stops makes no such call. no step may be called `acceptance` or
 read `acceptance.md`.
 
 ## 10. say whether the run looks back

@@ -12,7 +12,6 @@ sys.path.insert(0, ".")
 from agentweft.orchestrate import decisions
 from agentweft.runner import (front, handoff, lead, ruling, stops, summary,
                               verbs)
-from agentweft.runner.front import MORE
 
 NO_GIT = {"git": False}
 
@@ -97,7 +96,8 @@ def test_a_stop_opens_with_its_outcome_and_never_a_fixed_lead():
 
 def test_a_finished_run_heads_with_its_outcome_and_says_nothing_waits():
     lines = build([a_pass("worker", block(did=["money.py: rounds half up"]))])
-    assert lines[0] == "# f f-1: done"
+    assert lines[0].startswith("# f f-1: done - ")
+    assert "rounds half up" not in lines[0]
     top = default_view(lines)
     assert any(l.startswith("suite: ") for l in top[:6])
     decision = "\n".join(top).split("## the one decision\n")[1]
@@ -635,13 +635,13 @@ def test_the_same_words_about_two_spec_lines_are_two_doubts():
     assert "TASK.md:9" in top
 
 
-def test_a_question_past_the_cut_is_in_the_full_record():
+def test_every_open_question_is_on_the_head_however_many_there_are():
     asked = ["should option " + str(n) + " be on by default?"
              for n in range(10)]
     lines = build([a_pass("worker", block(did=["opts.py: reads them"],
                                           doubts=asked))])
-    top = default_view(lines)
-    assert any(MORE in l for l in top), "\n".join(top)
+    top = "\n".join(default_view(lines))
+    assert all(q in top for q in asked), top
     note = "\n".join(lines)
     for q in asked:
         assert note.count(q) == 1, q

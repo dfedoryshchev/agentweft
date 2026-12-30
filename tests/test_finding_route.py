@@ -1007,7 +1007,7 @@ def test_each_mark_s_fate_is_printed_under_the_lead_s_fix():
             " broken there",
             front.UNPLACED + mark("a.py:99", WIDTH) + ": past the file's"
             " end"])]
-    lines = front._decision([], 3, 200, fates=fates)
+    lines = front._decision([], fates=fates)
     assert lines[1] == front.LEAD_FIXED + fates[0][0]
     assert lines[2:5] == fates[0][1]
     assert front.NOTHING_WAITS not in lines

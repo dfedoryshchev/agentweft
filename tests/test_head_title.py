@@ -37,22 +37,24 @@ def a_case(patcher_did="add returns a + b; it subtracted", worker_doubt="none",
     return case
 
 
-def test_the_title_says_what_the_last_product_step_did_and_files_go_second(
+def test_what_the_last_product_step_did_is_under_why_and_no_part_of_the_title(
         tmp_path, monkeypatch, capsys):
     test_golden.replay("fix-with-test", a_case(), tmp_path, monkeypatch,
                        capsys)
     top = head(tmp_path)
-    assert top[0].endswith(": done - patcher.md: add returns a + b; it"
-                           " subtracted"), top[0]
+    assert "subtracted" not in top[0]
+    assert top[0].endswith(", nothing staged, 0 commits"), top[0]
+    assert top[top.index("patcher did:") + 1] == "- add returns a + b; it" \
+        " subtracted"
     assert any(l.startswith("changed: 2 files (calc.py, test_calc.py),")
                for l in top[:6]), top
 
 
-def test_a_template_did_line_leaves_the_title_to_the_outcome(
+def test_a_template_did_line_is_not_said_to_be_what_was_done(
         tmp_path, monkeypatch, capsys):
     test_golden.replay("fix-with-test", a_case("<what you changed and why>"),
                        tmp_path, monkeypatch, capsys)
-    assert head(tmp_path)[0].endswith(": done"), head(tmp_path)[0]
+    assert not any("<what you changed" in l for l in head(tmp_path))
 
 
 def test_a_place_that_is_no_git_checkout_still_says_what_was_done(
@@ -60,7 +62,8 @@ def test_a_place_that_is_no_git_checkout_still_says_what_was_done(
     test_golden.replay("fix-with-test", a_case(RECHECKED, git=False),
                        tmp_path, monkeypatch, capsys)
     top = head(tmp_path)
-    assert top[0].endswith(": done - patcher.md: " + RECHECKED), top[0]
+    assert "staged" not in top[0] and "commit" not in top[0], top[0]
+    assert "- " + RECHECKED in top
     assert ("changed: not a git checkout, so what changed is not recorded"
             " here.") in top[:6]
 
@@ -96,18 +99,18 @@ ONE_TEST = "the case the review named has a test. no product code changed"
     ([("read the code", False, "routed"), (BUILT, True)], BUILT),
     # none got through: the newest that changed the tree
     ([("a first try", True, "gate failed"), (BUILT, True, "asked")], BUILT)])
-def test_the_title_is_the_pass_that_built_not_the_last_one(passes, said):
-    files = {"git": True, "files": []}
-    assert summary.title(files, [product_pass(*p) for p in passes]) == \
-        "worker.md: " + said
+def test_what_was_built_is_of_the_pass_that_built_not_the_last_one(passes,
+                                                                   said):
+    got = summary.built_by([product_pass(*p) for p in passes])
+    assert got["step"] == "worker.md" and got["block"]["did"] == [said]
 
 
-def test_the_title_is_of_the_last_product_step_of_a_flow_with_two():
-    files = {"git": True, "files": []}
+def test_what_was_built_is_of_the_last_product_step_of_a_flow_with_two():
     passes = [product_pass("the store", True, step="back.md"),
               product_pass("the page", True, step="page.md"),
               product_pass(ONE_TEST, True, step="page.md")]
-    assert summary.title(files, passes) == "page.md: the page"
+    assert summary.built_by(passes) is passes[1]
+    assert summary.built_by([]) is None
 
 
 def a_repo(where):
@@ -231,7 +234,7 @@ def test_a_product_pass_whose_only_write_is_coverage_data_is_not_the_title(
         g.say(again, {".coverage": "data"})]})
     g.replay("build-feature", case, tmp_path, monkeypatch, capsys)
     top = head(tmp_path)
-    assert top[0].endswith("worker.md: added mul to calc.py"), top[0]
+    assert top[top.index("worker did:") + 1] == "- added mul to calc.py"
 
 
 def test_the_second_line_names_three_files_and_counts_the_rest():
@@ -276,7 +279,7 @@ def test_files_dirty_before_the_run_and_the_runner_s_records_are_left_out():
     assert summary.files_said(changes) == \
         "1 file (calc.py) (and 2 changed before the run)"
     lines = summary.build("f-1", "f", "t", [], changes, [], "1 call")
-    assert lines[0] == "# f f-1: done"
+    assert lines[0] == "# f f-1: done - t. nothing staged, 0 commits"
     assert any(l.startswith("changed: 1 file (calc.py) (and 2 changed before"
                             " the run), 0 commits") for l in lines)
     assert not any("decisions.md" in l for l in lines[:6])

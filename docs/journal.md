@@ -1012,16 +1012,19 @@ is written in once the file is free, the numbered one is not, and the line
 names it for as long as it is there. a cancel's own lines on the head take the
 same way.
 
-the top is the default view, held to about 900 tokens (four characters to a
-token); a list that does not fit is cut to a line ending `more in the full
-record below`, and its preview lines are cut to width; when that is not
-enough the view runs over. the heading, the run line, the `suite:`, `changed:`
-and `tests:` lines, the line on what a stop left, each defect found beside the
-change and left, the question under the one decision, each question under
-`also open:`, the operator's answers, the lead's own decisions, every
-recommendation and every line under `also fixed beside the change:` (in width
-and in number) are never cut to fit: a line cut short is one that can say the
-opposite of its end. only a heading line past 600 characters (a tool's whole
+the top is the default view, held to 25 lines and about 900 tokens (four
+characters to a token), two lines of it kept for a change to the spec the
+retro may propose. no line is cut short, since one that is can say the
+opposite of its end: what the steps said (what they did, their reasons, what
+they tried and assumed, what nobody verified, their doubts) goes in whole or
+not at all, one item of each before a second of any, and the view's last line
+counts what is only in the record, `(+22 more in the full record below)`. what
+the runner read and what waits on the operator are never left out: the
+heading, the run line, the `suite:`, `changed:` and `tests:` lines, the line on
+what a stop left, each defect found beside the change and left, every open
+question, the operator's answers, the lead's own decisions, every
+recommendation and every line under `also fixed beside the change:`. where
+those alone take more, the view runs over. only a heading line past 600 characters (a tool's whole
 output as a stop's reason, a task written on one line) is held to its last
 space before that, ending ` (the rest in the full record below)`.
 the head's open items are one reading, `front.open_items`: the top-level
@@ -1041,13 +1044,14 @@ stopped run waits on that is such a line is said to be one, never dropped.
 it answers, in order:
 
 - **what came of it**: the heading, the run's outcome, then on a stop where
-  and why; only a run that got through adds what was done: the first DID
-  line of the last step the flow lets write product code, as that step
-  wrote it and named as its (`patcher.md: add returns a + b`), left off
-  when that step wrote none or only a line of its template. a pass of
-  that step whose line says `changed: false` is passed over for the one
-  before it (a go that only re-ran the tests). then what ran,
-  the `suite:` line (gates passed, the checks the runner made outside the
+  and why; only a run that got through adds the request's own first line,
+  then how long it took, what it cost where a price is known, how many files
+  git has staged and how many commits it made, never a step's sentence. the
+  time and the cost take the retro in once it has run. then what ran (on a
+  stop with how long and the request's first line, which its heading leaves
+  out), the `suite:` line (gates passed, with the acceptance checks in the
+  count as `1 counted nothing (acceptance: <why>)` when the flow asks for
+  them and they could not be made, the checks the runner made outside the
   gates and the red-first proof) and the `changed:` line, what git shows
   the run changed: how many files, three by name and how many more
   (`changed: 2 files (calc.py, test_calc.py), 0 commits`), the runner's own
@@ -1177,8 +1181,10 @@ it answers, in order:
   own when the two differ. a conflict stop whose step
   recommends in its block, on a question citing a line the conflict cites,
   shows that recommendation, and the conflict's options after it.
-- **why**: what the last working step did (on a stop, "handed over this
-  before the stop, not taken as done"), the reasons each step gave, by role
+- **why**: what the step that built the change says it did, its first line
+  always (the last step the flow lets write product code; a pass of it whose
+  line says `changed: false` is passed over. on a stop, the last working
+  step's lines, "handed over this before the stop, not taken as done"), the reasons each step gave, by role
   (`<role>'s reasons, and what each led to:`, each `because <reason>
   (<from>) -> <what it led to>`, `own read` for a reason that names no
   source): the runner holds every `led to:` to the record, a test id to the
@@ -1350,8 +1356,8 @@ it answers, in order:
   whose check the run's last look at it
   found broken or could not run (`a fact's check broken at the end of the
   run:`, `docs/guardrails.md`, "a fact's check").
-- **product gaps**: each spec line an open question turns on, and each spec
-  file the run changed.
+- **product gaps**, when there are any: each spec line an open question turns
+  on, and each spec file the run changed.
 
 then `## full record`, which names `runs/<run-id>/steps/` and
 `steps.jsonl`, and every section in the runner's order: what it needs from
@@ -1582,9 +1588,9 @@ five sections are written by the runner alone:
     - total: 4 passes, 29.3s, $1.0000
     - wall 41.0s: steps 29.3s, gates 9.2s, runner 2.5s
 
-    # fix-with-test fix-with-test-2026-10-13-091402: done - add returns a + b; it subtracted
+    # fix-with-test fix-with-test-2026-10-13-091402: done - add(1, 2) returns -1. 41s, $0.21, nothing staged, 0 commits
 
-    fix-with-test ran worker.md -> patcher.md in 27.1s on: add(1, 2) returns -1.
+    fix-with-test ran worker.md -> patcher.md.
     suite: 4 of 4 gates passed; red first: shown on patcher.md: 1 written first and red.
     changed: 2 files, 0 commits (from git, below).
 

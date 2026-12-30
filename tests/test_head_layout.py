@@ -61,7 +61,8 @@ def test_no_head_line_and_no_defect_found_beside_the_change_is_cut():
     top = top_of(crowded())
     head = top[:top.index("## the one decision")]
     assert [l for l in head if l.endswith("...")] == []
-    assert top[0] == "# f f-1: done, with 1 finding not settled"
+    assert top[0] == "# f f-1: done, with 1 finding not settled - " + LONG \
+        + "."
     beside = top[top.index(front.UNSETTLED) + 1]
     assert beside == "- calc.py:9 " + LONG + "; " + besides.NO_RECORD \
         + " (worker)"
@@ -80,8 +81,7 @@ def test_a_short_run_prints_as_before():
         "worker", block(did=["money.py: rounds half up"]))], NO_GIT, [],
         "1 call")
     assert top_of(lines)[:4] == [
-        "# f f-1: done", "",
-        "f ran worker.md in 1.0s on: round the amounts.",
+        "# f f-1: done - round the amounts.", "", "f ran worker.md.",
         "suite: no gates ran; red first: not proven by a gate."]
 
 
@@ -169,7 +169,7 @@ def test_an_open_question_of_another_step_reads_as_before():
 
 
 def test_a_lead_decision_names_the_test_that_changed_under_it():
-    view = front._decision([], 6, 300, led=[
+    view = front._decision([], led=[
         ("may the old test go?", "replace it", "", False, "",
          ["tests/test_import.py::test_two_files"])])
     assert view[2] == ("  its decision: replace it (on record in decisions.md;"
@@ -177,7 +177,7 @@ def test_a_lead_decision_names_the_test_that_changed_under_it():
                        " under it: tests/test_import.py::test_two_files, each"
                        " under rulings below; it is the operator's to"
                        " overrule)")
-    plain = front._decision([], 6, 300, led=[("q?", "keep", "", False, "")])
+    plain = front._decision([], led=[("q?", "keep", "", False, "")])
     assert plain[2] == front.LED_SO.format(rec="keep")
 
 

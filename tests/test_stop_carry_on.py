@@ -158,7 +158,7 @@ def test_a_pause_in_a_flow_with_no_journal_is_carried_on_by_resume(
     assert asked == ["b.md"]
     assert "journal: false" not in capsys.readouterr().out
     [_, second] = folders(tmp_path)
-    assert handoff(second)[0].endswith(": done")
+    assert ": done - " in handoff(second)[0]
 
 
 def test_a_leg_a_later_leg_carried_on_to_done_is_not_picked_up_again(

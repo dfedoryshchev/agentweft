@@ -1135,30 +1135,59 @@ def run_files(changes):
     return ours, len(before - set(ours))
 
 
-def title(changes, passes=()):
-    """-> what the run did, for the head's first line after the outcome: the
-    first DID line of the pass that built it, as its step wrote it and named
-    as its, when it is there and not a line of a prompt's template; "" else.
-    the step is the last of those the flow lets write product code that
-    changed the tree, and the pass its first one that got through, not a
-    later one that only answers a review; its newest where none got through.
-    a pass its gates passed got through though the run went on from it to
-    another step (`routed`), for what was found beside the change, say.
-    a pass its line says changed nothing (a re-check) is passed over; a line
-    written before the field says nothing either way and is taken. what git
-    shows changed is on the line under it (`files_said`)."""
+MINUTE = 60
+
+
+def took(seconds):
+    """-> how long, as the head says it: seconds under a minute, else whole
+    minutes."""
+    return str(round(seconds)) + "s" if round(seconds) < MINUTE \
+        else str(round(seconds / MINUTE)) + " min"
+
+
+PRICED = re.compile(r"\$(\d+(?:\.\d+)?) priced")
+# a finished run's title from its wall on, as `figures` ends it
+COST = re.compile(r"(?:\d+s|\d+ min)(?:, \$\d+\.\d\d)?"
+                  r"(?=(?:, (?:nothing|\d+ files?) staged, \d+ commits?)?$)")
+
+
+def cost(clock, spend):
+    """-> the run's wall and dollars, each where it is known."""
+    priced = PRICED.search(spend or "")
+    return ", ".join(filter(None, [
+        took(clock["wall"]) if (clock or {}).get("wall") is not None else "",
+        "$" + format(float(priced.group(1)), ".2f") if priced else ""]))
+
+
+def figures(clock, spend, changes):
+    """-> the title's figures, none of them a step's word: the wall, the
+    dollars, and from git what is staged and how many commits."""
+    out = [cost(clock, spend)]
+    if changes.get("git"):
+        staged = sum(1 for line in changes.get("status") or ()
+                     if line[:1] not in ("", " ", "?"))
+        out += [(budget.plural(staged, "file") if staged else "nothing")
+                + " staged", budget.plural(len(changes["commits"]), "commit")]
+    return ", ".join(filter(None, out))
+
+
+def built_by(passes):
+    """-> the pass that built what the run changed, None for none: its step
+    is the last of those the flow lets write product code that changed the
+    tree, and the pass its first one that got through, not a later one that
+    only answers a review; its newest where none got through. a pass its
+    gates passed got through though the run went on from it to another step
+    (`routed`), for what was found beside the change, say. a pass its line
+    says changed nothing (a re-check) is passed over; a line written before
+    the field says nothing either way and is taken."""
     wrote = [p for p in passes if p.get("writes") == "product"
              and _present(p["block"])
              and (p.get("facts") or {}).get("changed") is not False]
     if not wrote:
-        return ""
+        return None
     wrote = [p for p in wrote if p["step"] == wrote[-1]["step"]]
-    built = next((p for p in wrote if p.get("outcome") in (
+    return next((p for p in wrote if p.get("outcome") in (
         "ok", trace.ROUTED)), wrote[-1])
-    for item in built["block"].get("did") or []:
-        if item.strip() and not front.templated(item, front.taught()):
-            return built["step"] + ": " + stops.flat(item)
-    return ""
 
 
 def files_said(changes):
@@ -2972,7 +3001,8 @@ def _lead_kept(passes):
             if e.get("gate") == KEPT and lead.kept_saying(e)]
 
 
-def after_retro(path, every, spend, police=None, added=1, ticketed=()):
+def after_retro(path, every, spend, police=None, added=1, ticketed=(),
+                wall=None):
     """the handoff the retro read, once the retro has run: the retro's pass
     in the retro section with the sums taken again over every pass, the
     cites past a file's end of the `added` passes the retro added at the end
@@ -2981,7 +3011,8 @@ def after_retro(path, every, spend, police=None, added=1, ticketed=()):
     last. `police` is the police section with what police saw of the retro,
     None when police did not read it. each spec line the retro found out of
     date goes on the head, under the one decision, as a question the run did
-    not wait on (`front.stale_lines`); the outcome line is not touched. a
+    not wait on (`front.stale_lines`); of the outcome line only what the run
+    took and cost moves, `wall` the seconds with the retro in. a
     broken fact check on the head whose matched file the retro kept a
     nice-to-do on (`ticketed`, the files of its tickets) leaves the head: it
     is carried by the ticket. a handoff that cannot be read is said and
@@ -2992,6 +3023,8 @@ def after_retro(path, every, spend, police=None, added=1, ticketed=()):
     except OSError as e:
         manifest.unwritten(path, e)
         return
+    if wall is not None and lines[0].partition(": ")[2].startswith(stops.DONE):
+        lines[0] = COST.sub(lambda m: cost({"wall": wall}, spend), lines[0])
     found = section(lines, "the one decision")
     if found and ticketed:
         first, end = found
@@ -3157,7 +3190,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           part=(), lost=(), off=(), changed_at_end=None, edits=None,
           origin=None, unproved=(), proof_gone=(), proof_idle=(),
           project_file="", unseen=(), beside_lines=None, beyond=(),
-          found_ends=None, own_defect=False, named=((), ()), changed_red=()):
+          found_ends=None, own_defect=False, named=((), ()), changed_red=(),
+          empty=""):
     """-> the lines of handoff.md, titled with the run's id: `origin`, the
     id its first leg took, for a leg that carries a run on, else `run_id`.
 
@@ -3172,7 +3206,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     a run that got through ends done in part. `named` is a line for each ticket the request
     names that the run closed, and one for each that stays live with why
     (`tickets.close`). `changed_red` is each proved file whose red is not
-    counted (`Order.not_counted`).
+    counted (`Order.not_counted`). `empty` is the acceptance checks and why
+    they counted nothing (`acceptance.counted_nothing`), "" when they did.
 
     `passes` is this run's passes in order and `before` the ones of the run
     it picked up, if any; `changes` is `Tree.changes()`; `decided` is every
@@ -3242,13 +3277,15 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
 
     ran = " -> ".join(p["step"] + (" (sent back)" if p["outcome"] == "redo"
                                     else "") for p in passes)
-    secs = round(sum(p["seconds"] or 0 for p in passes), 1)
-    line = flow_name + " ran " + (ran or "nothing") + " in " + str(secs) + "s"
+    line = flow_name + " ran " + (ran or "nothing")
     if before:
         line = (flow_name + " picked up " + str(len(before)) + " earlier pass"
                 + ("" if len(before) == 1 else "es") + " and ran "
-                + (ran or "nothing") + " in " + str(secs) + "s")
-    line = line + (" on: " + first_line if first_line else "")
+                + (ran or "nothing"))
+    if stopped:
+        line = line + " in " + took((clock or {}).get("wall") or sum(
+            p["seconds"] or 0 for p in passes)) + (
+                " on: " + first_line if first_line else "")
     out.append(line + ("" if line.endswith((".", "!", "?")) else "."))
     if dug.get("CAUSE"):
         out.append(cause(dug["CAUSE"][0]))
@@ -3259,10 +3296,12 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                and (g.get("detail") or "").startswith(OBSERVED))
     unrun = sum(1 for g in gates if g.get("skipped")) - seen
     passed = sum(1 for g in gates if g["ok"] and not g.get("skipped"))
-    checks = (str(passed) + " of " + str(len(gates)) + " gates passed"
+    checks = (str(passed) + " of " + str(len(gates) + bool(empty))
+              + " gates passed"
               + (", " + str(seen) + " observed" if seen else "")
               + (", " + str(unrun) + " skipped" if unrun else "")
-              if gates else "")
+              + (", 1 counted nothing (" + empty + ")" if empty else "")
+              if gates or empty else "")
     made = (stopped or {}).get("checked") or []
     checks = "; ".join([c for c in [checks] if c] + [
         "1 check " + ("passed" if ok else "failed") + " (" + found + ")"
@@ -3349,7 +3388,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
         why = [(last["role"] + " handed over this before the stop, not taken"
                 " as done:", did_of(every, last["role"]))]
     elif last:
-        why = [(last["role"] + " did:", did_of(every, last["role"]))]
+        by = (built_by(every) or last)["role"]
+        why = [(by + " did:", did_of(every, by))]
     else:
         why = [(None, ["no step handed over a block, so what was done is"
                        " only what git and the gates show in the full"
@@ -3364,9 +3404,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
         if line not in dropped:
             dropped.append(line)
     why.append(("tried and dropped, and why:", dropped))
-    why.append(("struck by the runner, as fixes it handed in:",
-                struck_lines(every)))
-    why.append(("assumed - tell me if wrong:",
+    why.append((front.STRUCK, struck_lines(every)))
+    why.append((front.ASSUMED,
                 [role + ": " + assumed(i) for role, b in blocks
                  if _present(b) for i in b["assumed"]]))
     files = [f[0].replace("\\", "/") for f in changes.get("files") or []] \
@@ -3410,8 +3449,11 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
         (only_found or beside_left or unsettled or own_left).append(
             front.TAKE_UP + take_up)
     if not stopped:
-        out[0] = headed + left_said(owned, open_still) + (
-            " - " + title(changes, every) if title(changes, every) else "")
+        out[0] = " - ".join(filter(None, [
+            headed + left_said(owned, open_still), " ".join(filter(None, [
+                sentence(front._held(first_line, front.TASK_MOST))
+                if first_line else "",
+                figures(clock, spend, changes)]))]))
     settled_later, opened, overtaken = {}, [], []
     typed, untaken = typed_answers(every, end)
     for n, (role, b) in enumerate(blocks):
@@ -3904,7 +3946,7 @@ def pass_label(passes, n):
 
 
 FILE_LINE = re.compile(r"^([^\s:`'\"(),]+):(\d+)$")
-NOT_TAKEN = "answers the runner did not take:"
+NOT_TAKEN = front.NOT_TAKEN
 
 
 def first_held(test, passes):

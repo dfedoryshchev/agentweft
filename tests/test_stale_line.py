@@ -199,6 +199,22 @@ def test_after_the_retro_its_stale_line_is_on_the_head_and_the_outcome_stands(
     assert "nothing waits on you" not in head
 
 
+def test_lines_to_add_under_a_line_do_not_call_it_out_of_date():
+    """a run's own retro: the line cited is right, four are to go under it."""
+    lines = front.stale_lines([{
+        "at": "docs/spec.md:5",
+        "line": "- A book is late from the day after its due date.",
+        "proposed": "add under line 5, leaving every line as it is: a late"
+        " book costs 20p a day", "quoted": False,
+        "by": "the retro, after the run"}])
+    assert lines == [
+        '- a change to the spec is proposed at docs/spec.md:5 "- A book is late'
+        ' from the day after its due date."',
+        "  proposed: add under line 5, leaving every line as it is: a late book"
+        " costs 20p a day (raised by the retro, after the run; the run did not"
+        " wait on it, and the spec is the operator's to change)"]
+
+
 def test_the_view_lists_a_stale_line_among_the_questions():
     item = {"at": "TASK.md:3", "line": SPEC_LINE, "proposed": PROPOSED,
             "quoted": True, "by": "planner.md, for what worker.md found"}
