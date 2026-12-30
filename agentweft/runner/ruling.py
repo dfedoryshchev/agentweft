@@ -713,12 +713,32 @@ def part_ruled(said, workdir, start, ruled):
     if not m:
         return False
     rel, first, last, quote, _ = cite_of(m)
-    lines, _ = lines_of(workdir, rel, first, last, start)
-    span = placed(lines, first, last, quote) \
-        if lines is not None and quote else None
+    lines, _, span = stood_at(workdir, rel, first, last, quote, start)
     return span is not None and all(
         ruled(rel, lines[n - 1]) is not None
         for n in range(span[0], span[1] + 1) if lines[n - 1].strip())
+
+
+def stood_at(workdir, rel, first, last, quote, start=None):
+    """-> (every line of `rel` as the run found it or None, why it cannot be
+    read there, the lines of them `quote` stands on or None): the lines cited
+    (`placed`), or, for a line the run left as it was, the one it was before
+    lines the run added moved it (`moved_to`), narrowed the same way."""
+    lines, why = lines_of(workdir, rel, first, last, start)
+    span = placed(lines, first, last, quote) \
+        if lines is not None and quote else None
+    if span is None and quote:
+        now = now_of(workdir, rel)
+        new = (now or "").split("\n")
+        read = placed(new, first, last, quote) \
+            if 1 <= first <= last <= len(new) else None
+        was = moved_to(workdir, rel, read[0], read[1], quote, start, now) \
+            if read is not None else None
+        if was is not None:
+            lines, why = lines_of(workdir, rel, was[0], was[1], start)
+            span = placed(lines, was[0], was[1], quote) \
+                if lines is not None else None
+    return lines, why, span
 
 
 def placed(lines, first, last, quote):
@@ -787,11 +807,10 @@ def checked_conflict(said, workdir, start=None):
     if not quote:
         return None, None, None, ("the CONFLICT line cites " + cite
                                   + " and quotes nothing")
-    lines, why = lines_of(workdir, rel, first, last, start)
+    lines, why, span = stood_at(workdir, rel, first, last, quote, start)
     if lines is None:
         return None, None, None, ("the CONFLICT line cites " + cite + ", and "
                                   + why)
-    span = placed(lines, first, last, quote)
     if span is None:
         return None, None, None, (
             'the CONFLICT line quotes "' + quote + '", which is not at '
@@ -2525,10 +2544,10 @@ def conflict_asked(output, workdir, start=None, ruled=None):
         if not m:
             return None
         rel, first, last, quote, _ = cite_of(m)
-        lines, _ = lines_of(workdir, rel, first, last, start)
+        lines, _, span = stood_at(workdir, rel, first, last, quote, start)
         if lines is None:
             return None
-        a, b = placed(lines, first, last, quote) or (first, last)
+        a, b = span or (first, last)
         asked.extend(lines[a - 1:b])
     return lines_asked(asked)
 

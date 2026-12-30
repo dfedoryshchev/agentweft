@@ -56,7 +56,9 @@ be cited line by line, `<file>:<line> "<quote>" (continues at
 "<quote>"`: two cites, each quote checked at its own line. a one-line cite
 with words after its quote (`<file>:<line> "<quote>" (the sentence runs
 across lines <a>-<b>)`) is not read and is refused with the taught form:
-write the run-on as the cite alone. when the quote is at that line as the run found it, or starts there and runs on into the lines of its paragraph (the question then cites them all), the run stops on
+write the run-on as the cite alone. a line the run left as it was, quoted at
+the number that lines the run added gave it, is read at the number it had
+when the run began. when the quote is at that line as the run found it, or starts there and runs on into the lines of its paragraph (the question then cites them all), the run stops on
 cause `conflict` before any gate runs, so a red test the step marked as
 contradicting the spec is never something the step is sent back to turn
 green. when it is not, a `conflict` result goes in front of the step's gates
