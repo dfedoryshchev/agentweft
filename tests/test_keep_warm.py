@@ -380,7 +380,7 @@ def test_a_warm_line_is_not_a_pass_the_handoff_lists(replay, monkeypatch):
            args=[warm.FLAG])
     folder = state.RUNS / last_manifest()["run"]
     note = (folder / "handoff.md").read_text(encoding="utf-8")
-    assert "worker.md -> reviewer.md in" in note
+    assert "worker.md -> reviewer.md." in note
     assert "reviewer.md -> worker.md" not in note
 
 

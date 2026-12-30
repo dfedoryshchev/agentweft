@@ -15,9 +15,9 @@
     "fix-with-test-<day>-1.md  fix-with-test  2 steps"
   ],
   "handoff": [
-    "# fix-with-test fix-with-test-<run>: done - patcher.md: add returns a + b; it subtracted",
-    "fix-with-test ran worker.md -> patcher.md in <secs>s on: add(1, 2) returns -1.",
-    "suite: 4 of 4 gates passed; red first: gate-proven on worker.md (red, exit 1, python -m pytest -q test_calc.py).",
+    "# fix-with-test fix-with-test-<run>: done - add(1, 2) returns -1. <secs>s, under $0.01 priced, some calls unpriced",
+    "fix-with-test ran worker.md -> patcher.md.",
+    "suite: 4 of 5 gates passed, 1 counted nothing (acceptance: the run kept no start commit to run the checks on); red first: gate-proven on worker.md (red, exit 1, python -m pytest -q test_calc.py).",
     "changed: not a git checkout, so what changed is not recorded here.",
     "off by the flow: verify.md (verify: off), so it did not run.",
     "## the one decision",
@@ -32,8 +32,6 @@
     "## not done",
     "doubts, left as they are:",
     "- when both arguments are wrong, which error is reported first? assumed: the first argument's, the order add already checks in (size: Zero code lines) (patcher)",
-    "## product gaps",
-    "- none",
     "## full record",
     "every line the run left, section by section; each step's own answer is in runs/fix-with-test-<run>/steps/ and its record in runs/fix-with-test-<run>/steps.jsonl.",
     "## assumed - tell me if wrong",
@@ -671,9 +669,9 @@
     "  PASS acceptance - did not run: the run kept no start commit to run the checks on",
     "started retro.md",
     "retro: <tmp>/runs/fix-with-test-<run>/retro.md",
-    "# fix-with-test fix-with-test-<run>: done - patcher.md: add returns a + b; it subtracted",
-    "fix-with-test ran worker.md -> patcher.md in <secs>s on: add(1, 2) returns -1.",
-    "suite: 4 of 4 gates passed; red first: gate-proven on worker.md (red, exit 1, python -m pytest -q test_calc.py).",
+    "# fix-with-test fix-with-test-<run>: done - add(1, 2) returns -1. <secs>s, cost not known",
+    "fix-with-test ran worker.md -> patcher.md.",
+    "suite: 4 of 5 gates passed, 1 counted nothing (acceptance: the run kept no start commit to run the checks on); red first: gate-proven on worker.md (red, exit 1, python -m pytest -q test_calc.py).",
     "changed: not a git checkout, so what changed is not recorded here.",
     "off by the flow: verify.md (verify: off), so it did not run.",
     "## the one decision",
@@ -688,8 +686,6 @@
     "## not done",
     "doubts, left as they are:",
     "- when both arguments are wrong, which error is reported first? assumed: the first argument's, the order add already checks in (size: Zero code lines) (patcher)",
-    "## product gaps",
-    "- none",
     "handoff: <tmp>/runs/fix-with-test-<run>/handoff.md"
   ],
   "prompts": [

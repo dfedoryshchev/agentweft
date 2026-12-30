@@ -10,7 +10,7 @@
   ],
   "handoff": [
     "# code-review code-review-<run>: stopped: spec conflict at worker.md - spec conflict: the request contradicts RULES.md:3. which one holds?",
-    "code-review ran worker.md in <secs>s on: --- a/app.py.",
+    "code-review ran worker.md in <secs>s, cost not known on: --- a/app.py.",
     "suite: 1 check passed (the quote at RULES.md:3 is there as the run found it); red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",
@@ -222,7 +222,7 @@
     "stopped at worker.md on a spec conflict",
     "retro not run: the run stopped on conflict",
     "# code-review code-review-<run>: stopped: spec conflict at worker.md - spec conflict: the request contradicts RULES.md:3. which one holds?",
-    "code-review ran worker.md in <secs>s on: --- a/app.py.",
+    "code-review ran worker.md in <secs>s, cost not known on: --- a/app.py.",
     "suite: 1 check passed (the quote at RULES.md:3 is there as the run found it); red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",

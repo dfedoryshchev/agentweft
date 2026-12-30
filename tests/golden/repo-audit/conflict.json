@@ -13,7 +13,7 @@
   ],
   "handoff": [
     "# repo-audit repo-audit-<run>: stopped: spec conflict at planner.md - spec conflict: the request contradicts RULES.md:3. which one holds?",
-    "repo-audit ran planner.md in <secs>s.",
+    "repo-audit ran planner.md in <secs>s, cost not known.",
     "suite: 1 check passed (the quote at RULES.md:3 is there as the run found it); red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",
@@ -228,7 +228,7 @@
     "stopped at planner.md on a spec conflict",
     "retro not run: the run stopped on conflict",
     "# repo-audit repo-audit-<run>: stopped: spec conflict at planner.md - spec conflict: the request contradicts RULES.md:3. which one holds?",
-    "repo-audit ran planner.md in <secs>s.",
+    "repo-audit ran planner.md in <secs>s, cost not known.",
     "suite: 1 check passed (the quote at RULES.md:3 is there as the run found it); red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",

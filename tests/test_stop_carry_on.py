@@ -243,5 +243,5 @@ def test_the_asking_pass_is_written_before_the_leads(tmp_path, monkeypatch):
         (1, "planner.md", "ok"), (2, "worker.md", "asked"),
         (3, "planner.md", "decided"), (4, "worker.md", "ok")]
     ran = [l for l in handoff(folder) if l.startswith("led ran ")]
-    assert ran[0].startswith(
-        "led ran planner.md -> worker.md -> planner.md -> worker.md in ")
+    assert ran[0] == ("led ran planner.md -> worker.md -> planner.md ->"
+                      " worker.md.")
