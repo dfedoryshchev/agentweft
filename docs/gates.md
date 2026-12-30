@@ -545,8 +545,13 @@ reads `<hidden 2>`, the third `<hidden 3>`, and the same value the same number,
 so a test that wanted one token and got another still shows that they differ (a
 second provider key reads `sk-ant-REDACTED<2>`). a number says nothing of a
 value, and nothing across two texts. a test's own id is kept as it is, since
-a later leg finds the test by it, and other secrets a test prints are kept as
-printed. a place's
+a later leg finds the test by it. a secret a name is set to
+(`DB_PASSWORD=...`, below) is hidden there too, and so, in every line of the
+record, is one that a file uncommitted as the run started sets a name to,
+wherever a test or a step says it and with no name by it: one of eight
+characters or more with a digit or a sign in it, and none of a test file. a
+shorter one, one of letters alone, and any other secret a test prints with no
+name by it are kept as printed. a place's
 own `.env` cannot turn the keeping off. a file that cannot be written is
 skipped and changes no reading.
 
@@ -1017,15 +1022,31 @@ file (the product), plus the bytes of the files that already differed from
 the start commit. content, never mtimes. of those files, one that may hold a
 secret is written there as its sha256 alone, never its bytes: `{"sha256":
 "..."}`, with the ids of its tests and a sha256 of each one's code, and of each
-case of a list `parametrize` reads, for a python test file. two things say so:
+case of a list `parametrize` reads, for a python test file. three things say so:
 - its name, one `docs/flows.md` lists for the brief, judged by where a link
   leads
 - its text, whatever its name: a token of a known shape, or a connection
   string with the password written out (`Server=db;Password=...` on one line,
   `postgres://user:...@host`). a file that only speaks of a password, sets a
-  variable called one or builds the string from names is kept whole, and so is
-  a secret of any other shape, a bare `DB_PASSWORD=...` line in a file of a
-  plain name among them
+  variable called one or builds the string from names is kept whole
+- a name in its text that says secret (password, passwd, pwd, passphrase,
+  secret, token, credential, or an api, private or access key, in any case and
+  with anything before or after it) set to a value written out, in a settings
+  file, xml or code. a value that is empty, a gap to fill in (`changeme`,
+  `<...>`, `${...}`), a call, a type, another variable, a path, under four
+  characters or a text with spaces is none, a value with no quotes in code is a
+  name, and a word of letters in a test file or in prose is no secret. a secret
+  under a name that does not say so (`DB_PW`), or handed to a call by its
+  place, is not seen, and its file is kept whole
+
+a file that only the last one speaks of is kept with its text around each
+secret too (`around`, in base64, and `cut`, the names), when it is utf-8. a
+later leg puts the secrets back in from what the file, as it is now or in the
+start commit, sets the same names to, and takes the result for the start only
+when its sha256 is the one kept. so such a file can change and still be replayed
+and put back as it was, until the secret itself is gone from both. a weak
+password can still be guessed at from the sha256 and the text around it: a run's
+folder is not for publishing.
 
 the run that took the snapshot still has the bytes in memory. a run
 picked up later reads them from the place while the file is as it was; once it

@@ -329,13 +329,17 @@ KEY_LINE = re.compile(r"[^\w+/=]*(?:[A-Za-z0-9+/=]+(?:\\[nr])*|END [A-Z ]*KEY)"
                       r"[^\w+/=]*")
 
 
-def token_lines(text):
-    """-> the numbers of the lines of `text` that hold a token of a known
-    shape (`factsguard.TOKEN`), each line of a private key among them, or a
-    connection string with its password (`briefing.holds_connection`)."""
-    from agentweft.guardrails import briefing, factsguard
+def token_lines(text, rel=None):
+    """-> the numbers of the lines of `text`, the file `rel`, that hold a
+    token of a known shape (`factsguard.TOKEN`), each line of a private key
+    among them, a connection string with its password
+    (`briefing.holds_connection`) or a secret a name is set to
+    (`secretline`)."""
+    from agentweft.guardrails import briefing, factsguard, secretline, snapshot
 
-    out, in_key = set(), False
+    out, in_key = set(text.count("\n", 0, a) + 1 for _, a, _ in
+                      secretline.found(text, rel, snapshot.is_test(
+                          rel or ""))), False
     for n, line in enumerate(text.split("\n"), 1):
         found = [m.group() for m in factsguard.TOKEN.finditer(line)
                  if not line[max(0, m.start() - 1):m.start()].isalnum()]
@@ -511,7 +515,8 @@ class Brief(object):
             text = target.read_text(encoding="utf-8", errors="replace")
         except OSError:
             return []
-        lines, held = text.removesuffix("\n").split("\n"), token_lines(text)
+        lines = text.removesuffix("\n").split("\n")
+        held = token_lines(text, path.replace("\\", "/"))
         first = max(first, 1)
         last = min(max(first, last), len(lines))
         stop = min(last, first + QUOTE_LINES - 1)

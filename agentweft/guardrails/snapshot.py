@@ -14,7 +14,8 @@ it also hashes the spec files and every other file (the product), keeps the
 spec files' bytes when there is no commit to read them back from, and the
 run keeps it as runs/<id>/start-snapshot.json, so a run picked up later
 compares against the place as it first started and not as it was left. there
-a file that may hold a secret is its sha256 and never its bytes.
+a file that may hold a secret is its sha256 and never its bytes, with the
+text around the secret when that is one value a name is set to.
 """
 import ast
 import base64
@@ -353,15 +354,21 @@ NOT_KEPT = ("changed since the run started, and its text then was not kept:"
 class Unkept(object):
     """a loose file whose start is known by its sha256 alone, with, for a
     python test file, `tests`: {test id: sha256 of its code}, and `cases`,
-    what `listed_cases` read. it is no bytes and not None, so what takes it
-    for either breaks instead of writing or deleting the person's file."""
+    what `listed_cases` read. one that only sets a name to a secret has
+    `around`, its text without the secrets, and `cut`, which one stood
+    between each two pieces (`secretline.cut`), and `back`, its bytes once
+    they were made again. it is no bytes and not None, so what takes it for
+    either breaks instead of writing or deleting the person's file."""
 
-    __slots__ = ("sha", "tests", "cases")
+    __slots__ = ("sha", "tests", "cases", "around", "cut", "back")
 
-    def __init__(self, sha, tests=None, cases=None):
+    def __init__(self, sha, tests=None, cases=None, around=None, cut=None):
         self.sha = sha
         self.tests = tests
         self.cases = cases
+        self.around = around
+        self.cut = [tuple(k) for k in cut or ()]
+        self.back = None
 
     def to_json(self):
         out = {"sha256": self.sha}
@@ -369,6 +376,9 @@ class Unkept(object):
             out["tests"] = self.tests
         if self.cases:
             out["cases"] = self.cases
+        if self.around is not None:
+            out["around"] = self.around
+            out["cut"] = [list(k) for k in self.cut]
         return out
 
 
@@ -394,11 +404,26 @@ def text_of(data):
     return data.decode("utf-8", "replace")
 
 
+def secrets_in(rel, data):
+    """-> {(name, which one): secret} for each name the file `rel`, holding
+    `data`, sets to a secret written out (`secretline.values`)."""
+    from agentweft.guardrails import secretline
+
+    return secretline.values(text_of(data), rel, is_test(rel))
+
+
 def may_hold_secret(root, rel, data):
     """whether the file `rel` under `root`, holding `data`, may hold a secret:
-    by its name or the one of the file a link leads to
-    (`brief.names_secret`), or, whatever its name, by a token or a connection
-    string with its password in its text."""
+    anywhere (`secret_throughout`), or where it sets a name to one
+    (`secrets_in`)."""
+    return secret_throughout(root, rel, data) or bool(secrets_in(rel, data))
+
+
+def secret_throughout(root, rel, data):
+    """whether no part of the file `rel` may be kept: by its name or the one
+    of the file a link leads to (`brief.names_secret`), or, whatever its
+    name, by a token or a connection string with its password in its
+    text."""
     from agentweft.guardrails import briefing
     from agentweft.runner import brief
 
@@ -483,6 +508,18 @@ class Snapshot(object):
         else:
             for rel in self.specs:
                 self.loose[rel] = _read(self.root / rel)
+        for rel, data in self.loose.items():
+            self._hide(rel, data)
+
+    def _hide(self, rel, data):
+        """have the record hide each secret a loose file sets a name to,
+        wherever a test or a step prints it. a test's own made-up values are
+        left: they stand in the ids its tests are found by."""
+        from agentweft.guardrails import redact
+
+        if isinstance(data, bytes) and not is_test(rel):
+            for value in secrets_in(rel, data).values():
+                redact.written(value)
 
     def _mine(self, rel):
         return bool(self.own) and rel.startswith(self.own)
@@ -571,27 +608,70 @@ class Snapshot(object):
 
     def _on_disk(self, rel, data):
         """-> what the run's folder keeps of a loose file: its bytes, its
-        hash without them when it may hold a secret (`Unkept`), None when it
-        was not there."""
+        hash without them when it may hold a secret (`Unkept`), with the text
+        around them when it only sets a name to one, None when it was not
+        there."""
         if data is None:
             return None
         if isinstance(data, Unkept):
             return data.to_json()
         if may_hold_secret(self.root, rel, data):
             read = (coded(data, self.from_place(rel)), listed_cases(data)) \
-                if rel.endswith(".py") and is_test(rel) else ()
-            return Unkept(_sha(data), *read).to_json()
+                if rel.endswith(".py") and is_test(rel) else (None, None)
+            return Unkept(_sha(data), *read + self._around(
+                rel, data)).to_json()
         return base64.b64encode(data).decode("ascii")
+
+    def _around(self, rel, data):
+        """-> (the text around the secrets of `data`, which stood between
+        each two pieces), (None, None) where no part may be kept."""
+        from agentweft.guardrails import secretline
+
+        try:
+            text = data.decode("utf-8")
+        except ValueError:
+            return None, None
+        if secret_throughout(self.root, rel, data):
+            return None, None
+        pieces, keys = secretline.cut(text, secrets_in(rel, data))
+        return [base64.b64encode(p.encode("utf-8")).decode("ascii")
+                for p in pieces], keys
 
     def _from_disk(self, rel, said):
         """-> the bytes `_on_disk` was given; for a hash, those of the file
-        now when they are still the ones hashed, else an Unkept."""
+        now when they are still the ones hashed, or those made again from
+        the text around its secrets (`_made_again`), else an Unkept."""
         if said is None:
             return None
         if isinstance(said, dict):
-            return self._as_hashed(rel, Unkept(
-                said["sha256"], said.get("tests"), said.get("cases")))
-        return base64.b64decode(said)
+            data = self._as_hashed(rel, Unkept(
+                said["sha256"], said.get("tests"), said.get("cases"),
+                said.get("around"), said.get("cut")))
+        else:
+            data = base64.b64decode(said)
+        self._hide(rel, data)
+        return data
+
+    def _made_again(self, rel, unkept, now):
+        """-> the bytes of a file kept as the text around its secrets, with
+        the secrets the file sets the same names to now, `now`, or did in the
+        start commit; None when that is not what was hashed, so a secret
+        nobody has any more is never guessed at."""
+        from agentweft.guardrails import secretline
+
+        if unkept.around is None or unkept.back is not None:
+            return unkept.back
+        pieces = [base64.b64decode(p).decode("utf-8") for p in unkept.around]
+        committed = _git(self.root, "show", self.start + ":" + rel,
+                         text=False) if self.start else None
+        now, then = (secrets_in(rel, d) if d is not None else {}
+                     for d in (now, committed))
+        for held in (now, then, {**then, **now}):
+            text = secretline.filled(pieces, unkept.cut, held)
+            if text is not None and _sha(text.encode("utf-8")) == unkept.sha:
+                unkept.back = text.encode("utf-8")
+                break
+        return unkept.back
 
     def _as_hashed(self, rel, unkept):
         from agentweft.runner import manifest
@@ -601,7 +681,10 @@ class Snapshot(object):
             now = manifest.read_again(self.root / rel) if self.root else None
         except OSError:
             now = None
-        return now if now is not None and _sha(now) == unkept.sha else unkept
+        if now is not None and _sha(now) == unkept.sha:
+            return now
+        back = self._made_again(rel, unkept, now) if self.root else None
+        return unkept if back is None else back
 
     def unkept(self, rel):
         """whether `rel` was there, uncommitted, when the run started and its

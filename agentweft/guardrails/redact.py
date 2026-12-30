@@ -5,6 +5,7 @@ printed its environment, a test that echoed it, a cli that named the key it
 was refused with. whatever writes a recording or the run's record passes its
 text through here first.
 """
+import json
 import re
 import threading
 
@@ -22,7 +23,34 @@ SHORTEST = 20
 # a line break an error or a wrapped line puts inside a key, with the indent
 # after it: as it is, or as the two letters a json text spells it with
 BREAK = r"(?:(?:\r?\n|(?:\\r)?\\n)[ \t]*)?"
+# the secrets the files that were uncommitted as the run started write out on
+# a line of their own (`secretline`)
+WRITTEN = set()
+HIDDEN = "<hidden>"
+# with a digit or a sign in it, a value this long is no word of the language
+ODD = re.compile(r"(?=.*[A-Za-z])(?=.*[^A-Za-z_\-]).{8,}", re.S)
 lock = threading.Lock()
+
+
+def written(value):
+    """remembers `value`, a secret a file of the place writes out, so it is
+    hidden wherever it shows up later, as it is and as a json text spells
+    it. one that may be a word is left: it would be blanked out of every
+    line that says it."""
+    if ODD.fullmatch(value):
+        with lock:
+            WRITTEN.update((value, json.dumps(value)[1:-1]))
+
+
+def unwritten(text, said=lambda value: HIDDEN):
+    """-> `text` with each value `written` remembers replaced by what `said`
+    gives for it."""
+    with lock:
+        values = sorted(WRITTEN, key=len, reverse=True)
+    for value in values:
+        if value in text:
+            text = text.replace(value, said(value))
+    return text
 
 
 def handed(value):
@@ -35,8 +63,9 @@ def handed(value):
 
 def redact(text, said=lambda key: SAID):
     """-> text with every provider key in it replaced by what `said` gives
-    for it, a handed one also where line breaks cut it; anything that is not
-    text, or text with no key in it, is handed back as it came."""
+    for it, a handed one also where line breaks cut it, and every secret a
+    file of the place wrote out hidden (`written`); anything that is not
+    text, or text with neither in it, is handed back as it came."""
     if not isinstance(text, str):
         return text
     with lock:
@@ -53,6 +82,7 @@ def redact(text, said=lambda key: SAID):
     for value in values:
         if value in out:
             out = out.replace(value, said(value))
+    out = unwritten(out)
     return text if out == text else out
 
 

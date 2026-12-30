@@ -115,19 +115,21 @@ def some(items):
 def quoted_line(root, cite):
     """-> `cite` with its line quoted, or with why it is not: a line that
     holds what no fact may hold is named and never copied."""
-    from agentweft.guardrails import briefing, factsguard
+    from agentweft.guardrails import briefing, factsguard, secretline
 
     from . import brief
 
     said = line_at(root, cite)
     if not said:
         return cite
+    rel = cite.rpartition(":")[0]
     held = factsguard.secret_in(said) or (
         "a path on the machine" if factsguard.machine_path(said) else "") or (
         "a token" if briefing.holds_token(said)
         or briefing.holds_connection(said) else "") or (
-        "what its file may keep secret"
-        if brief.withheld(root, cite.rpartition(":")[0]) else "")
+        "what looks like a secret"
+        if secretline.found(said, rel, is_test(rel)) else "") or (
+        "what its file may keep secret" if brief.withheld(root, rel) else "")
     return cite + (" (the line is not quoted: it holds " + held + ")" if held
                    else ' "' + said + '"')
 

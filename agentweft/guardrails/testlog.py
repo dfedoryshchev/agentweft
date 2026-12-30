@@ -19,7 +19,7 @@ import re
 import shlex
 from pathlib import Path
 
-from agentweft.guardrails import redact
+from agentweft.guardrails import redact, secretline
 
 FOLDER = "results"
 CAP = 1000000
@@ -30,7 +30,7 @@ ASKED = "AGENTWEFT_KEEP_RESULTS"
 SECRET = re.compile(r"pass|pwd|secret|token|key|auth|cred", re.I)
 USERINFO = re.compile(r"\b(\w+://[^/\s:@]*:)[^/\s@]*@")
 QUOTED_USERINFO = re.compile(r"\b(\w+://[^/\s:@]*:)[^/@]*@")
-HIDDEN = "<hidden>"
+HIDDEN = redact.HIDDEN
 # one piece of a shell word: a character, an escaped one, a quoted part
 PIECE = r"""[^ \t\r\n"'\\]|\\.|"(?:\\.|[^"\\])*"|'[^']*'"""
 WORD = re.compile("(?:" + PIECE + ")+", re.S)
@@ -149,16 +149,19 @@ class Marks(object):
 
 def hidden(text):
     """-> `text`, something a tool printed, as a record keeps it: each
-    provider key, the password of a url and a bearer token hidden, and two
-    that differ told apart by a number (`Marks`). anything that is not text,
-    or holds none of them, is handed back as it came."""
+    provider key, the password of a url, a bearer token and a secret a name
+    is set to (`secretline`, `redact.written`) hidden, and two that differ
+    told apart by a number (`Marks`). anything that is not text, or holds
+    none of them, is handed back as it came."""
     if not isinstance(text, str):
         return text
     keys = Marks(text, redact.SAID, redact.SAID + "<%d>")
     values = Marks(text, HIDDEN, "<hidden %d>")
-    out = redact.redact(text, keys.of)
+    out = redact.redact(redact.unwritten(text, values.of), keys.of)
     for pattern in (URL_PASSWORD, BEARER):
         out = pattern.sub(lambda m: m.group(1) + values.of(m.group(2)), out)
+    for _, a, b in reversed(secretline.found(out, plain=True)):
+        out = out[:a] + values.of(out[a:b]) + out[b:]
     out = values.in_order(keys.in_order(out))
     return text if out == text else out
 
