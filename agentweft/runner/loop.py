@@ -424,6 +424,9 @@ def go(leg):
             "steps": round(sum(p["seconds"] or 0 for p in ran), 1),
             "gates": round(trail.gate_seconds, 1), "phases": phases}
         record.save(run.budget)
+        timed = {"wall": whole, "gates": trail.gate_seconds, "runner": phases,
+                 "before": summary.wall_before(manifest.legs(
+                     state.RUNS / pick_up)) if pick_up else 0}
         touched, why = observed_or_why(lambda: touched_cites(
             run, [e.found for e in trail.opened()]
             + [(p.get("facts") or {}).get("found") for p in earlier]))
@@ -489,9 +492,7 @@ def go(leg):
                               changed_at_end=None if why else set(
                                   (t["id"], t["as"]) for t in touched),
                               edits=run.edit_verdicts(), origin=origin,
-                              clock={"wall": whole,
-                                     "gates": trail.gate_seconds,
-                                     "runner": phases},
+                              clock=timed,
                               held=not redorder.ordered(fm)
                               or bool(run.order.skip or run.order.proof),
                               proof=run.order.proof,
@@ -546,8 +547,8 @@ def go(leg):
                                     if looked is not None else None,
                                     added=len(trail.closed) - went,
                                     ticketed=getattr(run, "ticketed", ()),
-                                    wall=record.data["runner"][
-                                        "wall_with_retro"])
+                                    clock=dict(timed, wall=record.data[
+                                        "runner"]["wall_with_retro"]))
         upkeep.tally(run, trail)
         # the outcome saved is what ends the leg (`events.saved`), so it is
         # written after everything the leg still writes

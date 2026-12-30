@@ -1018,13 +1018,18 @@ retro may propose. no line is cut short, since one that is can say the
 opposite of its end: what the steps said (what they did, their reasons, what
 they tried and assumed, what nobody verified, their doubts) goes in whole or
 not at all, one item of each before a second of any, and the view's last line
-counts what is only in the record, `(+22 more in the full record below)`. what
+counts what is only in the record, by kind: `(+22 more in the full record
+below: 2 not verified, 1 doubt, 12 reasons, 7 assumed)`. a section whose items
+are all below says how many of each (`2 not verified: in the full record
+below.`); `- none` is a section that holds nothing at all. what
 the runner read and what waits on the operator are never left out: the
 heading, the run line, the `suite:`, `changed:` and `tests:` lines, the line on
 what a stop left, each defect found beside the change and left, every open
 question, the operator's answers, the lead's own decisions, every
-recommendation and every line under `also fixed beside the change:`. where
-those alone take more, the view runs over. only a heading line past 600 characters (a tool's whole
+recommendation, every line under `also fixed beside the change:`, each check
+nobody could decide, a fact's check broken or not run, each step cut for the
+budget, what police saw in shadow and text addressed to an agent. nor is the
+first doubt. where those alone take more, the view runs over. only a heading line past 600 characters (a tool's whole
 output as a stop's reason, a task written on one line) is held to its last
 space before that, ending ` (the rest in the full record below)`.
 the head's open items are one reading, `front.open_items`: the top-level
@@ -1044,12 +1049,17 @@ stopped run waits on that is such a line is said to be one, never dropped.
 it answers, in order:
 
 - **what came of it**: the heading, the run's outcome, then on a stop where
-  and why; only a run that got through adds the request's own first line,
-  then how long it took, what it cost where a price is known, how many files
-  git has staged and how many commits it made, never a step's sentence. the
-  time and the cost take the retro in once it has run. then what ran (on a
-  stop with how long and the request's first line, which its heading leaves
-  out), the `suite:` line (gates passed, with the acceptance checks in the
+  and why; only a run that got through adds the request's first line of words
+  (front matter, a rule, a comment and a template's line passed over, its
+  markdown marks off), then how long it took, what it cost, how many files
+  git has staged (`3 files staged (1 changed before the run)`) and how many
+  commits it made, never a step's sentence. the time and the cost are of the
+  whole run, every leg of it, and take the retro in once it has run; where a
+  leg's record holds no time they read `2 min in this leg, $9.50 over every
+  leg`. a cost known in part is `at least $0.40, some calls unpriced`, one
+  estimated `about $3.10`, and with no call priced `cost not known`. then
+  what ran (on a stop with the same figures and the request's line, which its
+  heading leaves out), the `suite:` line (gates passed, with the acceptance checks in the
   count as `1 counted nothing (acceptance: <why>)` when the flow asks for
   them and they could not be made, the checks the runner made outside the
   gates and the red-first proof) and the `changed:` line, what git shows

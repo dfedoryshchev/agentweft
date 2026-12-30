@@ -3,13 +3,15 @@ whole, with one line at its end that counts what is only in the record. its
 title is the state, the request's own first line and the run's own figures,
 never a step's sentence.
 """
+import json
 import sys
 
 import pytest
 
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
-from agentweft.runner import front, handoff, summary
+from agentweft.guardrails import skips
+from agentweft.runner import front, handoff, manifest, summary
 
 NL = chr(10)
 # lines the late-fees run of 2026-12-28 left, as its steps wrote them
@@ -115,18 +117,141 @@ def test_what_the_runner_read_is_never_dropped_for_a_step_s_words():
         "- line " + str(n) for n in range(30)]
 
 
-def test_a_stopped_run_s_title_still_says_why_it_stopped():
-    lines = fees(stopped={"cause": "gate failed", "why": "a gate said no",
-                          "at": "worker.md"})
+STOPPED = {"cause": "gate failed", "why": "a gate said no in 5s",
+           "at": "worker.md"}
+
+
+def test_a_stopped_run_s_title_says_why_and_its_run_line_what_it_took():
+    lines = fees(stopped=STOPPED)
     assert lines[0] == "# build-feature build-feature-1: stopped: gate failed" \
-        " at worker.md - a gate said no"
-    assert "on: Show late fees on the member page." in lines[2]
+        " at worker.md - a gate said no in 5s"
+    assert lines[2].endswith(" in 17 min, $3.07, nothing staged, 0 commits on:"
+                             " Show late fees on the member page.")
 
 
-def test_after_the_retro_the_title_has_the_whole_run_s_figures(tmp_path):
+@pytest.mark.parametrize("stopped, at", [(None, 0), (STOPPED, 2)])
+def test_after_the_retro_the_head_has_the_whole_run_s_figures(
+        tmp_path, stopped, at):
     path = tmp_path / "handoff.md"
-    path.write_text(NL.join(head_of(fees())), encoding="utf-8")
-    summary.after_retro(path, [],"8 calls, $4.0414 priced", wall=1147.0)
-    assert path.read_text(encoding="utf-8").split(NL)[0].endswith(
-        "Show late fees on the member page. 19 min, $4.04, nothing staged, 0"
-        " commits")
+    before = head_of(fees(stopped=stopped))
+    path.write_text(NL.join(before), encoding="utf-8")
+    summary.after_retro(path, [], "8 calls, $4.0414 priced",
+                        clock={"wall": 1147.0})
+    after = path.read_text(encoding="utf-8").split(NL)
+    assert after[at] == before[at].replace("17 min, $3.07", "19 min, $4.04")
+    assert after[at] != before[at]
+    assert after[:at] == before[:at]
+
+
+@pytest.mark.parametrize("clock, spend, said", [
+    ({"wall": 130.0, "before": 890.0}, SPEND, "17 min, $3.07"),
+    ({"wall": 130.0, "before": None}, SPEND,
+     "2 min in this leg, $3.07 over every leg"),
+    ({"wall": 41.0}, "9 calls, $0.4000 priced + unpriced: claude-x x6,"
+     " reported $4.0000 on 3 of 9 calls", "41s, at least $0.40, some calls"
+     " unpriced"),
+    ({"wall": 41.0}, "9 calls, ~$3.1000 priced (~$1.0000 of it estimated) +"
+     " unpriced: claude-x x6", "41s, at least about $3.10, some calls"
+     " unpriced"),
+    ({"wall": 41.0}, "9 calls, ~$3.1000 priced", "41s, about $3.10"),
+    ({"wall": 41.0}, "9 calls, unpriced: claude-x x9", "41s, cost not known"),
+    ({"wall": 41.0}, "1 call, <$0.0001 priced", "41s, under $0.01"),
+    ({"wall": 41.0}, "1 call, $0.0030 priced", "41s, under $0.01"),
+    ({"wall": 41.0}, "1 call, $0.0000 priced", "41s, $0.00"),
+    ({"wall": 41.0}, "1 call", "41s")])
+def test_the_time_and_the_cost_are_of_the_whole_run_or_say_what_they_miss(
+        clock, spend, said):
+    assert summary.cost(clock, spend) == said
+    line = "a task of 5 min on: it. " + said + ", nothing staged, 0 commits"
+    assert list(summary.COST.finditer(line))[-1].group(0) == said
+
+
+def test_the_wall_of_the_legs_before_is_their_records(tmp_path):
+    def leg(name, runner, back=None):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / manifest.FILE).write_text(json.dumps({
+            "run": name, "origin": "f-1", "resumes": back, "steps": [],
+            "runner": runner}), encoding="utf-8")
+        return manifest.legs(tmp_path / name)
+
+    assert summary.wall_before(leg("f-1", {"wall": 100.0})) == 100.0
+    assert summary.wall_before(leg("f-2", {
+        "wall": 50.0, "wall_with_retro": 60.0}, "f-1")) == 160.0
+    assert summary.wall_before(leg("f-3", None, "f-2")) is None
+    assert summary.wall_before(leg("f-4", {"wall": 1.0}, "f-0")) is None
+
+
+STAGED = dict(CHANGES, status=["M  mine.py", "M  src/shared/config/rules.ts",
+                               'A  "a b.ts"'],
+              files=[("mine.py", 1, 0, "uncommitted, " + summary.BEFORE_RUN),
+                     ("x/a b.ts", 1, 0, "untracked, " + summary.BEFORE_RUN),
+                     ("a b.ts", 1, 0, "uncommitted"),
+                     ("src/shared/config/rules.ts", 2, 0, "uncommitted")])
+
+
+def test_a_file_staged_that_was_changed_before_the_run_is_counted_apart():
+    assert fees(changes=STAGED)[0].endswith(
+        "$3.07, 3 files staged (1 changed before the run), 0 commits")
+
+
+@pytest.mark.parametrize("task, said", [
+    ("# Late fees" + NL + "body", "Late fees."),
+    ("---" + NL + "id: 4" + NL + "---" + NL + NL + "- Show fees", "Show fees."),
+    ("---" + NL + NL + "> Show fees?", "Show fees?"),
+    ("<what to build, in one line>" + NL + "Show fees", "Show fees."),
+    ("<!-- one ask -->" + NL + "Show fees", "Show fees."),
+    ("***bold*** words", "***bold*** words."),
+    ("---" + NL + "---", ""), ("", "")])
+def test_the_title_s_request_is_its_first_line_of_words(task, said):
+    title = summary.build("f-1", "f", task, [], CHANGES, [], SPEND)[0]
+    assert title == "# f f-1: done - " + said + (" " if said else "") \
+        + "$3.07, nothing staged, 0 commits"
+
+
+ASKED = ["should case " + str(n) + " of the fee rules round half up, as the"
+         " desk does by hand today?" for n in range(9)]
+
+
+def test_a_section_with_items_left_out_never_reads_as_none():
+    passes = [a_pass("planner", doubts=ASKED),
+              a_pass("worker", "product", did=[DID]),
+              a_pass("reviewer", not_verified=UNSEEN, assumed=["a", "b"])]
+    head = head_of(summary.build("f-1", "f", TASK, passes, CHANGES, [], SPEND))
+    assert "- none" not in head
+    assert head[head.index("## not done") + 1] == \
+        "2 not verified: in the full record below."
+    assert head[-2] == "(+5 " + front.MORE + ": 2 not verified, 2 assumed," \
+        " 1 reason)"
+    assert all(any(q in l for l in head) for q in ASKED)
+
+
+@pytest.mark.parametrize("asked", [0, 9])
+def test_the_first_doubt_is_on_the_head_whatever_else_is(asked):
+    passes = [a_pass("planner", doubts=ASKED[:asked]),
+              a_pass("worker", "product", did=[DID]),
+              a_pass("reviewer", not_verified=UNSEEN * 1, doubts=DOUBTS + [
+                  "a junior is charged in the total"])]
+    head = head_of(summary.build("f-1", "f", TASK, passes, CHANGES, [], SPEND,
+                                 beyond=["src/" + str(n) + ".ts: no reason"
+                                         for n in range(9)]))
+    assert any(DOUBTS[0] in l for l in head), NL.join(head)
+    assert "- none" not in head[head.index("## not done"):]
+    assert ", 1 doubt" in head[-2]
+
+
+def test_every_kind_of_line_the_runner_wrote_is_whole_on_a_full_head():
+    gate = {"gate": "suite", "ok": True, "detail": "ok", "command": "",
+            "tests": None, "skipped": False, "unproven": ["the red of a test"]}
+    fact = {"fact": "F-1", "scope": ["a.py"], "result": "could not run",
+            "said": "no such command"}
+    passes = [dict(a_pass("worker", "product", did=[DID]), gates=[gate],
+                   facts={"conformance": [fact]})]
+    head = NL.join(head_of(summary.build(
+        "f-1", "f", TASK, passes, CHANGES, [], SPEND, shadowed=["seen"],
+        told=["TASK.md:9 speaks to an agent"], lost=[front.Observed(
+            "line " + str(n), front.WOULD_STOP) for n in range(30)],
+        skipped=["reviewer.md skipped: " + skips.BUDGET + "no room left"])))
+    for said in ("- seen", "- TASK.md:9 speaks to an agent",
+                 "- worker.md unproven: the red of a test",
+                 "F-1 on a.py, its check could not run", "- reviewer.md: "):
+        assert said in head, said

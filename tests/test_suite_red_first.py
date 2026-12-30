@@ -426,8 +426,9 @@ def picked_up(web, folder):
 
 
 def test_a_resume_keeps_the_proof_once_the_code_is_written(web, tmp_path):
-    """the worker adds its cases to the file the tester proved. the red was
-    seen before the code, and dropping it would refuse every later leg."""
+    """the worker writes the file the tester proved again. the red was seen
+    before the code, and dropping it would refuse every later leg; it is not
+    counted, since the text that was red is not in this leg's hands."""
     coded(web)
     put(web.place, A, "other")
     order = picked_up(web, tmp_path / "run")
@@ -436,7 +437,8 @@ def test_a_resume_keeps_the_proof_once_the_code_is_written(web, tmp_path):
     assert "would drop it, observed only: src/a.test.ts is not as the proof" \
         " found it" in order.said()
     r = first(web)
-    assert r.ok and r.tests[0]["kind"].startswith("AssertionError")
+    assert r.ok and r.tests[0]["before"] == "not shown red"
+    assert "that text was not kept" in r.detail
 
 
 def test_a_resume_drops_a_proof_moved_before_any_code(web, tmp_path):

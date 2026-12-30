@@ -1145,30 +1145,99 @@ def took(seconds):
         else str(round(seconds / MINUTE)) + " min"
 
 
-PRICED = re.compile(r"\$(\d+(?:\.\d+)?) priced")
-# a finished run's title from its wall on, as `figures` ends it
-COST = re.compile(r"(?:\d+s|\d+ min)(?:, \$\d+\.\d\d)?"
-                  r"(?=(?:, (?:nothing|\d+ files?) staged, \d+ commits?)?$)")
+# the money as `Budget.spent` says it
+PRICED = re.compile(r"(~?)(<?)\$(\d+(?:\.\d+)?) priced(?: \([^()]*\))?"
+                    r"( \+ unpriced: )?")
+SOME_UNPRICED = ", some calls unpriced"
+NO_COST = "cost not known"
+THIS_LEG, EVERY_LEG = " in this leg", " over every leg"
+# what `cost` says, where `figures` puts it: on a finished run's title, or on
+# a stopped run's line before the request
+COST = re.compile(
+    r"(?:\d+s|\d+ min)(?:" + THIS_LEG + r")?(?:, (?:" + NO_COST
+    + r"|(?:at least )?(?:about |under )?\$\d+\.\d\d(?:" + SOME_UNPRICED
+    + r")?)(?:" + EVERY_LEG + r")?)?(?=(?:, (?:nothing|\d+ files?) staged"
+    r"(?: \(\d+ changed before the run\))?, \d+ commits?)?(?:\.?$| on: ))")
+
+
+def wall_before(legs):
+    """-> the seconds the records of `legs` (`manifest.legs`) hold of the legs
+    before this one, None when a leg is gone or its record holds none."""
+    folders, gone = legs
+    out = 0.0
+    for folder in folders:
+        kept = manifest.load(folder)
+        held = (kept.data.get("runner") if kept else None) or {}
+        secs = held.get("wall_with_retro", held.get("wall"))
+        if gone or not isinstance(secs, (int, float)):
+            return None
+        out += secs
+    return out
+
+
+def dollars(spend):
+    """-> what the run cost as far as `spend` (`Budget.spent`) knows it: a
+    part that could be priced is never said as the whole."""
+    m = PRICED.search(spend or "")
+    if not m:
+        return NO_COST if "unpriced: " in (spend or "") else ""
+    rough, under, usd, more = m.groups()
+    small = under or 0 < float(usd) < 0.005
+    return ("at least " if more else "") + (
+        "under $0.01" if small else ("about " if rough else "") + "$"
+        + format(float(usd), ".2f")) + (SOME_UNPRICED if more else "")
 
 
 def cost(clock, spend):
-    """-> the run's wall and dollars, each where it is known."""
-    priced = PRICED.search(spend or "")
+    """-> the wall and the dollars of the whole run, each where it is known.
+    the dollars are of every leg; `before` of `clock` is the wall of the legs
+    before (`wall_before`), and where it is None each says what it is of."""
+    clock = clock or {}
+    before = clock.get("before", 0)
+    usd = dollars(spend)
     return ", ".join(filter(None, [
-        took(clock["wall"]) if (clock or {}).get("wall") is not None else "",
-        "$" + format(float(priced.group(1)), ".2f") if priced else ""]))
+        took(clock["wall"] + (before or 0)) + (
+            THIS_LEG if before is None else "")
+        if clock.get("wall") is not None else "",
+        usd + (EVERY_LEG if usd and before is None else "")]))
 
 
 def figures(clock, spend, changes):
     """-> the title's figures, none of them a step's word: the wall, the
-    dollars, and from git what is staged and how many commits."""
+    dollars, and from git what is staged, how many of those the run found
+    changed, which it may not have staged, and how many commits."""
     out = [cost(clock, spend)]
     if changes.get("git"):
-        staged = sum(1 for line in changes.get("status") or ()
-                     if line[:1] not in ("", " ", "?"))
-        out += [(budget.plural(staged, "file") if staged else "nothing")
-                + " staged", budget.plural(len(changes["commits"]), "commit")]
+        staged = [line[3:].split(" -> ")[-1].strip('"')
+                  for line in changes.get("status") or ()
+                  if line[:1] not in ("", " ", "?")]
+        # git prints a status path from the place, the files from the repo
+        there = {f[0].replace("\\", "/"): len(f) > 3 and BEFORE_RUN in (
+            f[3] or "") for f in changes.get("files") or ()}
+        before = sum(1 for s in staged if there.get(s, any(
+            held and f.endswith("/" + s) for f, held in there.items())))
+        out += [(budget.plural(len(staged), "file") if staged else "nothing")
+                + " staged" + (" (" + str(before) + " changed before the run)"
+                               if before else ""),
+                budget.plural(len(changes["commits"]), "commit")]
     return ", ".join(filter(None, out))
+
+
+RULE_LINE = re.compile(r"[-=*_~`#\s]*")
+MARKS = re.compile(r"^(?:(?:#{1,6}|[-*+>])\s+)+")
+
+
+def request_line(task, spans):
+    """-> the request's first line of words, its markdown marks off: past the
+    front matter, a rule, a comment and a line of a prompt's own template
+    (`front.templated`, against `spans`); "" for none."""
+    lines = [line.strip() for line in (task or "").strip().split("\n")]
+    if lines[0] == "---" and "---" in lines[1:]:
+        lines = lines[lines.index("---", 1) + 1:]
+    return next((MARKS.sub("", line, count=1) for line in lines
+                 if not RULE_LINE.fullmatch(line)
+                 and not line.startswith("<!--")
+                 and not front.templated(line, spans)), "")
 
 
 def built_by(passes):
@@ -2408,7 +2477,7 @@ def evidence(p, record):
 
 
 # the label of a role's reasons in the why section, after the role
-REASONS_OF = "'s reasons, and what each led to:"
+REASONS_OF = front.REASONS
 UNSHOWN = "- reasons the record does not show: "
 
 
@@ -3002,7 +3071,7 @@ def _lead_kept(passes):
 
 
 def after_retro(path, every, spend, police=None, added=1, ticketed=(),
-                wall=None):
+                clock=None):
     """the handoff the retro read, once the retro has run: the retro's pass
     in the retro section with the sums taken again over every pass, the
     cites past a file's end of the `added` passes the retro added at the end
@@ -3011,8 +3080,9 @@ def after_retro(path, every, spend, police=None, added=1, ticketed=(),
     last. `police` is the police section with what police saw of the retro,
     None when police did not read it. each spec line the retro found out of
     date goes on the head, under the one decision, as a question the run did
-    not wait on (`front.stale_lines`); of the outcome line only what the run
-    took and cost moves, `wall` the seconds with the retro in. a
+    not wait on (`front.stale_lines`); what the run took and cost is said
+    again, on the title or on a stopped run's line, `clock` with the retro's
+    seconds in its wall. a
     broken fact check on the head whose matched file the retro kept a
     nice-to-do on (`ticketed`, the files of its tickets) leaves the head: it
     is carried by the ticket. a handoff that cannot be read is said and
@@ -3023,8 +3093,14 @@ def after_retro(path, every, spend, police=None, added=1, ticketed=(),
     except OSError as e:
         manifest.unwritten(path, e)
         return
-    if wall is not None and lines[0].partition(": ")[2].startswith(stops.DONE):
-        lines[0] = COST.sub(lambda m: cost({"wall": wall}, spend), lines[0])
+    done = lines[0].partition(": ")[2].startswith(stops.DONE)
+    n = 0 if done else next((n for n, l in enumerate(lines)
+                             if n and " ran " in l and COST.search(l)), 0)
+    said = list(COST.finditer(lines[n])) if clock and (done or n) else []
+    if said:
+        old = said[-1 if done else 0]
+        lines[n] = lines[n][:old.start()] + cost(clock, spend) \
+            + lines[n][old.end():]
     found = section(lines, "the one decision")
     if found and ticketed:
         first, end = found
@@ -3268,7 +3344,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     blocks = [(p["role"], p["block"]) for p in every]
     last = working(every)
     dug = investigate.sections(found)
-    first_line = (task or "").strip().split("\n")[0] if task else ""
+    spans = front.taught([prompts.flow_path(flow_name)])
+    first_line = request_line(task, spans)
     unsure = unproven(every)
     headed = "# " + flow_name + " " + (origin or run_id) + ": " + ended(
         stopped, unsure, part or own_defect)
@@ -3283,8 +3360,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                 + ("" if len(before) == 1 else "es") + " and ran "
                 + (ran or "nothing"))
     if stopped:
-        line = line + " in " + took((clock or {}).get("wall") or sum(
-            p["seconds"] or 0 for p in passes)) + (
+        line = line + " in " + figures(clock or {"wall": sum(
+            p["seconds"] or 0 for p in passes)}, spend, changes) + (
                 " on: " + first_line if first_line else "")
     out.append(line + ("" if line.endswith((".", "!", "?")) else "."))
     if dug.get("CAUSE"):
@@ -3516,8 +3593,9 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                                  if w.startswith(READ)]),
                 (NOT_TAKEN, untaken),
                 (front.LOST_SEEN, list(lost)),
-                ("not verified:", left_out + [step + " unproven: " + line
-                                              for step, line in unsure]),
+                ("not verified:", left_out),
+                (front.UNDECIDED, [step + " unproven: " + line
+                                   for step, line in unsure]),
                 (front.DOUBTS_LEFT,
                  [text + " (" + who + ")" + pointed(pointers, text)
                   for text, who in front.doubts(every, taken)]
@@ -3526,12 +3604,10 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                 (front.STAY, list(named[1])),
                 (front.BESIDE_LEFT, beside_left),
                 (front.ONLY_FOUND, only_found),
-                ("a fact's check broken at the end of the run:",
-                 check_left(every)),
-                ("cut for the budget, not run:", cut_lines(skipped)),
-                ("police, shadow - seen, the run not stopped for it:",
-                 list(shadowed)),
-                ("read, addressed to an agent, not acted on:", list(told))]
+                (front.CHECK_LEFT, check_left(every)),
+                (front.CUT_STEPS, cut_lines(skipped)),
+                (front.SHADOWED, list(shadowed)),
+                (front.ADDRESSED, list(told))]
     stop = None
     if stopped and not (found and found[0]["kind"] in front.WAITS):
         carry = carry_on(needs, command)
@@ -3558,7 +3634,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                       answers=[(past_marked(q, counts), past_marked(a, counts),
                                 when) for q, a, when in answers_given(
                                     decided, every, run_id)],
-                      spans=front.taught([prompts.flow_path(flow_name)]))
+                      spans=spans)
     out[:] = view
     out.append("")
     out.extend(front.pointer(run_id))

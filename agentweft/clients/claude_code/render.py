@@ -173,8 +173,7 @@ def clipped(line):
 
 
 COUNTED = re.compile(r"^- \(\+(\d+) " + re.escape(front.MORE) + r"\)$")
-# the view's own last line (`front.COUNT`)
-REST = re.compile(r"^\(\+(\d+) " + re.escape(front.MORE) + r"\)$")
+REST = front.COUNTED
 # the line forms a step writes for the runner: a line naming one is about
 # the protocol, not the work, and stays in the handoff. SHARED words are also
 # the work's own (HTTP OPTIONS, a merge CONFLICT), so one of them is the

@@ -501,6 +501,11 @@ class Order(object):
         if not base or writes != "tests" and step not in self.own:
             return False
         gone = set(t for t, _ in self.stands())
+        if suitegates.of(self.cmd):
+            # `stands` says nothing of whole tests put in, and the text a
+            # later line compare reads has to be the one shown red last
+            gone |= {f for f, sha in suitegates.held(self).items()
+                     if self._sha_now(f) not in (None, sha)}
         shown = self.shown_red(step, results, output) if gone else None
         if shown is None or shown["source"] != "written":
             return False

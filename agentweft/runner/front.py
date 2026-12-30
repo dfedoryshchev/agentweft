@@ -9,8 +9,9 @@ assumed), what was not done (on a stop, a plain line on what is left; then
 what nobody verified and the doubts left as they are), and the spec lines an open question turns on. it is held to
 MOST_LINES lines and BUDGET tokens, about four characters to a token: no
 line of it is cut short, what the steps said goes in whole or not at all, and
-one line at the end counts what is only in the full record below. what the
-runner read and what waits on the person are never left out for it.
+one line at the end counts what is only in the full record below, by kind. what
+the runner read, what waits on the person and the first doubt are never left
+out for it, and a section with an item left out never reads `- none`.
 
 a question asked seven times is one decision. questions are gathered from a
 step's NEEDS and CONFLICT lines, from the QUESTION lines of its block (which
@@ -35,9 +36,11 @@ SUITE = "suite: "
 SPEC_REF = re.compile(r"[\w./-]+\.md:\d+(?:-\d+)?")
 WORD = re.compile(r"[a-z0-9]+")
 MORE = "more in the full record below"
-# the view's last line. no item, so no reader takes it for one of the group
-# above it
-COUNT = "(+{} " + MORE + ")"
+# the view's last line, with how many of each kind. no item, so no reader takes
+# it for one of the group above it
+COUNT = "(+{} " + MORE + ": {})"
+# the same line, or one written before it named the kinds
+COUNTED = re.compile(r"^\(\+(\d+) " + re.escape(MORE) + r"(?:: [^()]*)?\)$")
 CARRY = ("what it needs from the operator and the command to carry on are"
          " under needs the operator, below.")
 DECLINED = ("nothing carries it on; the step's reason is under needs the"
@@ -755,15 +758,38 @@ def is_check(role):
     return (role or "").startswith("the ")
 
 
-def _section(title, groups):
+def _section(title, groups, held=()):
+    """`held` is [(label, how many)] of the items the view has no room for: a
+    section with no item but those counts them, and is never `- none`."""
     out = ["## " + title]
     for label, items in groups:
         if items and label:
             out.append(label)
         out.extend("- " + i for i in items)
     if len(out) == 1:
-        out.append("- none")
+        out.append(kinds(held) + ": in the full record below." if held
+                   else "- none")
     return out
+
+
+REASONS = "'s reasons, and what each led to:"
+# in the label of what a stopped run's last step says it did
+HANDED_OVER = " handed over this before the stop"
+
+
+def kinds(held):
+    """-> `2 not verified, 1 doubt`: `held`, [(label, how many)], by the kind
+    each label's items are."""
+    count = {}
+    for label, n in held:
+        kind = "doubt" if label == DOUBTS_LEFT else "reason" \
+            if label.endswith(REASONS) else "of what a step did" \
+            if label.endswith(" did:") or HANDED_OVER in label \
+            else re.split(r"[:,]| - ", label)[0]
+        count[kind] = count.get(kind, 0) + n
+    return ", ".join(str(n) + " " + kind + (
+        "s" if n > 1 and kind in ("doubt", "reason") else "")
+        for kind, n in count.items())
 
 
 def gaps(found, spec_changed=(), lead=True):
@@ -843,10 +869,15 @@ LEFT_EARLIER = ("left undone by a step before the run was carried on, observed"
 AS_LEFT = (TAKEN_ON, LEFT_EARLIER)
 # the section of the full record that holds every one of them
 PARTS_LEFT = "## parts a step left"
+UNDECIDED = "checks nobody could decide:"
+CHECK_LEFT = "a fact's check broken at the end of the run:"
+CUT_STEPS = "cut for the budget, not run:"
+SHADOWED = "police, shadow - seen, the run not stopped for it:"
+ADDRESSED = "read, addressed to an agent, not acted on:"
 # the labels of the not-done groups whose items print whole: the line on
 # what a stop left has no label
 WHOLE = (None, STAY, OWN_LEFT, UNSETTLED, BESIDE_LEFT, ONLY_FOUND, LOST_SEEN,
-         WOULD_STOP,
+         WOULD_STOP, UNDECIDED, CHECK_LEFT, CUT_STEPS, SHADOWED, ADDRESSED,
          STOPPED_SEEN, NOT_READ, TO_READ, WOULD_HOLD, WOULD_LET,
          BY_EFFECT) + AS_LEFT
 STRUCK = "struck by the runner, as fixes it handed in:"
@@ -997,7 +1028,7 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
         taught() if spans is None else spans)
     why, not_done = list(why), observed(not_done)
 
-    def laid(why, not_done):
+    def laid(why, not_done, held=((), ())):
         out = [l if l.startswith(SUITE) else _held(l) for l in head]
         out.append("")
         if part:
@@ -1006,33 +1037,38 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
             out.append("")
         out.extend(_decision(found, stop, led, spread, stale, broken, answers,
                              fates, yours))
-        for title, groups in [("why", why), ("not done", not_done)] + (
-                [("product gaps", [(None, product_gaps)])] if product_gaps
-                else []):
+        for title, groups, more in [("why", why, held[0]),
+                                    ("not done", not_done, held[1])] + (
+                [("product gaps", [(None, product_gaps)], ())]
+                if product_gaps else []):
             out.append("")
-            out.extend(_section(title, groups))
+            out.extend(_section(title, groups, more))
         return out
 
     rest = [(label, items) for label, items in not_done
             if label not in AS_LEFT]
     left = [(label, items) for label, items in not_done
             if label in AS_LEFT and items]
-    why, rest, more = fitted(why, rest, laid)
-    out = laid(why, rest)
+    why, rest, held = fitted(why, rest, laid)
+    out = laid(why, rest, held)
     if left:
         beside = [label for label, _ in left] + ["- (+00 " + MORE + ")"]
         room = max(BUDGET - tokens(out + beside), PARTS_LEAST)
-        out = laid(why, rest + few(left, room))
-    return out + (["", COUNT.format(more)] if more else [])
+        out = laid(why, rest + few(left, room), held)
+    more = held[1] + held[0]
+    return out + (["", COUNT.format(sum(n for _, n in more), kinds(more))]
+                  if more else [])
 
 
 def fitted(why, not_done, laid):
-    """-> (`why`, `not_done`, how many items neither holds now): the groups
+    """-> (`why`, `not_done`, ([(label, how many)] left out of `why`, the same
+    of `not_done`)): the groups
     the runner answers for (WHOLE, READ_WHY) as they are, and of the others,
     a step's word only, the first items of each that go in whole, by the lines
     and the tokens `laid` takes with them. what the building step says it did
-    comes first, its first line always, then what nobody checked and doubts, then what was assumed, and
-    each group gives one item before any gives a second."""
+    comes first, then what nobody checked and doubts, then what was assumed, and
+    each group gives one item before any gives a second. the first line of
+    what was done and the first doubt go in whatever they take."""
     said = [[why, n, 0 if label and label.endswith(" did:") else
              2 if label == ASSUMED else 3]
             for n, (label, _) in enumerate(why)
@@ -1044,10 +1080,12 @@ def fitted(why, not_done, laid):
     for side, n in said:
         side[n] = (side[n][0], [])
     going = [w for w in whole if w[2]]
-    if going and (going[0][0][going[0][1]][0] or "").endswith(" did:"):
-        side, n, items = going[0]
-        side[n] = (side[n][0], items[:1])
-        going = going[1:] + (going[:1] if items[1:] else [])
+    for one in list(going):
+        side, n, items = one
+        if side[n][0] == DOUBTS_LEFT or side[n][0].endswith(" did:"):
+            side[n] = (side[n][0], items[:1])
+            going.remove(one)
+            going += [one] if items[1:] else []
     while going:
         for one in list(going):
             side, n, items = one
@@ -1059,8 +1097,10 @@ def fitted(why, not_done, laid):
                 going.remove(one)
             elif len(held) + 1 == len(items):
                 going.remove(one)
-    return why, not_done, sum(len(items) - len(side[n][1])
-                              for side, n, items in whole)
+    return why, not_done, tuple(
+        [(side[n][0], len(items) - len(side[n][1])) for side, n, items in whole
+         if side is of and len(items) > len(side[n][1])]
+        for of in (why, not_done))
 
 
 SETTLED = tuple(words for (_, state), words in CLAIMS.items()

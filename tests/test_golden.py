@@ -1146,10 +1146,9 @@ STAMPS = (
     (re.compile(r"(?<=  )\d+s(?=  |$)"), "<secs>s"),
     (re.compile(r"(?m)^(  \S+ +)\d+(\.\d+)?s$"), r"\1<secs>s"),
     # the handoff's "ran ... in 4.2s" and "- steps: worker.md 1.3s -> ..."
-    (re.compile(r"(?<= in )\d+(\.\d+)?s(?= on:|\.)"), "<secs>s"),
+    (re.compile(r"(?<= in )\d+(\.\d+)?s(?= on:|\.|,)"), "<secs>s"),
     # and its title's "... 4s, $0.01, nothing staged, 0 commits"
-    (re.compile(r"(?m)^(# .*: done.* )(?:\d+s|\d+ min)(?=(?:, \$\d+\.\d\d)?"
-                r"(?:, (?:nothing|\d+ files?) staged, \d+ commits?)?$)"),
+    (re.compile(r"(?m)^(# .*: done.* )(?:\d+s|\d+ min)(?=,|$| in this leg)"),
      r"\1<secs>s"),
     # the retro's prompt quotes the handoff, so the line ends inside the text
     (re.compile(r"(?m)(?<=\.md )\d+(\.\d+)?s(?= ->| \(|$)"), "<secs>s"),

@@ -81,6 +81,17 @@ def test_the_count_of_more_comes_after_the_last_item_once():
     assert sum("more in the handoff" in l for l in lines) == 1
 
 
+def test_a_doubt_on_a_full_head_is_in_the_view_and_the_rest_counted():
+    head = front.view(["# f f-1: done"], [], [], [
+        (front.WOULD_STOP, ["line %d" % n for n in range(30)]),
+        ("not verified:", ["no browser was opened"]),
+        (front.DOUBTS_LEFT, ["a junior is charged", "a lost book is not"])],
+        [], spans=set())
+    assert head[-1] == "(+2 " + front.MORE + ": 1 not verified, 1 doubt)"
+    assert known_of(show_of(ended("\n".join(head)))) == [
+        "- a junior is charged", "- and 2 more in the handoff"]
+
+
 @pytest.mark.parametrize("line", [
     "- It is folded into the QUESTION. (planner)",
     "- the NEEDS line above carries it (worker)",
@@ -188,10 +199,9 @@ def test_the_parts_a_step_left_push_no_other_line_out(count, size, early,
     named = [("part %02d " % i).ljust(size, "z") for i in range(count + early)]
     doubts, head = full_head(named[:count], named[count:], long)
     others = [l for l in head if "left it undone" not in l
-              and l not in front.AS_LEFT + ("", "- none")
-              and front.MORE not in l]
-    assert others == [l for l in without if l not in ("", "- none")
-                      and front.MORE not in l]
+              and l not in front.AS_LEFT and front.MORE not in l]
+    assert others == [l for l in without if front.MORE not in l]
+    assert "- none" not in head[head.index("## not done"):]
     shown = [l for l in head if "left it undone" in l]
     assert shown and shown[0] == '- "' + named[0] + AFTER
     cost = front.tokens([l for l in shown[1:]])

@@ -7,7 +7,7 @@ import sys
 sys.path.insert(0, ".")
 import front1205
 from agentweft.providers import cli_provider, fake_provider
-from agentweft.runner import engine, prompts, resume, state
+from agentweft.runner import engine, prompts, resume, state, summary
 from test_fix_with_test_flow import BROKEN, FIXED, FLOWS, NL, RETRO
 from test_golden import a_repo
 
@@ -89,6 +89,18 @@ def test_a_carried_on_head_is_titled_with_the_run(tmp_path, monkeypatch,
     first, second, _, _ = answered_run(tmp_path, monkeypatch, capsys)
     head = (second / "handoff.md").read_text(encoding="utf-8").split(NL)[0]
     assert head.startswith("# fix-with-test " + first.name + ": done"), head
+
+
+def test_a_carried_on_title_has_the_minutes_of_every_leg(tmp_path, monkeypatch,
+                                                         capsys):
+    real = summary.wall_before
+    monkeypatch.setattr(summary, "wall_before",
+                        lambda legs: real(legs) + 3600.0)
+    first, second, _, _ = answered_run(tmp_path, monkeypatch, capsys)
+    head = (second / "handoff.md").read_text(encoding="utf-8").split(NL)[0]
+    took = int(summary.COST.search(head).group(0).split(" min")[0])
+    assert 60 <= took < 90, head
+    assert "leg" not in head
 
 
 def test_no_hand_edit_is_reported_when_none_was_made(tmp_path, monkeypatch,

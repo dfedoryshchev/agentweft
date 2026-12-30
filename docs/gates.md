@@ -630,7 +630,8 @@ each gate keeps its own demand over the one reading:
 
   an unproven check is never silent. its line goes into the gate's entry in
   `steps.jsonl` (`"unproven": [...]`, left out when there is none), into the
-  handoff's `## not verified` section as `<step> unproven: <line>`, and into
+  handoff's `## not verified` section as `<step> unproven: <line>` (on its
+  head under `checks nobody could decide:`), and into
   the run's outcome: a run that got through every step with one reads
   `done, 1 check unproven` where a clean one reads `done` (the outcomes are
   listed in `docs/journal.md`, "how a run ended").
@@ -1263,8 +1264,10 @@ test that it does not read says nothing. the line is one of
 - `... holds other content as worker.md left it: its tests are not read one
   by one, so whether the proved one changed is not known`, for a file read
   whole. on a declared suite such a file is compared line by line with what it
-  held when it was red: lines added and none changed say nothing here, a line
-  changed or taken out reads `has other code of its own`, above, and this line
+  held when it was red: whole tests added say nothing here, a line changed or
+  taken out reads `has other code of its own`, above, any other line put in
+  reads `... took lines that are no whole new test as worker.md left it:
+  whether the proved one still asks what it asked is not known`, and this line
   is left for a file whose text was not kept.
 
 a proof kept before its file's text was kept with it says only that its own

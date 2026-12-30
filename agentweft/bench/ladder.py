@@ -328,8 +328,11 @@ def _checks(c):
                   if unchecked else ""))
 
 
-# the head's own last line, which counts what is only in its record
-COUNTED = re.compile(r"^\(\+\d+ " + re.escape(front.MORE) + r"\)$")
+def _counted(line):
+    """whether `line` is the head's own last one and counts the alternatives
+    among what is only in the record; one that names no kind may."""
+    return bool(front.COUNTED.match(line)) and (
+        "tried and dropped" in line or ": " not in line)
 
 
 def _why(c):
@@ -340,7 +343,7 @@ def _why(c):
              if l.startswith("- tried and dropped:")]
     if tried and not any("tried and dropped" in l or "ruled out" in l
                          for l in lines) and not any(
-            COUNTED.match(l) for l in c["text"].split("\n")):
+            _counted(l) for l in c["text"].split("\n")):
         return 0, (str(len(tried)) + " alternatives tried and dropped sit"
                    " outside the why section")
     said = ("the cause and the fix" + (" against the alternatives"
