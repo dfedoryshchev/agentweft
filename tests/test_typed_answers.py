@@ -14,7 +14,7 @@ import types
 import pytest
 
 sys.path.insert(0, ".")
-from agentweft.runner import handoff, summary
+from agentweft.runner import front, handoff, summary
 
 from test_wrong_test import NL, PLAN, RIGHT, TESTER, AFTER, run_it
 
@@ -130,6 +130,13 @@ def test_a_cite_is_matched_by_its_file_and_exact_line(claim, taken):
         dict(v, backed="backed") for v in passes[1]["block"].get("verified")
         or []]
     assert bool(summary.typed_answers(passes)[0]) is taken
+
+
+@pytest.mark.parametrize("count, said", [
+    (1, "1 answer the runner did not take"),
+    (2, "2 answers the runner did not take")])
+def test_one_answer_not_taken_is_counted_as_one(count, said):
+    assert front.kinds([(front.NOT_TAKEN, count)]) == said
 
 
 def test_the_head_prints_a_typed_answer_as_answered_and_a_refused_one(

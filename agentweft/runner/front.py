@@ -793,7 +793,8 @@ def kinds(held):
             if label.endswith(" did:") or HANDED_OVER in label \
             else re.split(r"[:,]| - ", label)[0]
         count[kind] = count.get(kind, 0) + n
-    return ", ".join(str(n) + " " + kind + (
+    return ", ".join(str(n) + " " + (
+        kind.replace("answers", "answer", 1) if n == 1 else kind) + (
         "s" if n > 1 and kind in ("doubt", "reason") else "")
         for kind, n in count.items())
 
