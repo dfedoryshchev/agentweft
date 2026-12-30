@@ -315,6 +315,14 @@ def test_a_file_named_by_nobody_before_the_change_is_listed_with_its_reason():
         "src/ui/Héader.ts: worker says: it had to go"]
 
 
+def test_a_file_a_step_only_read_before_the_change_is_listed():
+    read = PLANNED.replace("ASSUMED:", "READ:" + NL + "- src/auth.ts:1-9"
+                           + NL + "ASSUMED:")
+    assert "src/auth.ts" in str(handoff.parse(read)["read"])
+    assert past("src/auth.ts", read) == [
+        "src/auth.ts: worker says: it had to go"]
+
+
 def test_a_file_named_only_once_the_code_was_written_is_listed():
     assert past("src/ui/Borrowed.ts", writes=("product", "product")) == [
         "src/ui/Borrowed.ts: worker says: it had to go"]

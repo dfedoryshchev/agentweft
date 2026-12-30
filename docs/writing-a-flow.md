@@ -558,7 +558,8 @@ names (the planner's page, or in a flow with none the pages of the steps
 before the first that writes the product), nor the handoff block of a step
 that ran before that one, is said under `changed, and not named by the
 request or by a step before the change (it stops nothing):` with the reason
-its step gave. one named there only as found beside the request says so.
+its step gave. one named there only as found beside the request says so, and
+one a step only read counts as not named.
 
 a run an older version stopped on such a mark, to be fixed, is carried on
 as that version began it. in it, the test writer names

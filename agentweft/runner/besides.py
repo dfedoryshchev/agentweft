@@ -271,13 +271,15 @@ def said_in(held):
 
 def said_before(passes):
     """-> (what the handoff blocks of the passes before the first that may
-    write product code say, what they found beside the request)."""
+    write product code say, but for what they read, what they found beside
+    the request)."""
     named_, beside = [], []
     for p in passes:
         if p.get("writes") == "product":
             break
         block = dict(p["block"]) if isinstance(p["block"], dict) else {}
         beside.append(said_in(block.pop("adjacent", "")))
+        block.pop("read", None)
         named_.append(said_in(block))
     return "\n".join(named_), "\n".join(beside)
 
