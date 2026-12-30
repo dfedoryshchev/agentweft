@@ -1,7 +1,7 @@
 """a step handed a file is handed what the project's facts say about it: the
 first step from the files the task names and the spec, every later step from
 those and the files the steps before it read, ruled on or did. each fact comes
-with its why and its source, its anchored lines quoted, the stale ones marked,
+as its claim, a rule with its why where there is room, the stale ones marked,
 and the ids handed go on the step's line in steps.jsonl."""
 import sys
 
@@ -84,8 +84,9 @@ def test_a_planner_whose_task_names_a_file_gets_its_facts_with_their_why(
     assert "F-0001 pkg/parse.py" in prompt
     assert "parse raises ParseError, never prints" in prompt
     assert "why: the one-line stderr rule broke when parse printed" in prompt
-    assert "source: run r-1 step worker.md seq 2" in prompt
-    assert "3: def parse(line):" in prompt
+    assert "source: run r-1 step worker.md seq 2" not in prompt
+    assert "3: def parse(line):" not in prompt
+    assert brief.WHOLE_SAID in prompt
     assert prompt.index("F-0001") < prompt.index("F-0002")
     [line] = steps_of(the_folder())
     assert line["facts_attached"] == ["F-0001", "F-0002"]
@@ -125,8 +126,8 @@ def test_a_stale_fact_is_handed_marked_after_the_live_ones(
                  answer("done" + NL), task="make pkg/parse.py stricter")
     assert engine.main() == 0
     [prompt] = asked(fake)
-    assert "F-0001 pkg/parse.py (convention, important), possibly stale" \
-        in prompt
+    assert ("F-0001 pkg/parse.py (convention, important, a step's), possibly"
+            " stale") in prompt
     assert "lines changed since it was anchored" in prompt
     assert prompt.index("F-0002") < prompt.index("F-0001")
 
@@ -224,6 +225,8 @@ def headed(lines):
     """-> {header line: [the fact ids under it]} of a facts section."""
     out, now = {}, None
     for line in lines:
+        if line == brief.WHOLE_SAID:
+            continue
         if line.startswith("- F-"):
             out[now].append(line.split(" ")[1])
         elif line and not line.startswith(" "):

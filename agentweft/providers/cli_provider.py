@@ -243,15 +243,20 @@ def shell_hook(denials, kept=(), tools=None, places=(), whole=(), args=None):
                                        "args": args}]}]}
 
 
-def facts_hook(read, handed):
+def facts_hook(read, handed, writes=False, after=()):
     """-> the `hooks` setting that hands the step a file's facts the first
     time a Read, Edit or Grep call opens it (`guardrails/factsread.py`):
     `read` is where the run's facts index and its log are, `handed` the ids
-    the step's brief handed already."""
+    the step's brief handed already, `writes` whether the step may write a
+    file, which gives its reads the larger room, and `after` the sessions
+    this call goes on from, whose room and facts it goes on with."""
     from agentweft.guardrails import factsread
 
     args = ["-I", Path(factsread.__file__).as_posix(), str(read["place"]),
-            str(read["index"]), str(read["log"])]
+            str(read["index"]), str(read["log"]), factsread.ROOM,
+            str(factsread.WRITES if writes else factsread.LOOKS)]
+    if after:
+        args = args + [factsread.AFTER, ",".join(after)]
     if handed:
         args = args + [factsread.HANDED, ",".join(handed)]
     return {"PostToolUse": [{"matcher": "|".join(factsread.TOOLS),
@@ -1543,9 +1548,14 @@ class CliProvider(Provider):
                 self.places() if edits else [],
                 self.kept_whole() if edits else [])
         if tools_used and self.facts_read and self.facts_handed is not None:
-            settings["hooks"] = dict(settings.get("hooks") or {},
-                                     **facts_hook(self.facts_read,
-                                                  self.facts_handed))
+            carry = self.carry or {}
+            settings["hooks"] = dict(
+                settings.get("hooks") or {}, **facts_hook(
+                    self.facts_read, self.facts_handed,
+                    self.grant is None or any(
+                        word in self.grant for word in ("write", "edit")),
+                    list(carry.get("after") or ()) + [carry["from"]]
+                    if carry.get("from") else ()))
         if settings.get("hooks"):
             # the command line sits above the place's own settings files, so
             # a `disableAllHooks: true` there cannot switch the run's hook off

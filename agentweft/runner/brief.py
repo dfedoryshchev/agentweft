@@ -15,9 +15,11 @@ the brief is capped. what does not fit is named, so a step knows to open it.
 the run keeps the whole of it as `brief.md` in its folder.
 
 a step is also handed the project's facts (`orchestrate/facts.py`) for the
-files it is handed, first in its brief and under a cap of their own: each
-with its why, its source and its anchored lines as the place has them now,
-the live ones first and the stale ones marked. after them come the
+files it is handed, first in its brief and under a cap of their own: each as
+one line with its claim whole, the operator's rulings first, the live ones
+before the stale, which say so. the whys of the rules take the room that
+leaves, and one the request or the plan names by its number comes whole, with
+its source and its anchored lines as the place has them now. after them come the
 project's docs that name those files and the files project.yml says the
 step's role reads first, under a cap of their own (`retroedits.named`).
 """
@@ -45,6 +47,11 @@ PROJECT_HANDED = 2
 # after the facts for its files and never take a rule's room
 TICKETS_BY_NAME = 3
 TICKETS_CAP = 2000
+# the characters the names of the facts left out may take, the rest counted
+LEFT_NAMED = 300
+# said once under facts handed as claims, inside their cap
+WHOLE_SAID = ("claims, some with a why. in full, by number: facts/<file>.md,"
+              " facts/<folder>/_folder.md.")
 FACTS_HEAD = ("facts for the files you are handed, kept by the runner across"
               " runs: what this project decided about them and why. hold to"
               " them; a change that departs from one says so and why on a"
@@ -76,10 +83,14 @@ TICKETS_HEAD = ("tickets standing beside the request on these files, kept by"
 DOCS_HEAD = ("the project's docs for the files you are handed, quoted from the"
              " place as it is now:")
 FOLDED = "(folded into this run's plan)"
-CHANGED = "changed"
-UNRULED = "unruled"
+# the marks the runner puts on a fact it hands. no line of an entry opens a
+# field that starts with a `+`, so none written there is taken for one
+CHANGED = "+changed"
+UNRULED = "+unruled"
 NOBODY = "nobody ruled it"
-BY_NAME = "by-name"
+RULING = "+ruling"
+WHOSE = "+whose"
+BY_NAME = "+by-name"
 FOLD = re.compile(r"^\s*fold\s*:\s*(.*?)\s*$", re.I)
 TICKET_ID = re.compile(r"\bF-(\d{1,9})\b", re.I)
 COVERAGE = re.compile(r"^\s*coverage\s*:\s*(\S+?)\s*(?:\s-\s|:\s)\s*(.+?)\s*$",
@@ -143,6 +154,71 @@ def where_of(item):
 
 
 HEADS = (FACTS_HEAD, UNRULED_HEAD, OPEN_HEAD, TROUBLE_HEAD, TICKETS_HEAD)
+# what a fact handed with no header above it says on its own line
+ALONE = {OPEN_HEAD: ["not a rule"],
+         TICKETS_HEAD: ["to take only if the request names it"]}
+NO_CLAIM = "no claim is written on it, its why: "
+NO_WORDS = "nothing is claimed on it"
+
+
+def said_of(fact):
+    """-> what `fact` claims, whole and on one line, as its entry has it
+    (`facts.whole`): never a part of it, since a claim cut short can lose
+    the word that forbids. an entry with no claim says so before its why; a
+    claim that holds a token is not quoted."""
+    from agentweft.orchestrate import facts
+
+    claim, why = facts.whole(fact, "claim"), facts.whole(fact, "why")
+    if token_lines(claim or why):
+        return NOT_QUOTED
+    return claim or (NO_CLAIM + why if why else NO_WORDS)
+
+
+# a fact the request or the plan names by its number: it comes whole
+WHOLE = "+whole"
+
+
+def why_of(fact):
+    """-> the line of `fact`'s why, "" for none or one its claim's line gives
+    already."""
+    from agentweft.orchestrate import facts
+
+    why = facts.whole(fact, "why")
+    if not why or not facts.whole(fact, "claim"):
+        return ""
+    return "  why: " + (NOT_QUOTED if token_lines(why) else why)
+
+
+def marked(fact, stamps, own):
+    """-> `fact` with whose word it is (WHOSE), and RULING on the operator's,
+    or UNRULED on a decision nobody on record made. `stamps` are the rulings
+    of decisions.md, `own` the ones of them no lead made."""
+    from agentweft.guardrails import factsguard
+    from agentweft.orchestrate import facts
+
+    if factsguard.unruled(fact, stamps):
+        marks = [(UNRULED, "yes")]
+    else:
+        said = factsguard.whose(fact, own)
+        marks = ([(WHOSE, said)] if said else []) + (
+            [(RULING, "yes")] if factsguard.operators_own(fact, own) else [])
+    return facts.Fact(fact.id, fact.status, fact.fields + marks,
+                      fact.file) if marks else fact
+
+
+def in_order(handed):
+    """-> `handed` with the live ones before the stale, and the operator's
+    rulings before the rest of each."""
+    from agentweft.orchestrate import facts
+
+    return sorted(handed, key=lambda f: (f.status != facts.LIVE,
+                                         not f.get(RULING)))
+
+
+def form_of(fact, piece):
+    """-> how `piece` hands `fact`: "" for its claim alone, "why" with its
+    why, "whole"."""
+    return "" if "\n" not in piece else "whole" if fact.get(WHOLE) else "why"
 
 
 def shortly(item):
@@ -546,8 +622,10 @@ class Brief(object):
         [] for none: the facts to hold to under FACTS_HEAD, the decisions
         nobody ruled under UNRULED_HEAD, the open questions and pinning notes
         under OPEN_HEAD, the defects and gate issues under TROUBLE_HEAD, each
-        in the order handed. what does not fit is named with the file it is
-        in, and so is each project-wide fact past PROJECT_HANDED."""
+        in the order handed, then where the whole of one is, unless each came
+        whole. what does not fit is named with the file it is in, LEFT_NAMED
+        characters of them and the rest counted, and so is each project-wide
+        fact past PROJECT_HANDED."""
         shown, left, project = self.fit(handed)
         if not shown and not left and not project:
             return []
@@ -556,44 +634,61 @@ class Brief(object):
             pieces = [piece for fact, piece in shown if head_of(fact) == head]
             if pieces:
                 out.extend(([""] if out else []) + [head] + pieces)
+        if any(form_of(*one) != "whole" for one in shown):
+            out.append(WHOLE_SAID)
         for said, kept in (("project-wide facts left out", project),
                            ("left out at the size cap", left)):
             if kept:
                 out.append(str(len(kept)) + " more " + said + "; open them"
-                           " yourself if you need them: " + ", ".join(
-                               f.id + " (" + self.facts_file(f) + ")"
-                               for f in kept))
+                           " yourself if you need them: " + self.names(kept))
         return out
+
+    def names(self, left):
+        out, size = [], 0
+        for fact in left:
+            name = fact.id + " (" + self.facts_file(fact) + ")"
+            size = size + len(name) + 2
+            if out and size > LEFT_NAMED:
+                return ", ".join(out) + " and " + str(
+                    len(left) - len(out)) + " more"
+            out.append(name)
+        return ", ".join(out)
 
     def fit(self, handed):
         """-> ([(fact, its text)] that fit under FACTS_CAP, [the facts that
         do not], [the project-wide facts past PROJECT_HANDED]), each header
-        counted once it is used. a ticket handed BY_NAME is held to
-        TICKETS_CAP instead."""
+        and WHOLE_SAID counted. every fact is taken as its one line first,
+        whole when it is marked WHOLE and fits so; the whys of the facts to
+        hold to then take the room left, in the same order. a ticket handed
+        BY_NAME is held to TICKETS_CAP instead."""
         from agentweft.orchestrate import facts
 
-        shown, left, project, size, heads = [], [], [], 0, set()
-        wide = named = 0
+        shown, left, project, heads, wide = [], [], [], set(), 0
+        room = {False: FACTS_CAP - len(WHOLE_SAID) - 1, True: TICKETS_CAP}
         for fact in handed or ():
             if facts.project_wide(fact):
                 wide = wide + 1
                 if wide > PROJECT_HANDED:
                     project.append(fact)
                     continue
-            piece = self.fact_chunk(fact)
-            head = head_of(fact)
-            extra = len(piece) + 1 + (0 if head in heads else len(head) + 2)
-            by_name = bool(fact.get(BY_NAME))
-            if (named + extra > TICKETS_CAP) if by_name \
-                    else (size + extra > FACTS_CAP):
+            head, by_name = head_of(fact), bool(fact.get(BY_NAME))
+            over = 1 + (0 if head in heads else len(head) + 2)
+            pieces = ([self.fact_chunk(fact)] if fact.get(WHOLE) else []) \
+                + [": ".join(self.line(fact))]
+            piece = next((p for p in pieces
+                          if len(p) + over <= room[by_name]), None)
+            if piece is None:
                 left.append(fact)
                 continue
             shown.append((fact, piece))
             heads.add(head)
-            if by_name:
-                named = named + extra
-            else:
-                size = size + extra
+            room[by_name] = room[by_name] - len(piece) - over
+        for n, (fact, piece) in enumerate(shown):
+            why = why_of(fact)
+            if why and "\n" not in piece and head_of(fact) == FACTS_HEAD \
+                    and len(why) + 1 <= room[False]:
+                shown[n] = (fact, piece + "\n" + why)
+                room[False] = room[False] - len(why) - 1
         return shown, left, project
 
     def facts_file(self, fact):
@@ -605,27 +700,38 @@ class Brief(object):
         except ValueError:
             return "facts/"
 
+    def line(self, fact, alone=False):
+        """-> (what `fact` is, its claim) of the one line it is handed as:
+        id, scope, kind and label, whose word it is, that it is stale and
+        why, that this run changed its lines. `alone`, for a line no header
+        stands over, says too that it is no rule or a ticket (ALONE)."""
+        from agentweft.orchestrate import facts
+
+        what = ", ".join([fact.kind or "fact"] + ([fact.label]
+                         if fact.label and fact.label != "none" else [])
+                         + ([NOBODY] if fact.get(UNRULED) else
+                            [fact.get(WHOSE)] if fact.get(WHOSE) else [])
+                         + (ALONE.get(head_of(fact), []) if alone else []))
+        head = "- " + fact.id + (" " + FOLDED if fact.id in self.folded
+                                 else "") + " " + ", ".join(fact.scopes) \
+            + " (" + what + ")"
+        if fact.status == facts.STALE and not fact.get(CHANGED):
+            said = fact.get("stale").split(" ", 1)
+            head = (head + ", possibly stale" + (", " + said[1] if len(said) > 1
+                                                  else "")
+                    + (" (" + said[0] + ")" if said[0] else ""))
+        return " ".join((head + fact.get(CHANGED)).split()), said_of(fact)
+
     def fact_chunk(self, fact):
-        """-> one fact as a step reads it: id, scope, kind and label, the
-        claim, its why and source, and its anchored lines when it is live.
+        """-> the whole of one fact: its line, its why and source, and its
+        anchored lines when it is live.
         an anchored why or decision is held by its anchor, so the line on a
         check refused for its form is not handed with it."""
         from agentweft.guardrails import factsguard
         from agentweft.orchestrate import facts
 
-        what = ", ".join([fact.kind or "fact"] + ([fact.label]
-                         if fact.label and fact.label != "none" else [])
-                         + ([NOBODY] if fact.get(UNRULED) else []))
-        head = "- " + fact.id + (" " + FOLDED if fact.id in self.folded
-                                 else "") + " " + ", ".join(fact.scopes) \
-            + " (" + what + ")"
-        changed = fact.get(CHANGED)
-        if fact.status == facts.STALE and not changed:
-            said = fact.get("stale").split(" ", 1)
-            head = (head + ", possibly stale" + (", " + said[1] if len(said) > 1
-                                                  else "")
-                    + (" (" + said[0] + ")" if said[0] else ""))
-        out = [head + ": " + fact.claim, "  why: " + fact.why]
+        out = [": ".join(self.line(fact))] + [
+            w for w in [why_of(fact)] if w]
         if fact.get("source"):
             out.append("  source: " + fact.get("source"))
         if fact.get("unchecked") and not factsguard.anchor_held(fact):
@@ -633,8 +739,6 @@ class Brief(object):
         at = facts.anchor_of(fact)
         if at is not None and fact.status == facts.LIVE:
             out.extend(self.quote(at.path, at.first, at.last))
-        if changed:
-            out.append(changed)
         return "\n".join(out)
 
     def text(self, before=None, handed=(), docs=()):

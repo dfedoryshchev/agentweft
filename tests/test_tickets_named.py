@@ -161,9 +161,9 @@ def test_only_live_tickets_and_three_at_most_are_handed_by_name(
 def test_a_named_ticket_takes_no_room_from_the_facts_and_has_a_cap(
         tmp_path):
     long = "x" * 300
-    rules = [f for n in range(1, 5) for f in facts.parse(entry(
+    rules = [f for n in range(1, 9) for f in facts.parse(entry(
         "F-%04d" % n, "TASK.md", "rule %d " % n + long, "why " + long))[1]]
-    named = [f for n in range(5, 8) for f in facts.parse(
+    named = [f for n in range(11, 14) for f in facts.parse(
         ticket("F-%04d" % n, "pkg/a.py", claim=long * 3))[1]]
     for f in named:
         f.put(brief.BY_NAME, "yes")
@@ -172,10 +172,10 @@ def test_a_named_ticket_takes_no_room_from_the_facts_and_has_a_cap(
     shown, left, _ = notes.fit(rules + named)
     assert cut and shown[:len(alone)] == alone
     more = shown[len(alone):]
-    assert [f.id for f, _ in more] == ["F-0005"]
+    assert [f.id for f, _ in more] == ["F-0011"]
     assert len(brief.TICKETS_HEAD) + sum(len(p) for _, p in more) \
         <= brief.TICKETS_CAP
-    assert [f.id for f in left] == [f.id for f in cut] + ["F-0006", "F-0007"]
+    assert [f.id for f in left] == [f.id for f in cut] + ["F-0012", "F-0013"]
 
 
 @pytest.mark.parametrize("task, untaken, status", [

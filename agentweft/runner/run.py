@@ -592,8 +592,9 @@ class Run(object):
     def facts_index(self, folder):
         """-> the index of the place's live and stale facts the on-read hook
         looks a file up in, written in `folder`; None when the lane is off,
-        the place has none, or the store cannot be read. a fact is written as
-        the brief hands it, without its anchored lines: the step that opened
+        the place has none, or the store cannot be read. `line` is the fact
+        as the hook hands it, what it is and its claim (`Brief.line`); `text`
+        is the whole of it, without its anchored lines: the step that opened
         the file has them in front of it. beside that go what each fact is
         (`considered.told_of`) and what the run's start healed, for a person:
         the hook reads neither."""
@@ -615,6 +616,8 @@ class Run(object):
                     "live": f.status == facts.LIVE,
                     "important": f.label == "important",
                     "project_wide": facts.project_wide(f),
+                    "ruling": bool(f.get(kept.RULING)),
+                    "line": list(plain.line(f, alone=True)),
                     "text": plain.fact_chunk(f)} for f in found]
         index = {"facts": entries}
         try:
@@ -1723,6 +1726,9 @@ class Run(object):
                     "lifetime": warm.left(kept, was.get("lifetime"),
                                           carry.get("from")),
                     "warmed": 0}
+                if carry.get("from"):
+                    self.sessions[step]["after"] = list(
+                        carry.get("after") or ()) + [carry["from"]]
             elif carry.get("from"):
                 self.sessions.pop(step, None)
             else:
@@ -2044,9 +2050,10 @@ class Run(object):
 
     def facts_handed(self, step, task=None, extra="", seen=None):
         """-> the project's facts for the files `step` is handed, the ones
-        the runner has on record, in the order the brief shows them. a live
-        fact whose anchored lines this run changed is handed stale, after
-        the live ones (`changed_in_run`). the files looked up go on `seen`
+        the runner has on record, in the order the brief takes them
+        (`brief.in_order`). a live fact whose anchored lines this run changed
+        is handed stale, after the live ones (`changed_in_run`), and one the
+        request names comes whole. the files looked up go on `seen`
         (`considered.Seen`), when given one."""
         from agentweft.orchestrate import facts
 
@@ -2059,8 +2066,9 @@ class Run(object):
                 return []
             named = self.files_named(step, task, extra)
             handed = facts.handed(store.root, [p for p, _ in named], found)
-            out = self.unruled(self.changed_in_run(handed)) \
-                + self.tickets_by_name(step, found, handed)
+            out = self.asked_whole(kept.in_order(self.unruled(
+                self.changed_in_run(handed)))
+                + self.tickets_by_name(step, found, handed))
             if seen is not None:
                 seen.files, seen.unread = named, False
             return out
@@ -2068,6 +2076,14 @@ class Run(object):
             print("facts: not handed to " + step + ": " + type(e).__name__
                   + ": " + str(e))
             return []
+
+    def asked_whole(self, handed):
+        """-> `handed` with each fact the request names by its number, and
+        each ticket the plan folded, marked to come whole (`brief.WHOLE`)."""
+        asked = set(kept.named_tickets(self.task_text))
+        asked.update(getattr(getattr(self, "brief", None), "folded", ()))
+        return [facts.Fact(f.id, f.status, f.fields + [(kept.WHOLE, "yes")],
+                           f.file) if f.id in asked else f for f in handed]
 
     def tickets_by_name(self, step, found, handed):
         """-> the live tickets of `found`, not in `handed`, that reach `step`
@@ -2115,25 +2131,27 @@ class Run(object):
         self.brief.fold(i for i in fold[0] if i in taken)
 
     def unruled(self, handed):
-        """-> `handed` with each decision nobody on record made marked so
-        (`factsguard.unruled`), for the brief to hand as a claim. on a leg
-        that could not read the rulings record of the one it picks up, a
-        stamp is looked for in the whole of decisions.md: that no entry there
-        can be told apart says nothing of who made a decision."""
+        """-> `handed` with each decision nobody on record made marked so,
+        for the brief to hand as a claim, and the others with whose word they
+        are (`brief.marked`). on a leg that could not read the rulings record
+        of the one it picks up, a stamp is looked for in the whole of
+        decisions.md: that no entry there can be told apart says nothing of
+        who made a decision."""
         if not any(f.kind == "decision" for f in handed):
-            return handed
-        held = decisions.read(Path(self.workdir)) \
-            if getattr(getattr(self, "kept", None), "lost", False) \
-            else self.decided()
+            held = []
+        elif getattr(getattr(self, "kept", None), "lost", False):
+            held = decisions.read(Path(self.workdir))
+        else:
+            held = self.decided()
         stamps = set(d.at.strftime(decisions.STAMP) for d in held)
-        return [facts.Fact(f.id, f.status, f.fields + [(kept.UNRULED, "yes")],
-                           f.file)
-                if factsguard.unruled(f, stamps) else f for f in handed]
+        own = set(d.at.strftime(decisions.STAMP) for d in held
+                  if not rulings.by_lead(d))
+        return [kept.marked(f, stamps, own) for f in handed]
 
     def changed_in_run(self, handed):
         """-> `handed` with each live fact whose anchored lines are no longer
         as they were when the run began handed stale, saying so in the words
-        the on-read hook uses (`factsread.CHANGED_SAID`), after the live
+        the on-read hook uses (`factsread.CHANGED_MARK`), after the live
         ones. lines that only moved whole are unchanged."""
         from agentweft.orchestrate import facts
 
@@ -2143,7 +2161,7 @@ class Run(object):
             if at is not None and at.sha and not factsread.unchanged(
                     self.workdir, at, facts):
                 fact = facts.Fact(fact.id, facts.STALE, list(fact.fields) + [
-                    (kept.CHANGED, factsread.CHANGED_SAID.format(
+                    (kept.CHANGED, factsread.CHANGED_MARK.format(
                         at.path + ":" + str(at.first) + "-" + str(at.last)))],
                     fact.file)
             out.append(fact)

@@ -1405,7 +1405,7 @@ and PowerShell, beside the other hooks in the same `--settings`:
                  "args": ["-I", "<agentweft>/guardrails/factsread.py",
                           "<place>", "runs/<run-id>/facts-index.json",
                           "runs/<run-id>/facts-read.jsonl",
-                          "--handed", "F-0001,F-0002"]}]}]}}
+                          "--room", "3000", "--handed", "F-0001,F-0002"]}]}]}}
 
 the runner writes the place's live and stale facts to `facts-index.json` when
 the run's folder is made. for the operator, and read by no hook, each also says its
@@ -1413,12 +1413,47 @@ the run's folder is made. for the operator, and read by no hook, each also says 
 `stale`, and `healed` lists what the run's start changed (id and `moved`,
 `stale`, `retired` or `back`). after a call on one file of the place, the hook
 prints the facts that hold for it as the call's `additionalContext`, which
-the cli hands the model with the result: nearest first, at most 1500
-characters, once a file a session, never one the step's brief handed
-(`--handed`) or one handed on an earlier file, never a project-wide one, each
-without its anchored lines (the step has the file open). each lookup is a
-line in `facts-read.jsonl` (session, file, ids), and the ids handed join the
-brief's on the step's `facts_attached`. a shell call opens the files its
+the cli hands the model with the result, once a file a session, never one the
+step's brief handed (`--handed`) or one handed on an earlier file, never a
+project-wide one. each is one line (`line` in the index): its id, scope, kind
+and label, then its claim. the live ones come before the stale, the operator's
+rulings before the rest, and the nearest first among those.
+
+- a claim is handed whole, on one line, or not at all: the words that forbid
+  something can stand at its end. it is the entry's `claim:` field with the
+  lines below it, as an edit by hand leaves them, up to the entry's next field
+  that the runner writes. an entry with
+  none says `no claim is written on it, its why: ...`, and a claim that holds a
+  token `(not quoted: it may hold a secret)`.
+- whose word a decision, a convention or a why is stands before the claim, in
+  the brief too: `the operator's` for a decision the runner did not write, or a
+  convention or why whose `written` line names another than the runner; `per
+  the operator` for a decision a run wrote down citing a `decisions.md` ruling
+  no lead made; `a lead's`; `a step's`; `unsigned` when nothing in the entry
+  says; and `nobody ruled it`.
+- what a fact is not is on its line too, since no header stands over it:
+  `possibly stale` with why and the day, `changed in this run`,
+  `not a rule` for an investigation or a pinning note, and `to take only
+  if the request names it` for a nice-to-do or a ticket.
+- the whole of a fact, its why, its source and why a check of its was refused,
+  is in its file under `facts/`,
+  which any step that reads files can open. a step is told so once: by its
+  brief when that handed it a fact, else with the first ones a read hands it.
+- the facts of one file stop at 1500 characters, and all a step's reads
+  together at its room, `--room`: 3000 characters, headers in, for a step
+  whose grant has `write` or `edit` or that has no grant, 1000 for any other,
+  and for a `--room` that is missing or no number. a live fact that is the
+  operator's or per the operator may go 600 past it, and one there is still no
+  room for is named to the step by its id. a step that carries its own
+  session on (`continue: resume`) goes on with what the sessions before it in
+  the run took and were handed (`--after <session>,...`); a task of a fanned
+  step has its own.
+
+each lookup is a line in `facts-read.jsonl` (session, file, ids, `chars` for
+the characters handed), and the ids handed join the brief's on the step's
+`facts_attached`. the room taken is counted from those lines, one call at a
+time, so when a line does not read nothing more is handed and the lookup's own
+line has `room: unread`. a shell call opens the files its
 readers read, by the same shapes the shell-write check matches (above), so a
 `cat -n pkg/a.py` hands what a Read of `pkg/a.py` would, and a file read by
 the shell and then by Read is handed once; a redirect target is written,
@@ -1426,15 +1461,15 @@ never opened. a shell call the hook cannot read (a quote left open, a file
 named by a variable) hands nothing and is a line with `unparsed: true`; an
 index whose `shell` key is false hands nothing on a shell call. a Write hands
 nothing: its line has `write: true` and the ids its file holds (`held`), and
-a line whose facts the 1500 characters cut names them (`cut`), so the facts
+a line names the facts there was no room for (`cut`), so the facts
 no call handed can be counted by cause (`factsread.causes`: through a Write
 only, cut by the cap, behind an unread shell call). the store is healed once,
 when the run starts, so before it hands a live fact the hook hashes its
 anchored lines again in the place: lines no longer there, where they were or
-moved whole, hand the fact as stale, after the live ones, with a line that
-they changed in this run and that the file as it is now is the truth
+moved whole, hand the fact as stale, after the live ones, saying on its line
+that they changed in this run and that the file as it is now is the truth
 (`changed` on the log line); the brief a later step is handed does the
-same, in the same words, and quotes no lines under it. a store it cannot
+same and quotes no lines under it. a store it cannot
 read hands every live fact as not checked. a call the hook cannot read hands nothing and stops nothing. a `--restricted` call loads `--settings` too
 (`claude --help`), so a step that only looks gets the hook as well; a call
 that keeps a cache warm, and the retro, get none.

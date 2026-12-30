@@ -47,8 +47,9 @@ def test_a_step_records_every_fact_its_files_reached_with_its_rank_and_what_beca
     assert engine.main() == 0
     [line] = record()
     assert line["facts"] == [
-        ["F-0001", 0, "handed"], ["F-0002", 1, "handed"],
-        ["F-0003", PROJECT_RANK, "handed"], ["F-0004", PROJECT_RANK, "handed"],
+        ["F-0001", 0, "handed", "why"], ["F-0002", 1, "handed", "why"],
+        ["F-0003", PROJECT_RANK, "handed", "why"],
+        ["F-0004", PROJECT_RANK, "handed", "why"],
         ["F-0005", PROJECT_RANK, "project"]]
     assert line["files"] == [["pkg/parse.py", "task"], ["TASK.md", "spec"]]
     [step] = steps_of(the_folder())
@@ -58,7 +59,7 @@ def test_a_step_records_every_fact_its_files_reached_with_its_rank_and_what_beca
     assert (line["store"], line["brief"], line["sent"]) == (6, True, True)
     assert (line["files_more"], line["facts_more"], line["docs_more"]) == (
         0, 0, 0)
-    assert [i for i, _, became in line["facts"] if became == "handed"] == \
+    assert [f[0] for f in line["facts"] if f[2] == "handed"] == \
         step["facts_attached"]
     [prompt] = asked(fake)
     assert line["prompt"] == len(prompt)
@@ -74,7 +75,7 @@ def test_a_file_an_earlier_step_named_is_recorded_as_the_steps(
     first, second = record()
     assert first["files"] == [["TASK.md", "spec"]]
     assert second["files"] == [["TASK.md", "spec"], ["pkg/cli.py", "steps"]]
-    assert second["facts"] == [["F-0002", 1, "handed"]]
+    assert second["facts"] == [["F-0002", 1, "handed", "why"]]
 
 
 def test_a_fact_the_size_cap_cut_is_on_record_as_cut(
@@ -85,7 +86,7 @@ def test_a_fact_the_size_cap_cut_is_on_record_as_cut(
           task=TASK)
     assert engine.main() == 0
     [line] = record()
-    became = dict((i, said) for i, _, said in line["facts"])
+    became = dict((f[0], f[2]) for f in line["facts"])
     [step] = steps_of(the_folder())
     assert sorted(became) == ["F-%04d" % n for n in range(1, 13)]
     assert [i for i in became if became[i] == "handed"] == \
@@ -114,11 +115,12 @@ def test_a_stale_fact_and_one_this_run_changed_the_lines_of_say_so(
     fake.install(monkeypatch)
     assert engine.main() == 0
     first, second = record()
-    assert first["facts"] == [["F-0001", 0, "handed"], ["F-0002", 1, "handed"],
-                              ["F-0003", 0, "handed", "stale"]]
-    assert second["facts"] == [["F-0002", 1, "handed"],
-                               ["F-0001", 0, "handed", "changed"],
-                               ["F-0003", 0, "handed", "stale"]]
+    assert first["facts"] == [["F-0001", 0, "handed", "why"],
+                              ["F-0002", 1, "handed", "why"],
+                              ["F-0003", 0, "handed", "stale", "why"]]
+    assert second["facts"] == [["F-0002", 1, "handed", "why"],
+                               ["F-0001", 0, "handed", "changed", "why"],
+                               ["F-0003", 0, "handed", "stale", "why"]]
 
 
 def test_a_ticket_handed_by_name_has_no_rank(tmp_path, monkeypatch, fake_cli):

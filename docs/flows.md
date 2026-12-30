@@ -193,15 +193,26 @@ files, the paths the steps before it named on their MUST NOT MISS, DID and
 READ lines, and a fanned task's own FILES. so the first step is handed the
 facts of what the task names, and a later step that an earlier READ line
 sent to `pkg/cli.py` is handed the facts of `pkg/cli.py`, of `pkg/` and of
-the project. each comes with its id, scope, kind and label, its claim, why
-and source, and, when it is live, its anchored lines quoted from the place
-as it is now (the same rules for what may be quoted). live ones come first,
-nearest first among them: a file's own, then each folder up from it, then
+the project. each comes as one line: its id, scope, kind and label, and its
+claim, whole or not at all (`providers.md` says how a claim is read off its
+entry). once every fact that fits has its line, the whys of the ones to hold
+to take the room left, in the same order. one line under them says that the
+whole of a fact, its source, its anchored lines and why its check was refused
+(`unchecked:`) too, is in its file under `facts/`. a fact the request names by its number (`F-0007`), and a ticket the
+plan folded, comes whole at once, with its why, its source and, when it is
+live, its anchored lines quoted from the place as it is now (the same rules for
+what may be quoted), or as its line when that does not fit. live ones come
+first, and among them the operator's rulings: a decision whose source names a
+`decisions.md` stamp of an entry no lead made, or one the runner did not write,
+and a convention or a why whose `written` line names another than the runner.
+the line says whose word it is (`the operator's`, `per the operator`,
+`a lead's`, `a step's`, `unsigned`). then the nearest first: a file's own, then each folder up from it, then
 the globs, then the project's; within one of those `important` ones come
 first, then the most honoured. at most two project-wide facts (scoped `.`,
 or a glob such as `**` that matches every file) are handed to
 one step, the rest named by id and file for the step to open. a stale one
-comes after them marked `possibly stale` with why and the day.
+comes after them, marked on its line `possibly stale` with why and the day, or
+`changed in this run` when the run itself changed the lines it is about.
 they are handed under five headers, by what they are: the project's way to
 hold to (a decision, a convention, a why), the claims nobody ruled (a decision
 whose source names a `decisions.md` stamp no entry there has, or one the
@@ -260,7 +271,8 @@ fix, named by its id, and to add a case only for a boundary or an error path
 it does not name. the runner reads that from the proof record, never from a
 step's words.
 they are capped at 2000 characters inside the brief's 8000; the ones that do
-not fit are named by id and the file they are in, for the step to open. a
+not fit are named by id and the file they are in, for the step to open, in at
+most 300 characters, and the rest of them counted. a
 place with no facts gets the brief it got before.
 
 after the facts come the project's own docs for those files: first the files

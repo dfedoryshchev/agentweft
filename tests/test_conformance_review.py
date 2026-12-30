@@ -85,7 +85,7 @@ def test_the_second_reviewer_is_handed_the_facts_and_the_lens(tmp_path,
     assert "# reviewer" in second
     assert "you read for: what the tests do not run, and the project's own" \
         " way" in second
-    assert "F-0001 calc.py (convention): " + CLAIM in second
+    assert "F-0001 calc.py (convention, a step's): " + CLAIM in second
     assert "why: " + WHY in second
     assert [f.id for f in facts.read(project)] == ["F-0001"]
 

@@ -134,6 +134,37 @@ class Fact(object):
                 + [v if k is None else k + ": " + v for k, v in self.fields])
 
 
+# every field the runner writes into an entry, and the ones only a ticket has.
+# a line opening with any other `word:` is a person's words, read as part of
+# what it follows
+STORED = frozenset((
+    "scope", "kind", "label", "claim", "why", "source", "anchor", "check",
+    "supersedes", "unchecked", "written", "seen", "stale", "healed",
+    "retired", "superseded", "untaken"))
+OF_A_TICKET = frozenset((
+    "also", "where", "breaks", "right", "red", "reach", "found", "lines",
+    "rules", "line"))
+
+
+def whole(fact, key):
+    """-> all an entry says under `key`, on one line, "" for nothing: each
+    such field with the lines below it up to the next one of STORED or a mark
+    of the runner's own, a key no entry can hold (`runner/brief.py`). the
+    runner writes a field on one line; a person who edits the file may go on
+    below it, and that is where a claim's "unless" can stand."""
+    out, inside = [], False
+    stored = STORED | OF_A_TICKET if fact.kind == TICKET else STORED
+    for k, v in fact.fields:
+        if k in stored or k is not None and not FIELD.match(k + ":"):
+            inside = k == key
+            said = v
+        else:
+            said = v if k is None else k + ": " + v
+        if inside:
+            out.extend(said.split())
+    return " ".join(out)
+
+
 class Anchor(object):
     __slots__ = ("path", "first", "last", "sha")
 

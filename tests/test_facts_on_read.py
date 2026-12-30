@@ -147,6 +147,7 @@ def test_the_hook_goes_out_in_the_settings_only_for_a_go_of_a_step(
     [hook] = post["hooks"]
     assert hook["args"][:2] == ["-I", Path(factsread.__file__).as_posix()]
     assert hook["args"][2:] == [str(tmp_path), "i.json", "l.jsonl",
+                                factsread.ROOM, "1000",
                                 factsread.HANDED, "F-0001,F-0002"]
     assert "PostToolUse" not in settings_of(
         p.argv("x", tools_used=False)[0])["hooks"]
@@ -272,7 +273,8 @@ def test_the_hook_hands_the_same_bytes_from_an_index_with_the_new_keys(
     whole = the_index()
     assert "healed" in whole
     old = {"facts": [dict((k, e[k]) for k in (
-        "id", "scopes", "live", "important", "project_wide", "text"))
+        "id", "scopes", "live", "important", "project_wide", "ruling",
+        "line", "text"))
         for e in whole["facts"]]}
     out = []
     for name, index in (("new", whole), ("old", old)):

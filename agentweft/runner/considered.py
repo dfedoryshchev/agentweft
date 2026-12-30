@@ -65,11 +65,13 @@ def marks(fact):
 
 
 def shown_size(shown):
-    """-> the characters of the facts a brief shows, headers in, as its cap
-    counts them (`Brief.fit`)."""
+    """-> the characters of the facts a brief shows, headers and the line on
+    the whole of one in, as its cap counts them (`Brief.fit`)."""
     heads = set(brief.head_of(fact) for fact, _ in shown)
     return sum(len(piece) + 1 for _, piece in shown) \
-        + sum(len(head) + 2 for head in heads)
+        + sum(len(head) + 2 for head in heads) \
+        + (len(brief.WHOLE_SAID) + 1 if any(
+            brief.form_of(*one) != "whole" for one in shown) else 0)
 
 
 def of(run, seen, handed, fitted, briefed, continued, sent):
@@ -85,6 +87,7 @@ def of(run, seen, handed, fitted, briefed, continued, sent):
         became = dict((id(f), HANDED) for f, _ in shown)
         became.update((id(f), CUT) for f in left)
         became.update((id(f), PROJECT) for f in project)
+        forms = dict((id(f), brief.form_of(f, piece)) for f, piece in shown)
         root = run.workdir
         rels = [facts.relative(root, path) for path, _ in seen.files]
         out = {"store": store, "brief": bool(briefed), "sent": not continued,
@@ -92,6 +95,7 @@ def of(run, seen, handed, fitted, briefed, continued, sent):
                "files": [[path, by] for path, by in seen.files[:FILES]],
                "files_more": max(0, len(seen.files) - FILES),
                "facts": [[f.id, near(f, rels), became[id(f)]] + marks(f)
+                         + [form for form in [forms.get(id(f))] if form]
                          for f in handed[:FACTS]],
                "facts_more": max(0, len(handed) - FACTS),
                "docs_cut": seen.docs_cut[:FILES],

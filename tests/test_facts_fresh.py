@@ -158,9 +158,8 @@ def test_a_later_step_s_brief_hands_the_changed_fact_stale_never_live(
     assert len(sent) == 2, sent
     first, later = sent
     assert "F-0001 pkg/parse.py" in first and CHANGED not in first
-    assert "5:         raise ParseError('empty')" in first
     assert "F-0001 pkg/parse.py" in later
-    assert factsread.CHANGED_SAID.format("pkg/parse.py:3-5").strip() in later
+    assert factsread.CHANGED_MARK.format("pkg/parse.py:3-5") in later
     assert "5:         return []" not in later
     assert later.index("F-0002") < later.index("F-0001")
 

@@ -538,7 +538,7 @@ and `continued`
   planner 473 at medium, not said on 1 pass`.
 - `facts_attached` is only on the line of a step whose brief handed it some
   of the project's facts ("what is known about a file", below): their ids,
-  the ones shown in full, in the order shown, then the ones the on-read hook
+  the ones shown, in the order shown, then the ones the on-read hook
   handed when the step opened a file (`providers.md`), from
   `runs/<run-id>/facts-read.jsonl` by the step's sessions.
   what the brief looked up and left out is in
@@ -2425,7 +2425,8 @@ the words here:
     {"seq": 4, "step": "worker.md", "task": null, "sessions": ["<id>"],
      "store": 77, "brief": true, "sent": true, "prompt": 33810, "chars": 1910,
      "files": [["pkg/parse.py", "task"], ["TASK.md", "spec"]], "files_more": 0,
-     "facts": [["F-0041", 0, "handed"], ["F-0007", 2, "cut"]], "facts_more": 0,
+     "facts": [["F-0041", 0, "handed", "why"], ["F-0007", 2, "cut"]],
+     "facts_more": 0,
      "docs_cut": ["docs/data.md"], "docs_more": 0}
 
 - `store` is how many facts `facts-index.json` holds. one that is in the index
@@ -2443,7 +2444,8 @@ the words here:
   handed by name) and what became of it, `handed`, `cut` at the size cap or
   `project`, one past the two project-wide facts a brief shows. after that
   comes `changed` when this run changed the lines it is anchored on, `stale`,
-  or `by-name`, where it holds.
+  or `by-name`, where it holds, and for one handed with more than its claim
+  `why` or `whole`.
 - `docs_cut` is the project's docs that name one of the files and were left out
   at the docs' cap.
 - a line holds at most 64 files, 200 facts and 64 docs. `files_more`,

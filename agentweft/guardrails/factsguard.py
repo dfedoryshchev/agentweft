@@ -1693,6 +1693,42 @@ def unruled(fact, stamps):
         and not MADE_BY.search(EVIDENCE.sub("", source))
 
 
+def operators_own(fact, stamps):
+    """whether a stored fact is the operator's word: a decision whose source
+    names a ruling of decisions.md that `stamps`, the ones no lead made, has,
+    or that the runner did not write; a convention or a why whose `written`
+    line names another than the runner. an open question and a pinning note
+    are no ruling whoever wrote them."""
+    if fact.kind not in HELD_KINDS or fact.label in ("investigation",
+                                                     facts.PINS):
+        return False
+    written = fact.get("written")
+    if fact.kind != "decision":
+        return bool(written) and not BY_RUNNER.search(written)
+    stamped = RULED_AT.findall(fact.get("source"))
+    if stamped:
+        return any(s in stamps for s in stamped)
+    return not BY_RUNNER.search(written)
+
+
+def whose(fact, stamps):
+    """-> whose word a decision, a convention or a why is, for its line, ""
+    for any other fact and for an open one. `stamps` are the rulings no lead
+    made. a fact the runner wrote on a ruling of the operator's is a step's
+    reading of it, so it is `per` the operator, never the operator's."""
+    if fact.kind not in HELD_KINDS or fact.label in ("investigation",
+                                                     facts.PINS):
+        return ""
+    ran = BY_RUNNER.search(fact.get("written"))
+    source = fact.get("source")
+    if operators_own(fact, stamps):
+        return "per the operator" if ran else "the operator's"
+    if fact.kind == "decision" and RULED_AT.search(source):
+        return "a lead's"
+    return "a step's" if ran or MADE_BY.search(
+        EVIDENCE.sub("", source)) else "unsigned"
+
+
 def unheld(p, said, anchor):
     """-> why nothing a program can re-read holds a fact about to be
     written, "" when something does: a convention with no check that holds

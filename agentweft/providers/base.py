@@ -366,10 +366,11 @@ def carry_of(kept):
     noted down. `effort` is the level the session was made at, "" for the
     provider's default and None when the note predates it: a warm call asks
     at it, since a call at another level is not shown to read the session's
-    cache."""
+    cache. `after` is the sessions it went on from itself, oldest first."""
     return {"from": kept["id"], "usage": kept.get("usage"),
             "models": kept.get("models"), "cost": kept.get("cost"),
-            "effort": kept.get("effort")}
+            "effort": kept.get("effort"),
+            "after": list(kept.get("after") or ())}
 
 
 def again(status):
