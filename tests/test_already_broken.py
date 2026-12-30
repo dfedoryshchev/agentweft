@@ -75,7 +75,7 @@ def old_route(monkeypatch):
         return []
 
     monkeypatch.setattr(loop, "planned_breaches", planned)
-    monkeypatch.setattr(loop, "own_fixes", lambda run, sent=True: [
+    monkeypatch.setattr(loop, "own_fixes", lambda run, sent=True, to="": [
         asking.as_placed(m, h) for m, h in run.adjacent.items()
         if not h["test"]])
     monkeypatch.setattr(loop, "in_request", lambda run, step, out, seq, goes:

@@ -378,7 +378,12 @@ and `continued`
   `seen`, on a placed cite only, is 12 hex characters of the sha1 of the
   cited line as the step saw it, its `\r` left out (the found-beside
   section, below); a cited range is its first line, `to` its last. the lead's
-  own answers keep theirs too.
+  own answers keep theirs too. `at` is how the code it cites stood as the step
+  handed over: `code`, one hash of the product files the run had changed by
+  then, "" for none; `files`, a hash of each cited product file; `lines`, one
+  of what each cite reads. line ends and the blanks at a line's end are no
+  change, and a file or line that could not be read is null or "". a line
+  written before the field holds none.
 - `touched`: each earlier finding's cite whose line this step changed after
   the finding was written, `[{"id", "as"}]`, once per cite (the found-beside
   section, below).
@@ -387,7 +392,11 @@ and `continued`
   "shared"}]`: `sent` back to be put right, with the lines it cites the run
   had not written, `nowhere`, a fix no step of the flow could be sent out
   for, `beside` the request, or left to the `operator`
-  (`writing-a-flow.md`).
+  (`writing-a-flow.md`); an ask that ruled nothing is there too, `unpaid` or
+  `not read`. each holds `at`, how the code stood as it was given, in the form
+  `found` has it, and one sent back also `to`, the step it went to, `tests`,
+  the tests the run had by then, each with a hash of its code, and `cites`
+  when the lead's marks name lines its finder did not.
 - `connector` is the connector the step picked its provider by
   (`providers.md`, "connectors"), null for a provider block written inline;
   `auth` is the credential its process was handed: `subscription`,

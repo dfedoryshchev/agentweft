@@ -605,8 +605,8 @@ def test_the_lead_s_escalation_parks_a_dispute_and_no_finding(place,
     run = run_of(place)
     head, said, asked = lead_answers(run, monkeypatch, page, found=[ITEM])
     assert (said, asked) == ("", "") and "passed" not in head.meta
-    assert run.found_ruled == [{"id": "5.1", "how": asking.LEFT_TO,
-                                "why": "the operator's call"}]
+    assert [(r["id"], r["how"], r["why"]) for r in run.found_ruled] == [
+        ("5.1", asking.LEFT_TO, "the operator's call")]
     run = run_of(place)
     head, said, asked = lead_answers(run, monkeypatch, page, found=[DISPUTE])
     assert said == "park"

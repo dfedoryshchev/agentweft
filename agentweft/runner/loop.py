@@ -1316,7 +1316,8 @@ def go(leg):
                                     stops.BY_ESCALATED))
                 writer = test_writer(run, route, step) if how == "fix" \
                     else None
-                fixes = own_fixes(run, bool(writer)) if how == "fix" else []
+                fixes = own_fixes(run, bool(writer), writer or "") \
+                    if how == "fix" else []
                 entry.ruled = getattr(run, "found_ruled", None) or None
                 if how == "fix" and not writer:
                     print(run.lead + " marks what " + step + " found on the"

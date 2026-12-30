@@ -10,6 +10,7 @@ from agentweft.guardrails import rulings
 from agentweft.guardrails.snapshot import TEST_MODULE as snapshot_module
 
 from . import consult, lead, ruling, stops, trace
+from .fate import BESIDE_IT, LEFT_TO, NOT_READ, NOWHERE, SENT, UNPAID
 from .gating import (and_forged, check_step, cited_past_end, gate_why,
                      off_task, police_line)
 from .handoff import EMPTY, PARTIAL, PRESENT
@@ -708,7 +709,105 @@ def placed_findings(run, step, out, seq):
                 c["to"] = int(m.group(3))
             cites.append(c)
         found.append({"id": finding_id(seq, k), "spec": specs, "cites": cites})
-    return note_placed(run, found)
+    return note_placed(run, stamped(run, found))
+
+
+def stamped(run, found):
+    """-> `found`, each item with how the code it cites stands now (`at`)."""
+    read = reader(run) if found else None
+    for f in found:
+        f["at"] = read(f["cites"])
+        f["at"].pop("found")
+    return found
+
+
+READABLE = ("", ADDED_HERE, NOT_SURE, NOT_AT_START)
+# a cited range is looked for whole, so a page that cites a whole generated
+# file costs no more than this many of its lines
+LONGEST = 400
+
+
+def reader(run):
+    """-> read(cites, at=None): how the code `cites` (placed ones) are on
+    stands now, {"code": one hash of the product files the run changed, ""
+    while it changed none, "files": {each cited product file: its hash, None
+    when it cannot be read}, "found": the same as the run found them, "lines":
+    {each cite as written: the hash of what it reads, "" when it cannot be
+    read}}. a line is followed from the start commit, or, one the run wrote,
+    looked for by what it read in `at`. a line's end and the blanks at it are
+    no change. each file is read once, and the place once."""
+    from . import besides
+
+    start = getattr(run, "start", None)
+    held, code, lines_at = {}, [], {}
+
+    def text(rel, tree):
+        if (rel, tree is None) not in held:
+            try:
+                said = ruling.as_found(run.workdir, rel, tree)
+            except (OSError, ValueError):
+                said = None
+            held[(rel, tree is None)] = None if said is None else [
+                line.rstrip() for line in said.rstrip().split("\n")]
+        return held[(rel, tree is None)]
+
+    def whole(rel, tree):
+        lines = text(rel, tree)
+        return None if lines is None else seen_of("\n".join(lines))
+
+    def product():
+        if not code:
+            changed = besides.run_files(start)
+            code.append(seen_of("\n".join(
+                rel + " " + str(whole(rel, None)) for rel in changed))
+                if changed else "")
+        return code[0]
+
+    def span(lines, n, many):
+        return seen_of("\n".join(lines[n - 1:n + many])) \
+            if 0 < n and n + many <= len(lines) else ""
+
+    def followed(rel, s):
+        """-> (the file as the run found it, the line `s` of it as it is
+        now, None when no line is surely it)."""
+        was, now = text(rel, start), text(rel, None)
+        if (rel, s) not in lines_at:
+            lines_at[(rel, s)] = changed_to(was, now, s) \
+                if was and 0 < s <= len(was) else None
+        at = lines_at[(rel, s)]
+        return was or [], now[at - 1] if at else None
+
+    def reads(c, rel, n, seen):
+        now, last = text(rel, None), c.get("to")
+        many = min(max((last if isinstance(last, int) else n) - n, 0), LONGEST)
+        if now is None or seen == "" or c.get("why") not in READABLE:
+            return ""
+        s = int(c["start"].rpartition(":")[2]) if c.get("start") else 0
+        if seen is None:
+            line = followed(rel, s)[1] if s and not many else None
+            return span(now, n, many) if line is None else seen_of(line)
+        if many or not s:
+            return seen if any(span(now, i, many) == seen for i in
+                               range(1, len(now) + 1 - many)) else ""
+        was, line = followed(rel, s)
+        if line is not None and seen_of(line) == seen \
+                or moved_whole(was, now, seen):
+            return seen
+        return seen_of(line) if line is not None else ""
+
+    def read(cites, at=None):
+        out = {"code": product(), "files": {}, "found": {}, "lines": {}}
+        lines = (at or {}).get("lines") or {}
+        for c in cites:
+            rel, _, n = c["as"].rpartition(":")
+            if c.get("why") == NOT_CODE or not n.isdigit():
+                continue
+            out["files"][rel] = whole(rel, None)
+            out["found"][rel] = whole(rel, start)
+            out["lines"][c["as"]] = reads(
+                c, rel, int(n), lines.get(c["as"], "") if at else None)
+        return out
+    return read
 
 
 def note_placed(run, found):
@@ -761,7 +860,7 @@ def planned_breaches(run, step, out, seq):
         found.append(breach(run, str(seq) + ".m" + str(k), spec,
                             ruling.path_of(m.group(3)) + ":" + m.group(4),
                             planned_at(mark, run.workdir, start), m.group(5)))
-    return note_placed(run, found)
+    return note_placed(run, stamped(run, found))
 
 
 def breach(run, fid, spec, at, held, quote):
@@ -815,41 +914,81 @@ def in_request(run, step, out, seq=None, goes=()):
     return ownpath.to_ask(run, step, goes) + against_lead(run, step, out, seq)
 
 
-def own_fixes(run, sent=True):
+def own_fixes(run, sent=True, to=""):
     """-> the marks the lead's answer just gave for what breaks on the
     request's own path, taken off the marks held for a proof on the start
     commit, where that path is not. each finding they fix is ruled so on
-    `run.found_ruled`: `sent` back, with the lines it cites that the run had
-    not written (`shared`), or with `sent` False a fix no step was sent out
-    for."""
+    `run.found_ruled`: `sent` back `to` a step, with the lines it cites that
+    the run had not written (`shared`) and the tests there were, or with
+    `sent` False a fix no step was sent out for."""
     held = getattr(run, "adjacent", None) or {}
-    marks, fixed = list(getattr(run, "own_marks", None) or ()), set(
-        getattr(run, "own_ids", None) or ())
+    marks, fixed = list(getattr(run, "own_marks", None) or ()), {}
+    for i, mark in getattr(run, "own_ids", None) or ():
+        fixed.setdefault(i, []).append(mark_cite(run, mark))
     run.own_marks, run.own_ids = [], []
     for mark, h in list(held.items()):
         if h.get("route") == FINDING and not h.get("test"):
             del held[mark]
             marks.append(as_placed(mark, h))
-            fixed |= set(h.get("ids") or ())
+            for i in h.get("ids") or ():
+                fixed.setdefault(i, []).append(mark_cite(run, mark, h["at"]))
     from .ownpath import now_at
 
     placed = getattr(run, "placed", None) or {}
-    for i in sorted(fixed):
-        at = [(c["as"], now_at(run, c)) for c in (placed.get(i) or {}).get(
-            "cites") or ()]
+    wrote = tests_now(run) if sent and fixed else {}
+    for i, more in sorted(fixed.items()):
+        cites = list((placed.get(i) or {}).get("cites") or ())
+        at = [(c["as"], now_at(run, c)) for c in cites]
         rule_found(run, i, SENT if sent else NOWHERE, shared=[
-            as_ for as_, a in at if a and not a[2]] if sent else ())
+            as_ for as_, a in at if a and not a[2]] if sent else (),
+            cites=[c for c in more if c and all(
+                c["as"] != had["as"] for had in cites)], to=to,
+            tests=sorted(wrote))
+    stamp_rulings(run)
     keep_state(run)
     return marks
 
 
-# how the lead ruled on what a step found (`run.found_ruled`)
-SENT, NOWHERE, BESIDE_IT, LEFT_TO = "sent", "nowhere", "beside", "operator"
+def mark_cite(run, mark, start=None):
+    """-> the code line a mark of the lead's names, placed as a cite of the
+    step's is (`place_cite`), or at `start`, None for a mark in no such form:
+    a fix of a finding may change the line the lead names and none its finder
+    cited."""
+    m = ruling.ALREADY.match(mark or "")
+    named = (m.group(3), m.group(4)) if m else (
+        OF_REQUEST.match(mark or "") or [None] * 3)
+    rel, n = named if m else (named[1], named[2])
+    if not rel:
+        return None
+    rel = ruling.path_of(rel)
+    at, why = (start, "") if start else place_cite(run, rel, int(n))
+    return {"as": rel + ":" + str(int(n)), "start": at, "why": why}
 
 
-def rule_found(run, fid, how, why="", shared=()):
-    """keep how the lead ruled on the finding `fid`, for the line of the step
-    that was read and for the head."""
+def tests_now(run):
+    """-> {what a test the run added or changed is known by, its code
+    included: its id}, a file whose tests are not read one by one as one."""
+    from agentweft.guardrails import snapshot
+
+    start = getattr(run, "start", None)
+    if not hasattr(start, "new_test_ids"):
+        return {}
+    out, changes = {}, start.test_changes()
+    files = dict((start.from_place(rel), data) for rel, data in changes)
+    code = dict((path, snapshot.coded(data, path) or {}) for path, data in
+                files.items() if path.endswith(".py"))
+    for i in start.new_test_ids(changes):
+        path = i.partition("::")[0]
+        sha = code.get(path, {}).get(i) or hashlib.sha256(
+            files.get(path, b"")).hexdigest()
+        out[i + " " + sha[:12]] = i
+    return out
+
+
+def rule_found(run, fid, how, why="", shared=(), cites=(), to="", tests=()):
+    """keep how the lead ruled on the finding `fid`, or what came of asking
+    it, for the line of the step that was read and for the head; `cites` is
+    the lines the lead's marks name past the finding's own."""
     if fid is None:
         return
     held = getattr(run, "found_ruled", None)
@@ -860,7 +999,34 @@ def rule_found(run, fid, how, why="", shared=()):
         said["why"] = ruling.flat(why)
     if shared:
         said["shared"] = list(shared)
+    if to:
+        said["to"] = to
+    if tests:
+        said["tests"] = list(tests)
+    if cites:
+        own = (getattr(run, "placed", None) or {}).get(fid) or {}
+        said["cites"] = list(own.get("cites") or ()) + list(cites)
     held.append(said)
+
+
+def stamp_rulings(run):
+    """keep with each ruling `rule_found` just took how the code stood as it
+    was given (`reader`): the finding's own lines, followed from where they
+    stood as it was written, and each line the lead's marks name."""
+    read = None
+    for said in getattr(run, "found_ruled", None) or ():
+        if "at" in said:
+            continue
+        read = read or reader(run)
+        own = (getattr(run, "placed", None) or {}).get(said["id"]) or {}
+        cites = said.get("cites") or own.get("cites") or ()
+        lines = (own.get("at") or {}).get("lines") or {}
+        at = read([c for c in cites if c["as"] not in lines])
+        kept = read([c for c in cites if c["as"] in lines], own.get("at"))
+        for part in ("files", "lines"):
+            at[part].update(kept[part])
+        at.pop("found")
+        said["at"] = at
 
 
 LEAVE = ("\n\nNOT PART OF THIS RUN. the plan names what the code broke before"
@@ -1239,6 +1405,10 @@ def finding_pass(run, step, found, given, where, folder):
     if head in (getattr(run, "cut", None) or {}) or waits:
         print("the run could not pay for " + head + " to decide what " + step
               + " found beside the change; it stays in the handoff")
+        for fid, dispute in zip(fids, asks):
+            if not dispute:
+                rule_found(run, fid, UNPAID)
+        stamp_rulings(run)
         return None, "", ""
     out, held = lead_go(run, head, given, lead.finding_brief(step, question),
                         folder, asker=step)
@@ -1285,7 +1455,7 @@ def finding_pass(run, step, found, given, where, folder):
                 if held is None and (own_mark(run, mark, named)
                                      or request_mark(run, mark)):
                     own.append(mark)
-                    own_ids.append(fid)
+                    own_ids.append((fid, mark))
                 elif held is None:
                     untaken.append(str(n) + " is marked " + mark + ": " + why
                                    + (" " + IDS_SAID.format(fid) if fid
@@ -1368,7 +1538,14 @@ def finding_pass(run, step, found, given, where, folder):
               " spec line already broken: " + mark)
     if own:
         run.own_marks = own
-        run.own_ids = [i for i in own_ids if i]
+        run.own_ids = [(i, mark) for i, mark in own_ids if i]
+    ruled = set(r["id"] for r in run.found_ruled) | set(
+        i for i, _ in own_ids) | set(
+            i for _, _, _, ids in marks.values() for i in ids)
+    for fid, dispute in zip(fids, asks):
+        if fid is not None and not dispute and fid not in ruled:
+            rule_found(run, fid, NOT_READ)
+    stamp_rulings(run)
     keep_state(run)
     return out, "fix" if marks or own else "", ""
 
