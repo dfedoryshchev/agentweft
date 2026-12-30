@@ -562,6 +562,9 @@ hidden as they are written, never in what the runner compares:
   path of the place: a later leg reads those paths back, so such a value is
   hidden only where its name stands by it
 
+two questions, quoted lines or findings that are the same but for two such values
+read the same once hidden, so an answer to one is taken for the other too.
+
 a shorter value, one of letters alone, a committed file's, and any other
 secret, said with no name by it, are kept as printed. the task and the goal are
 kept as they were typed, since a later leg works on them. a place's

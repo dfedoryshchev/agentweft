@@ -36,7 +36,7 @@ ODD = re.compile(r"(?=.*[A-Za-z])(?=.*[^A-Za-z_\-]).{8,}", re.S)
 ASKED = ("task.md", "goal.md")
 # the start of a test's id, which a later leg finds the test by: a space stands
 # in it only inside the brackets of its values
-IN_ID = re.compile(r"\.\w+::[^\s\"\[]*(?:\[(?:(?!\]\s)[^\n\"])*)?\Z")
+IN_ID = re.compile(r"\.\w+::[^\s\"]*\Z|\.\w+::[^\s\"\[]*\[[^\]\n\"]*\Z")
 lock = threading.Lock()
 
 

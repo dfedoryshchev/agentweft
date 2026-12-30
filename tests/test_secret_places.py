@@ -428,6 +428,10 @@ def test_the_id_of_a_test_keeps_the_value_a_later_leg_finds_it_by():
         == "a.py::test_a - <hidden>"
     id_ = "tests/test_a.py::test_logs_in[Welcome2024]"
     assert redact.redact(id_ + " - Welcome2024") == id_ + " - <hidden>"
+    for after in ("` fails: it takes ", ": ", ") and ", ", then ", ". ",
+                  "\\n    "):
+        said = "`tests/test_a.py::test_logs_in[1]" + after
+        assert redact.redact(said + "Welcome2024") == said + "<hidden>", after
     held = redact.kept(json.dumps({"test": id_, "why": "Welcome2024"}).encode(),
                        "red-proof.json")
     assert json.loads(held) == {"test": id_, "why": "<hidden>"}
