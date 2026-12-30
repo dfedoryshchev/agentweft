@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-12-27T19:49:37",
+  "recorded": "2026-12-28T11:57:45",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -7,7 +7,7 @@
       "step": "patcher.md",
       "task": null,
       "go": 1,
-      "prompt": "6a19f6402841d7df1dc7326e58db66ef777bffe20bbc10f8e904e964ae5fc6bd",
+      "prompt": "901553e98026346b8519cbe1bffaaae21dee41e2cdd161ab9cd18486bae246f1",
       "say": "TEST: tests/test_add.py\n\ncalc.py: add and sub share one body now\n",
       "detail": "",
       "retryable": null,
@@ -25,7 +25,7 @@
       "step": "patcher.md",
       "task": null,
       "go": 2,
-      "prompt": "a22bb0ecc8cf9096f57ac5c117d4904566296adef98cf43d21a5f16507116f3f",
+      "prompt": "653c83dc53e5196293a15c4ef34ec9287815b890ccb9830f430fbc93512a229a",
       "say": "TEST: tests/test_add.py\n\ncalc.py: add and sub share one body now\n",
       "detail": "",
       "retryable": null,

@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-12-27T19:56:25",
+  "recorded": "2026-12-28T11:57:44",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -100,7 +100,7 @@
       "step": "worker.md",
       "task": null,
       "go": 1,
-      "prompt": "c8b05a3b288b7b342db9fab8e5a8838c5b1ecf0f07d2c76b018ef4595fee6c47",
+      "prompt": "3b3468df180257ee5955708e7e2a0c70f2303f2126cef16ec5cee6bdbd98f557",
       "say": "- roster.py: fields takes a delimiter, the comma by default\n- TASK.md: a new line under the comma line describes the option\n",
       "detail": "",
       "retryable": null,

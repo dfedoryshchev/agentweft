@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-12-27T19:59:16",
+  "recorded": "2026-12-28T11:57:45",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -118,7 +118,7 @@
       "step": "worker.md",
       "task": null,
       "go": 1,
-      "prompt": "716042a9f168d992ba3f36b0e4775b10a3e112e0a53bef2d5b0a1c84ac57c42b",
+      "prompt": "7d4f9b6a1e57e85327c0cc8b5d7009179467f99e437002c31e44d6a07dc9d602",
       "say": "WRONG TEST: tests/test_mul.py::test_mul\nwhy: it wants mul(2, 3) to be 5\nspec: TASK.md:3 \"mul(a, b) returns a times b\"\n",
       "detail": "",
       "retryable": null,
@@ -133,7 +133,7 @@
       "step": "worker.md",
       "task": null,
       "go": 2,
-      "prompt": "ebefb52a8232ee91266560c475754b5d58b31830dffd7e89484aaa69bb50e16c",
+      "prompt": "b90283391534305eb116e04772c2e6f4413bffcbd87099e321ead3c1a3358034",
       "say": "- calc.py: mul(a, b) added\n",
       "detail": "",
       "retryable": null,

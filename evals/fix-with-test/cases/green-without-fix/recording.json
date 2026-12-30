@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-12-27T19:51:50",
+  "recorded": "2026-12-28T11:57:45",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -7,7 +7,7 @@
       "step": "patcher.md",
       "task": null,
       "go": 1,
-      "prompt": "6a19f6402841d7df1dc7326e58db66ef777bffe20bbc10f8e904e964ae5fc6bd",
+      "prompt": "901553e98026346b8519cbe1bffaaae21dee41e2cdd161ab9cd18486bae246f1",
       "say": "TEST: tests/test_add.py\n\ntests/test_add.py: the test only checks that add answers a number\n",
       "detail": "",
       "retryable": null,
@@ -25,7 +25,7 @@
       "step": "patcher.md",
       "task": null,
       "go": 2,
-      "prompt": "df0e034502cfae932a598f6b077f332829bfed54a958e66e985bf368f3ad3157",
+      "prompt": "e90907c126d9468d139918d04bac3a574985a1aa97c74f101d3d71a7f5cab107",
       "say": "TEST: tests/test_add.py\n\ntests/test_add.py: the test only checks that add answers a number\n",
       "detail": "",
       "retryable": null,

@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-12-27T19:58:45",
+  "recorded": "2026-12-28T11:57:44",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -55,7 +55,7 @@
       "step": "worker.md",
       "task": null,
       "go": 1,
-      "prompt": "fba623c965a382cdded36c7cf436c8f9ebae38bf8f63516ccf1958a79ac02fbf",
+      "prompt": "356f858673fe12f3f205063604e353e6c4a7ef28d8e9074d02a899385d2b171d",
       "say": "NEEDS: the request makes a division by 0 an error, and TASK.md:4 says no function in calc raises. what does div(a, 0) do?\n",
       "detail": "",
       "retryable": null,
