@@ -115,6 +115,24 @@ def test_every_defect_of_a_run_gets_a_ticket_however_many(place):
     assert len(live(place)) == 7
 
 
+def test_the_place_is_walked_once_for_all_the_tickets_of_a_run(
+        place, monkeypatch):
+    walked, real = [], facts.walk
+    monkeypatch.setattr(facts, "walk", lambda *a: walked.append(a) or real(*a))
+    store = store_of(place)
+    found = [defect(), defect("the page is blank", "page.py:1", ()),
+             defect("it is slow", None, ())]
+    assert write(store, place, *found) == ["ticket F-000" + str(n)
+                                           for n in (1, 2, 3)]
+    assert len([a for a in walked if a[1] == place]) == 1
+    assert dict((t.id, t.get("reach")) for t in live(place)) == {
+        "F-0001": "reserved.py, page.py", "F-0002": "page.py",
+        "F-0003": "not known"}
+    del walked[:]
+    write(store, place, *found)
+    assert not [a for a in walked if a[1] == place]
+
+
 def test_the_head_names_five_and_the_numbers_of_the_rest():
     lines = [({"ticket": "F-000" + str(n)}, "line " + str(n))
              for n in range(1, 8)]

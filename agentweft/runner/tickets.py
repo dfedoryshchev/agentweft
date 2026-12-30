@@ -80,12 +80,13 @@ def standing(store, key, found):
 
 
 def reach(root, files, own=None):
-    """-> (the files of the place that name one of `files`, the test files
-    among them apart): how far a fix may be felt, by the names in them."""
-    product, tests = [], []
-    for path in facts.walk(root, root, own) if files else ():
+    """-> {one of `files`: [the files of the place that name it]}: how far a
+    fix may be felt, by the names in them. the place is walked and each file
+    read once, however many are asked about."""
+    out = dict((f, []) for f in files)
+    for path in facts.walk(root, root, own) if out else ():
         rel = facts.rel_of(root, path)
-        if rel in files or rel.lower().endswith((".md", ".lock")):
+        if rel.lower().endswith((".md", ".lock")):
             continue
         try:
             if path.stat().st_size > BIGGEST:
@@ -93,9 +94,16 @@ def reach(root, files, own=None):
             text = path.read_text(encoding="utf-8")
         except (OSError, ValueError):
             continue
-        if any(besides.named(f, text) for f in files):
-            (tests if is_test(rel) else product).append(rel)
-    return product, tests
+        for f in out:
+            if besides.named(f, text):
+                out[f].append(rel)
+    return out
+
+
+def files_of(found):
+    """-> the files a defect's code lines are in, in the order cited."""
+    return list(dict.fromkeys(a.rpartition(":")[0] for part in (
+        "placed", "unplaced") for a, _ in found.get(part) or ()))
 
 
 def some(items):
@@ -141,16 +149,17 @@ def fresh(found, had):
     return out
 
 
-def fields_of(found, roles, root, run_id, own=None):
-    """-> the ticket's fields, each one line, in the order it is read."""
+def fields_of(found, roles, root, run_id, named):
+    """-> the ticket's fields, each one line, in the order it is read.
+    `named` is what `reach` gives for its files."""
     cites = [a for a, _ in found.get("placed") or ()] + [
         a for a, _ in found.get("unplaced") or ()]
-    files = []
-    for c in cites:
-        if c.rpartition(":")[0] not in files:
-            files.append(c.rpartition(":")[0])
+    files = files_of(found)
     rules = list(found.get("rules") or ())
-    product, tests = reach(root, files, own)
+    near = [rel for rel in dict.fromkeys(
+        rel for f in files for rel in named.get(f, ())) if rel not in files]
+    tests = [rel for rel in near if is_test(rel)]
+    product = [rel for rel in near if rel not in tests]
     where = "; ".join(quoted_line(root, c) for c in cites)
     said = "; ".join(quoted_line(root, r) for r in rules)
     key = key_of(found, root)
@@ -241,7 +250,7 @@ def write(store, found, root, run_id, own=None):
     for one whose ticket stands, whose own words are added to it when it does
     not hold them. -> [(its number, "" for none; the words the head's line
     ends on; whether every wording is in the ticket)], one for each."""
-    out = []
+    out, named = [], None
     for f, roles in found:
         stands = standing(store, key_of(f, root), f)
         if stands is not None:
@@ -251,7 +260,10 @@ def write(store, found, root, run_id, own=None):
                 ", and these words are added to it" if more and kept
                 else ""), kept))
             continue
-        fact, why = store.ticket(fields_of(f, roles, root, run_id, own))
+        if named is None:
+            named = reach(root, [rel for g, _ in found for rel in files_of(g)],
+                          own)
+        fact, why = store.ticket(fields_of(f, roles, root, run_id, named))
         out.append((fact.id, WROTE + " " + fact.id, True)
                    if fact is not None else ("", "no ticket: " + why, False))
     return out
