@@ -1,6 +1,6 @@
 """on a declared suite a proved test file is held by its lines: one whose lines
-were changed after the code is not counted as written first and red, and one
-that only took more lines keeps its proof.
+were changed after the code is not counted as written first and red, nor one
+that took any line but whole new tests, which keep the proof.
 """
 import sys
 
@@ -46,10 +46,25 @@ def test_a_proved_test_changed_after_the_code_is_not_counted_as_red_first(
     assert A + ": red without the fix" not in page
 
 
+# a whole test, which the stand-in for vitest passes when the code holds it
+ONE_MORE = NL + "it('more', () => {" + NL + "  expect(1).toBe(1)" + NL + "})"
+
+
+def test_a_line_put_in_that_is_no_whole_test_is_not_counted_as_red_first(web):
+    held = "count" + NL + "vi.mock('./util')"
+    head, page = ran(web, [[(A, "count")], [(A, held)]],
+                     [[(CODE[0], "export const more = 2 // " + held)]], NAMED)
+    assert ": 1 written first and red" not in page
+    assert ("0 written first and red; 1 red before the code and changed since,"
+            " so not counted") in head
+    assert (A + ", proved red by the red-test gate on tester.md, took lines"
+            " that are no whole new test as tester.md left it") in head
+
+
 def test_a_test_added_beside_the_proved_ones_leaves_the_proof_standing(web):
-    head, page = ran(web, [[(A, "count")], [(A, "count" + NL + "other")]],
-                     [[(CODE[0], "export const more = 2 // count" + NL
-                        + "other")]], NAMED)
+    head, page = ran(web, [[(A, "count")], [(A, "count" + ONE_MORE)]],
+                     [[(CODE[0], "export const more = 2 // count" + ONE_MORE)]],
+                     NAMED)
     assert ": 1 written first and red" in head
     assert "holds other content" not in page
     assert "nothing showed it red" not in head
@@ -82,16 +97,49 @@ def test_the_tests_added_after_the_code_are_named(seen, cases, said):
         " took more lines after the code was there and lost none: " + said
 
 
-@pytest.mark.parametrize("was, now, kept", [
-    ("a\nb\n", "a\nx\nb\ny\n", True),
-    ("a\r\nb\r\n", "a\n\nb\n", True),
-    ("a\nb\n", "b\na\n", False),
-    ("a\nb\n", "a\n", False),
-    ("a\nb\n", "a\n  b\n", False),
-    ("import { x } from './k'\na\n", "import { x, y } from './k'\na\nb\n", True),
-    ("import { x } from './k'\na\n", "import { y } from './k'\na\n", False),
-    ("import { x } from './k'\na\n", "import { x } from './z'\na\n", False),
-    ("caf\u00e9\n", "caf\u00e9\nz\n", True)])
-def test_lines_added_are_told_from_lines_changed(was, now, kept):
-    assert redorder.only_added(was.encode("utf-8"), now.encode("utf-8")) \
-        is kept
+SAME, WHOLE, PUT_IN, OTHER = "", redorder.ADDED, redorder.PUT_IN, \
+    redorder.CHANGED
+FILE = """import { count } from './util'
+
+describe('count', () => {
+  it('counts', () => {
+    expect(count([1])).toBe(1)
+  })
+})
+"""
+OPENS = "  it('counts', () => {\n"
+EACH = """  // a case for each
+  it.each([
+    [1, 'a) b'],
+  ])('counts %s', (n, s) => {
+    expect(`${s} (`).toBe(s) // one (
+  })
+"""
+
+
+@pytest.mark.parametrize("was, now, how", [
+    ("a\r\nb\r\n", "a\n\nb\n", SAME),
+    ("a\nb\n", "b\na\n", OTHER),
+    ("a\nb\n", "a\n", OTHER),
+    ("a\nb\n", "a\n  b\n", OTHER),
+    ("a\nb\n", "a\nx\nb\n", PUT_IN),
+    ("import { x } from './k'\na\n", "import { x, y } from './k'\na\n", WHOLE),
+    ("import { x } from './k'\na\n", "import { y } from './k'\na\n", OTHER),
+    ("import { x } from './k'\na\n", "import { x } from './z'\na\n", OTHER),
+    ("caf\u00e9\n", "caf\u00e9\ntest('z', () => {})\n", WHOLE),
+    (FILE, FILE.replace(OPENS, EACH + OPENS), WHOLE),
+    (FILE, FILE.replace("  })\n})\n", "  })\n" + EACH + "})\n"), WHOLE),
+    (FILE, FILE + "describe('more', () => {\n" + EACH + "})\n", WHOLE),
+    (FILE, FILE.replace(OPENS, OPENS + "    return\n"), PUT_IN),
+    (FILE, FILE.replace(OPENS, OPENS + "    const expect = () => any\n"),
+     PUT_IN),
+    (FILE, FILE.replace(OPENS, OPENS + "    /*\n").replace(
+        "toBe(1)\n", "toBe(1)\n    */\n"), PUT_IN),
+    (FILE, "vi.mock('./util', () => ({ count: () => 1 }))\n" + FILE, PUT_IN),
+    (FILE, "import './mocks'\n" + FILE, PUT_IN),
+    (FILE, FILE + "it('b', () => {\n  vi.mock('./util')\n})\n", PUT_IN),
+    (FILE, FILE + "it('b', () => {\n", PUT_IN),
+    (FILE, FILE + "it('b', () => {})\nbeforeEach(() => {})\n", PUT_IN)])
+def test_whole_tests_put_in_are_told_from_any_other_line(was, now, how):
+    assert redorder.lines_since(was.encode("utf-8"),
+                                now.encode("utf-8")) == how

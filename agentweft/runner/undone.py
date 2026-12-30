@@ -64,6 +64,8 @@ HOW = {
     redorder.FILE_GONE: ("is gone with its file", SHOWS_NOTHING),
     redorder.GONE: ("is gone", SHOWS_NOTHING),
     redorder.CHANGED: ("has other code of its own", SHOWS_NOTHING),
+    redorder.PUT_IN: ("took lines that are no whole new test", "whether the"
+                      " proved one still asks what it asked is not known"),
     redorder.SHOWN: (
         "has other code of its own", "the red-first gate showed that code red"
         " on an assertion without the change and green with it, and the proof"

@@ -420,6 +420,23 @@ def test_a_resume_after_the_code_carries_on_with_its_proof(web, capsys):
         in read(web.folder() / "gates.md")
 
 
+def test_a_whole_test_added_before_a_stop_leaves_the_proof_on_the_next_leg(
+        web):
+    """the text that was red is read from the first leg's record."""
+    more = "count" + NL + "it('more', () => {})"
+    answers = {"worker.md": [said(A)], "patcher.md": [WORKER],
+               "verify.md": ["VERDICT: ok" + NL]}
+    code, _ = web.run("fix-with-test", answers, {
+        "worker.md": [[(A, "count")]], "patcher.md": [[CODE, (A, more)]]})
+    assert code == stops.EXIT_STOP
+    web.run("fix-with-test", answers, {
+        "patcher.md": [[(CODE[0], CODE[1] + " // " + more)]]},
+        "--resume", web.folder().name, again=True)
+    page = read(web.folder() / "handoff.md")
+    assert ": 1 written first and red" in page
+    assert "changed since, so not counted" not in page
+
+
 def test_a_resume_names_no_check_on_the_start_state_for_there_is_none(
         web, capsys):
     """a declared suite is never run on the start commit, so a file the start

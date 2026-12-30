@@ -497,11 +497,13 @@ product code does, or that is added since and reached by a path or an alias that
 not hold its name from a test that did load, is not seen. any other file is `not shown
 red`: said, and never counted as coverage.
 a proved file whose bytes moved since is compared line by line with what it held when
-it was red, blank lines aside, at the gate and again as the run ends. when lines were only
-added, the red counts, and the head says that what was added was not seen red. when one was
-changed or taken out, or that text was not kept, the file is not counted: the head says `1
+it was red, blank lines and line ends aside, at the gate and again as the run ends. when
+whole new tests were added and nothing else, the red counts, and the head says that what was
+added was not seen red. when a line was changed or taken out, when any other line was put in
+(an early return, a module mock, a hook, a new import line, one the runner cannot read as
+part of a whole test), or that text was not kept, the file is not counted: the head says `1
 red before the code and changed since, so not counted`. an import line that only takes more
-names is as it was. a line added inside a proved test reads as added. it stops nothing, and
+names is as it was. it stops nothing, and
 the proof is kept on a resume once product code is written. a run with no red proof and no test ruled wrong as
 above stops there. a flow with
 `red_proof: own-step` shows its red by a replay alone, and cannot run on a

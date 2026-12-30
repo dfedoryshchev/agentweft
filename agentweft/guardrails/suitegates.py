@@ -445,7 +445,7 @@ def held(order):
 
 
 # as `Order.lines_moved` says them
-ADDED, CHANGED, UNREAD = "added", "changed", "unread"
+ADDED, PUT_IN, CHANGED, UNREAD = "added", "put in", "changed", "unread"
 MORE_LINES = " took more lines after the code was there and lost none: "
 
 
@@ -470,6 +470,8 @@ def more_said(seen, outcome):
 
 OTHER_LINES = {
     CHANGED: "lines of it were changed or taken out since it was red",
+    PUT_IN: "it took lines since it was red that are no whole new test, so"
+            " what the test that failed asks now is not known",
     UNREAD: "it is not as it was when it was red, and that text was not kept"}
 
 
@@ -982,7 +984,8 @@ def red_first(gate, suite):
         beside = moved_beside(place, f, seen[3] if len(seen) > 3 else None,
                               now, edited, seen[:1] != [suites.LOAD]) \
             if f in proved and state == suites.GREEN and not lost else ""
-        other = OTHER_LINES.get(order.lines_moved(f)) \
+        how_moved = order.lines_moved(f) if edited else ""
+        other = OTHER_LINES.get(how_moved) \
             if edited and proof.get("how") == "gate" \
             and proof.get("source") == "written" else None
         if other and state == suites.GREEN and not lost and not beside:
@@ -1006,10 +1009,10 @@ def red_first(gate, suite):
             test.update(before="red", kind=why, red_on=red_on(
                 "ImportError" if how == suites.LOAD else "assertion"
                 if why.startswith("AssertionError") else why))
-            if edited:
+            if how_moved:
                 would.append(f + (
                     more_said(seen, ran.outcome)
-                    if order.lines_moved(f) == ADDED else " is not as it was"
+                    if how_moved == ADDED else " is not as it was"
                     " when it was shown red: the test that failed is still in"
                     " it by its name, so read that it still asks the same"))
         record.append(test)

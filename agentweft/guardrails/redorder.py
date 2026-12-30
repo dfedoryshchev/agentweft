@@ -97,29 +97,63 @@ CODE, BYTES = "code:", "bytes:"
 # other content
 FILE_GONE, GONE, CHANGED, SHOWN = "file-gone", "gone", "changed", "shown"
 BESIDE, LOADED, MOVED, UNREAD = "beside", "loaded", "moved", "unread"
-# lines put into a proved file and none changed, which moves no proof
-ADDED = "added"
+# whole tests put into a proved file and no line changed, which moves no proof;
+# or any other line put in, which may have changed what a proved test asks
+ADDED, PUT_IN = "added", "put in"
 
 
 NAMES = re.compile(r"^\s*import\s*\{([^{}]*)\}\s*from\s*(\S.*)$")
+QUOTED = re.compile(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\""
+                    r"|`(?:\\.|[^`\\])*`|//.*$")
+OPENS_TEST = re.compile(r"\s*(?:it|test|describe)(?:\.\w+)*\s*[(`]")
+# vitest moves these above every test of the file, wherever they are written
+HOISTED = re.compile(r"\.(?:mock|doMock|hoisted)\(")
 
 
-def only_added(was, now):
-    """whether every line of the test file `was` (bytes) is in `now`, in its
-    order, blank ones aside: lines went in and none was changed or taken out.
-    an import line that only takes more names is as it was."""
-    left = iter([line.rstrip() for line in now.decode(
-        "utf-8", "surrogateescape").splitlines() if line.strip()])
+def whole_tests(lines):
+    """whether `lines`, put into a test file side by side, are whole tests and
+    comments: each that opens a statement opens a test, and every bracket
+    they open they close. one this cannot read is not."""
+    depth = 0
+    for line in lines:
+        bare = QUOTED.sub("", line)
+        if HOISTED.search(bare) or not depth and bare.strip() \
+                and not OPENS_TEST.match(line):
+            return False
+        for c in bare:
+            depth += (c in "([{") - (c in ")]}")
+            if depth < 0:
+                return False
+    return not depth
 
-    def same(old, new):
-        a, b = NAMES.match(old), NAMES.match(new)
-        return old == new or bool(a and b) and a.group(2) == b.group(2) and \
+
+def lines_since(was, now):
+    """-> how the test file `now` (bytes) stands beside `was`, blank lines
+    and line ends aside: "" for the same lines, ADDED for whole tests put in
+    (`whole_tests`), PUT_IN for any other line put in, CHANGED for a line
+    changed or taken out. an import line that takes more names is ADDED."""
+    old, new = ([line.rstrip() for line in data.decode(
+        "utf-8", "surrogateescape").splitlines() if line.strip()]
+        for data in (was, now))
+
+    def same(a, b):
+        a, b = NAMES.match(a), NAMES.match(b)
+        return bool(a and b) and a.group(2) == b.group(2) and \
             {n.strip() for n in a.group(1).split(",")} <= {
                 n.strip() for n in b.group(1).split(",")}
 
-    return all(any(same(line.rstrip(), new) for new in left)
-               for line in was.decode("utf-8", "surrogateescape").splitlines()
-               if line.strip())
+    if old == new:
+        return ""
+    at, put = 0, [[]]
+    for line in new:
+        if at < len(old) and (line == old[at] or same(old[at], line)):
+            at += 1
+            put.append([])
+        else:
+            put[-1].append(line)
+    if at < len(old):
+        return CHANGED
+    return ADDED if all(map(whole_tests, put)) else PUT_IN
 
 
 def source_of(data):
@@ -502,9 +536,8 @@ class Order(object):
     def lines_moved(self, f):
         """-> how the proved file `f` of a declared suite, whose tests are
         not read one by one, stands beside its bytes as it was shown red: ""
-        as it was, ADDED for lines put in and none changed, CHANGED for one
-        changed or taken out, UNREAD when those bytes are not kept (`wrote`
-        has them for a run picked up, `undone.written`)."""
+        as it was, else as `lines_since` says, UNREAD when those bytes are
+        not kept (`wrote` has them for a run picked up, `undone.written`)."""
         sha, now = suitegates.held(self).get(f), self._sha_now(f)
         if now == sha or now is None:
             return ""
@@ -516,15 +549,15 @@ class Order(object):
                 return UNREAD
         if _sha(was) != sha:
             return UNREAD
-        return ADDED if only_added(
-            was, (self.start.place / f).read_bytes()) else CHANGED
+        return lines_since(was, (self.start.place / f).read_bytes())
 
     def not_counted(self):
         """-> the proved files of a declared suite that hold other lines than
         the ones shown red, or may, so whose red is not counted."""
         if not suitegates.of(self.cmd):
             return []
-        return sorted(t for t, how in self.stands() if how in (CHANGED, UNREAD))
+        return sorted(t for t, how in self.stands()
+                      if how in (CHANGED, PUT_IN, UNREAD))
 
     def stands(self):
         """-> [(proved test id, or its file, how it moved)] for each test of
@@ -577,7 +610,7 @@ class Order(object):
             return [(t, FILE_GONE) for t in sorted(ids or [f])]
         if suitegates.of(self.cmd):
             how = self.lines_moved(f)
-            return [(f, how)] if how in (CHANGED, UNREAD) else []
+            return [(f, how)] if how in (CHANGED, PUT_IN, UNREAD) else []
         try:
             source = source_of(path.read_bytes())
             ast.parse(source)
