@@ -692,12 +692,17 @@ def stamp(path):
 
 def now_of(run):
     """-> the run's result object as a task sees it: a leg an answer just
-    started counts as working before it has written anything."""
+    started counts as working before it has written anything. one that ended
+    after the run was read, and before the leg was looked for, has the run
+    read again: the first read is of the leg before it."""
     found = door.status(run)
     if found is None:
         return None
-    leg = door.pending(run, found["leg"]) \
-        if found["status"] == taskstate.INPUT else None
+    if found["status"] != taskstate.INPUT:
+        return found
+    leg = door.pending(run, found["leg"])
+    if not leg and door.refused_after(found["leg"]) is not None:
+        return door.status(run)
     if leg:
         again = door.status(run)
         if again is not None and again["leg"] != found["leg"]:
@@ -888,9 +893,14 @@ def leg_task(found, task, client):
     has carried on past is completed too. a run cancelled from elsewhere (a
     terminal) completes it the same way, since a cancelled task carries no
     result; one this client cancelled and was told of (`TOLD`) reads
-    cancelled, so its end is handed over once."""
+    cancelled, so its end is handed over once. a task whose leg ended with no
+    word completes with that as an error, never with what the leg before it
+    left (`not_carried`)."""
     run = found["run"]
     status = found["status"]
+    lost = status in (taskstate.INPUT, taskstate.WORKING) and \
+        task not in (found.get("leg"), found.get("next_leg")) and \
+        door.wordless(task)
     if status == taskstate.WORKING and working_leg(found) == task:
         state_ = taskstate.WORKING
     elif status == taskstate.CANCELLED and run in TOLD:
@@ -904,9 +914,20 @@ def leg_task(found, task, client):
            "lastUpdatedAt": stamp(Path(state.RUNS) / (
                found.get("leg") or run) / "manifest.json"),
            "ttlMs": None, "pollIntervalMs": POLL_MS}
-    if state_ == taskstate.COMPLETED:
+    if lost:
+        out["statusMessage"] = not_carried(run, task) + (
+            ". " + run + " still waits on its question"
+            if status == taskstate.INPUT else "")
+        out["result"] = said(out["statusMessage"])
+    elif state_ == taskstate.COMPLETED:
         out["result"] = called(found, error=unstarted(found), client=client)
     return out
+
+
+def not_carried(run, leg):
+    return "the answer did not carry " + run + " on: leg " + leg \
+        + " ended before it wrote anything. " \
+        + (door.printed(leg) or "it printed nothing")
 
 
 def task_made(run, leg, client, carrying):
@@ -1302,9 +1323,7 @@ def run_answer(args, params, legacy):
         found = door.status(got["run"])
         if found is not None and found.get("refused"):
             return called(found, error=True, client=client_adapter(params))
-        return said("the answer did not carry " + got["run"] + " on: leg "
-                    + got["leg"] + " ended before it wrote anything. "
-                    + (door.printed(got["leg"]) or "it printed nothing"))
+        return said(not_carried(got["run"], got["leg"]))
     return said("answered; " + got["leg"] + " carries " + got["run"]
                 + " on. run_wait for what comes next", error=False)
 

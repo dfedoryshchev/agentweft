@@ -245,7 +245,8 @@ give then (the question with `ask`, or the end). the session asks the
 question and calls `run_answer`, which starts the next leg and returns at
 once a new task whose id is that leg's, carrying the run on to its next
 question or end; a leg refused before it began completes its task with what
-refused it, as an error. `run_wait` on a run still working returns the task of its working leg;
+refused it, as an error, and one that ended with no word completes it with
+that, as an error too, and the question still waits. `run_wait` on a run still working returns the task of its working leg;
 on a run that waits or ended it answers at once. a task whose leg an answer
 has carried on past reads `completed`. a run cancelled from elsewhere (a
 terminal), or not yet stopped when `run_cancel` came back, completes its

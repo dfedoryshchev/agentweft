@@ -142,6 +142,86 @@ def test_a_run_whose_answer_s_leg_was_killed_as_it_began_still_waits(
     assert door.holds() == {}
 
 
+def a_parked(runs, leg, asks, carries=None):
+    record = manifest.Manifest.new(runs / leg, leg, "f", "f", ["a.md"],
+                                   ("d", {}), workdir=str(runs.parent))
+    if carries:
+        record.data.update(resumes=carries, origin=carries)
+    record.data["state"] = manifest.STOPPED
+    record.data["stopped"] = {"step": "a.md", "cause": "parked", "why": "?",
+                              "question": asks}
+    record.data["steps"][0]["state"] = manifest.RULING
+    record.save()
+
+
+@pytest.fixture
+def answer_s_task(tmp_path, monkeypatch):
+    """-> poll(ends_at, last): the task of f-2, the leg that carries an answer
+    to f-1, polled as f-2 does `last` and is gone at the `ends_at`th look at
+    whether it is up."""
+    runs, looks = tmp_path / "runs", []
+    monkeypatch.setattr(state, "RUNS", runs)
+    monkeypatch.setattr(server, "operator_mcp", lambda: {})
+    a_parked(runs, "f-1", "which colour?")
+    a_started_leg(runs, "f-2", "f-1")
+
+    def poll(ends_at, last=lambda runs: None):
+        def up(leg):
+            if leg != "f-2":
+                return False
+            looks.append(leg)
+            if len(looks) == ends_at:
+                last(runs)
+            return len(looks) < ends_at
+
+        monkeypatch.setattr(door, "up", up)
+        return server.task_get({"taskId": "f-2", "_meta": {
+            server.META_CLIENT: {"name": "claude-code", "version": "1"},
+            server.META_CAPS: {"extensions": {server.TASKS: {}}}}})
+    return poll
+
+
+@pytest.mark.parametrize("ends_at", [1, 2, 3])
+def test_a_leg_refused_between_two_looks_ends_its_task_with_the_refusal(
+        answer_s_task, ends_at):
+    def refuses(runs):
+        (runs / door.LEGS / "f-2.out").write_text("f has changed since" + NL,
+                                                  encoding="utf-8")
+
+    got = answer_s_task(ends_at, refuses)
+    if got["status"] == "working":
+        got = answer_s_task(ends_at)
+    assert got["status"] == "completed", got
+    assert got["result"]["isError"] is True, got
+    assert "has changed since" in got["result"]["content"][0]["text"], got
+
+
+@pytest.mark.parametrize("ends_at", [1, 2, 3])
+def test_a_leg_that_asks_and_ends_between_two_looks_hands_its_own_question(
+        answer_s_task, ends_at):
+    got = answer_s_task(ends_at, lambda runs: a_parked(
+        runs, "f-2", "which size?", carries="f-1"))
+    if got["status"] == "working":
+        got = answer_s_task(ends_at)
+    assert got["status"] == "completed", got
+    assert got["result"]["isError"] is False, got
+    text = got["result"]["content"][0]["text"]
+    assert "which size?" in text and "which colour?" not in text, got
+
+
+@pytest.mark.parametrize("ends_at", [1, 2, 3])
+def test_a_leg_that_ends_with_no_word_says_so_and_never_the_old_question(
+        answer_s_task, ends_at):
+    got = answer_s_task(ends_at)
+    if got["status"] == "working":
+        got = answer_s_task(ends_at)
+    text = got["result"]["content"][0]["text"]
+    assert got["status"] == "completed" and got["result"]["isError"] is True
+    assert text == got["statusMessage"] == (
+        "the answer did not carry f-1 on: leg f-2 ended before it wrote"
+        " anything. it printed nothing. f-1 still waits on its question")
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="only windows keeps a"
                     " file another process has open")
 @pytest.mark.parametrize("held_for", [0.05, 1.0], ids=["a poll", "longer"])

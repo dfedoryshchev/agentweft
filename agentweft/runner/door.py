@@ -181,10 +181,14 @@ def pending(run, after=None):
     for leg, carries in started_legs():
         if carries != folder.name:
             continue
-        if (Path(state.RUNS) / leg / manifest.FILE).is_file() or \
-                up(leg) is not False:
+        # a leg may write its record and end between the two looks
+        if recorded(leg) or up(leg) is not False or recorded(leg):
             return leg
     return None
+
+
+def recorded(leg):
+    return (Path(state.RUNS) / leg / manifest.FILE).is_file()
 
 
 REFUSED_LEG = "the leg that was to carry it on ended before it wrote anything"
@@ -198,11 +202,12 @@ def refused_after(leg):
     or when the one it ended at is still up or cannot be told dead."""
     found = None
     for other, carries in started_legs():
-        if carries != str(leg) or (Path(state.RUNS) / other
-                                   / manifest.FILE).is_file():
+        if carries != str(leg) or recorded(other):
             continue
         if up(other) is not False:
             return None
+        if recorded(other):
+            continue
         if found is None or other > found:
             found = other
     if found is None:
@@ -217,6 +222,13 @@ def turned_down(leg):
     refused = refused_after(leg)
     return None if refused is not None and refused[1] == REFUSED_LEG \
         else refused
+
+
+def wordless(leg):
+    """whether a leg a verb started to carry a run on is gone and wrote no
+    record of its own."""
+    return "--resume" in argv_of(leg_of(Path(state.RUNS) / str(leg))) and \
+        not recorded(leg) and up(leg) is False and not recorded(leg)
 
 
 def printed(leg):
