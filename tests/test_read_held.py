@@ -18,6 +18,7 @@ SPEC = "# calc" + NL + NL + "mul(a, b) is a times b" + NL
 QUOTE = 'TASK.md:3 "mul(a, b) is a times b"'
 ADDED = QUOTE.replace(":3", ":4")
 WHY = "could not be read: PermissionError"
+FOR_GOOD = 10 ** 6
 
 
 @pytest.fixture
@@ -33,7 +34,9 @@ def refused(monkeypatch):
                 raise PermissionError(13, "in use", str(path))
             return opened(path)
         monkeypatch.setattr(manifest, "opened_shared", shared)
-    monkeypatch.setattr(manifest, "READ_WAIT", 0.2, raising=False)
+        # one let go is read by the count of its tries, never by the clock
+        monkeypatch.setattr(manifest, "READ_WAIT",
+                            0.2 if times == FOR_GOOD else 60)
     return refuse
 
 
@@ -57,7 +60,7 @@ def test_a_run_s_text_is_read_once_the_file_is_let_go(tmp_path, refused):
 def test_a_head_that_cannot_be_read_says_so(tmp_path, refused):
     (tmp_path / "handoff.md").write_text("# f f-1: done" + NL,
                                          encoding="utf-8")
-    refused(10 ** 6)
+    refused(FOR_GOOD)
     assert result.head_of(tmp_path) == "handoff.md " + WHY
     assert result.head_of(tmp_path / "gone") is None
 
@@ -78,7 +81,7 @@ def test_a_quoted_line_is_found_once_the_file_is_let_go(tmp_path, refused,
 def test_a_quote_from_a_file_that_cannot_be_read_says_so(
         tmp_path, refused, snapped, quote):
     start = a_place(tmp_path / "p", moved=quote == ADDED)
-    refused(10 ** 6)
+    refused(FOR_GOOD)
     said = ruling.misquote(quote, tmp_path / "p", start if snapped else None)
     assert said.endswith("and TASK.md " + WHY), said
 
@@ -89,7 +92,7 @@ def test_a_file_the_run_did_not_change_is_never_said_to_have(
     start = a_place(tmp_path / "p")
     # with no copy of it kept, only its hash says it is as the run found it
     start.loose.pop("TASK.md", None)
-    refused(10 ** 6)
+    refused(FOR_GOOD)
     assert ruling.lines_of(tmp_path / "p", "TASK.md", 3, 3,
                            start if snapped else None) == (
         None, "TASK.md " + WHY)
@@ -99,7 +102,7 @@ def test_a_file_the_run_did_not_change_is_never_said_to_have(
 def test_a_file_in_a_folder_nobody_may_look_into_says_so(
         tmp_path, refused, monkeypatch, snapped):
     start = a_place(tmp_path / "p", moved=True)
-    refused(10 ** 6)
+    refused(FOR_GOOD)
     looked = Path.is_dir
 
     def is_dir(self, **how):

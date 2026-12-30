@@ -33,10 +33,12 @@ def place(tmp_path):
 def refused(monkeypatch):
     """-> refuse(path, times): `path` is refused its first `times` reads."""
     opened = manifest.opened_shared
-    monkeypatch.setattr(manifest, "READ_WAIT", 0.1)
 
-    def refuse(path, times=10 ** 6):
-        left = [times]
+    def refuse(path, times=None):
+        left = [10 ** 6 if times is None else times]
+        # one let go is read by the count of its tries, never by the clock
+        monkeypatch.setattr(manifest, "READ_WAIT", 0.1 if times is None
+                            else 60)
 
         def shared(asked):
             if os.path.abspath(str(asked)) == os.path.abspath(str(path)):
