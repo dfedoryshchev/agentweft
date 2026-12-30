@@ -645,10 +645,13 @@ def test_a_start_whose_disk_fills_once_its_leg_runs_still_names_the_leg(
     real, started = subprocess.Popen, []
     with monkeypatch.context() as m:
 
-        def popen(*a, **kw):
-            started.append(real(*a, **kw))
-            FullFor(m, "")
-            return started[0]
+        def popen(argv, *a, **kw):
+            p = real(argv, *a, **kw)
+            # `ps` is started here too where there is no /proc
+            if argv[:len(door.LAUNCH)] == door.LAUNCH:
+                started.append(p)
+                FullFor(m, "")
+            return p
 
         m.setattr(door.subprocess, "Popen", popen)
         try:
