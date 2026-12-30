@@ -50,12 +50,14 @@ from agentweft.flow.spec import step_id
 from agentweft.guardrails import retroedits, snapshot, testedits
 from agentweft.guardrails.gates.redtest_gate import other_share
 from agentweft.guardrails.redorder import norm
+from agentweft.orchestrate import decisions, facts
 
 from . import verbs
 from .ruling import (CONFLICT, FIRST_QUOTE, QUOTE_WORDS, TOP_DOC_KINDS,
-                     cite_of, cited, claim_lines, flat, misquote,
-                     quote_words, quoted_as_found, ruled_quote, spanned,
-                     under, wrong_asked)
+                     answer_part, as_found, asked_and_answered, cite_of,
+                     cited, claim_lines, flat, misquote, moved_to, now_of,
+                     picked, placed, quote_words, quoted_as_found,
+                     ruled_quote, spanned, under, wrong_asked)
 
 WRONG = "WRONG TEST"
 WHY = "WHY"
@@ -66,9 +68,9 @@ def from_place(test, place):
     """-> `test`, a file or file::name as a step wrote it, with its path the
     one from `place`: a whole path, either separator, a `./`, a link inside
     the place and, where the file system ignores case, any case name the
-    same file. "" for one
-    outside the place, a share it is not on told by its words alone, since
-    windows asks the host it names as soon as it is resolved."""
+    same file. "" for one outside the place, a share it is not on told by
+    its words alone, since windows asks the host it names as soon as it is
+    resolved."""
     path, cut, name = test.partition("::")
     path = path.replace("\\", "/")
     if other_share(path, place):
@@ -288,11 +290,44 @@ def misquoted(output, workdir, start=None, ruled=None, answers=None):
 
 def answer(run, spec):
     """whether a claim's `spec:` line quotes the person's own answer in this
-    run, in decisions.md, never the question a step wrote beside it."""
+    run, in decisions.md, never the question a step wrote beside it nor the
+    lead's pick (`answers_in`)."""
     from .asking import answer_settles
 
-    return getattr(run, "kept", None) is not None and \
-        bool(answer_settles(run, spec))
+    cite = answer_settles(run, spec) \
+        if getattr(run, "kept", None) is not None else ""
+    said = [int(n) for n in cite.rpartition(":")[2].split("-") if n]
+    return bool(said) and set(said) <= answers_in(
+        now_of(run.workdir, decisions.FILE))
+
+
+def answers_in(text):
+    """-> the numbers of the lines of `text`, a decisions.md, that the
+    answers a person gave with --answer take, in whichever run: never what a
+    step asked or recommended above one, what the lead decided, nor its pick
+    under the person's `you decide`."""
+    lines, out = (text or "").split("\n"), set()
+    heads = [n for n, line in enumerate(lines, 1) if decisions.heading(line)]
+    for begin, end in zip(heads, heads[1:] + [len(lines) + 1]):
+        entry = lines[begin - 1:end - 1]
+        d, part = decisions.parse("\n".join(entry))[0], answer_part(entry)
+        if part and asked_and_answered(d) and not picked(d):
+            out.update(range(begin + part[0] - 1, begin + part[1]))
+    return out
+
+
+def answer_quoted(spec, workdir, start=None):
+    """whether a claim's `spec:` line on decisions.md quotes lines of a
+    person's answer (`answers_in`) as the run found them."""
+    m = CONFLICT.match(spec.strip()) or FIRST_QUOTE.match(spec.strip())
+    rel, first, last, quote, _ = cite_of(m)
+    was = as_found(workdir, rel, start) or ""
+    lines = was.split("\n")
+    span = placed(lines, first, last, quote) \
+        if 1 <= first <= last <= len(lines) else None
+    span = span or moved_to(workdir, rel, first, last, quote, start)
+    return span is not None and set(range(span[0], span[1] + 1)) \
+        <= answers_in(was)
 
 
 TAUGHT = ('. write it as spec: <file>:<line> "<the line>", three words or more'
@@ -333,7 +368,11 @@ def loose(spec, workdir, start=None):
     said = no_source(rel)
     if said:
         return "cites " + rel + ", which " + said
-    lines = quoted_as_found(spec, workdir, start) or []
+    if norm(rel) == norm(decisions.FILE) and not answer_quoted(
+            spec, workdir, start):
+        return "cites " + rel + " outside each answer the operator gave:" \
+            " only the lines of one, under `answered:`, count there"
+    lines =quoted_as_found(spec, workdir, start) or []
     if quote_words(quote) < QUOTE_WORDS and quote not in [
             flat(line) for line in lines]:
         return "quotes too little of its line: three words or more of it, or" \
@@ -348,6 +387,8 @@ def no_source(rel):
     so a doc there is a README or one of TOP_DOC_KINDS."""
     if snapshot.is_spec(rel):
         return ""
+    if facts.is_store(rel):
+        return "is where a run keeps its facts, in the words of its steps"
     if not retroedits.is_doc(rel):
         return "is a test" if snapshot.is_test(rel) else \
             "is no spec and no doc"
