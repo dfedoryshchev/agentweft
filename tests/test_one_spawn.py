@@ -469,7 +469,7 @@ UNBOUNDED = {
     ("guardrails/signoff.py", "_git"), ("guardrails/snapshot.py", "_git"),
     ("guardrails/worktree.py", "_git"), ("runner/commits.py", "_git"),
     ("runner/fan.py", "_listed"), ("runner/manifest.py", "_git"),
-    ("runner/summary.py", "_git"),
+    ("runner/patch.py", "git"), ("runner/summary.py", "_git"),
 }
 BANNED_WORDS = ("Popen", "creationflags", "start_new_session", "taskkill",
                 "killpg", "process_group", "preexec_fn", "ProcessPoolExecutor")

@@ -67,8 +67,9 @@ then a flow is pointed at a task, instead of a copy of the flow per task:
 a `--task-file` path is read from the folder agentweft starts in, not from
 `--workdir`: a spec kept in the project is `--task-file ../my-project/spec.md`.
 
-the gates of those two flows run `python -m pytest` in the project, on the
-operator's python: the file `AGENTWEFT_PYTHON` names, else the active
+the gates of those two flows run the project's own tests: vitest where its
+project file says so (`docs/quickstart.md`, "a project that is not on pytest"),
+else `python -m pytest`, on the operator's python: the file `AGENTWEFT_PYTHON` names, else the active
 environment's (`VIRTUAL_ENV`), else the first `python` in a folder of `PATH`
 given as a full path; never one found in the project folder, and never
 agentweft's own interpreter unless one of those three names it. with the

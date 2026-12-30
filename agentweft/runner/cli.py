@@ -321,9 +321,13 @@ def cmd_help():
                                   --resolved, who serves each call and what
                                   it asks, at $0
   agentweft spend                 what the last runs cost
-  agentweft doctor|check [--json | --brief]   is this machine set up to
+  agentweft doctor|check [--workdir <dir>] [--project <file>]
+                   [--json | --brief]   is this machine set up to
                                   run a flow: the flows it finds, each
                                   provider, each client, the gates' python;
+                                  with the project named, whether the runner
+                                  its file declares is there and its control
+                                  test is green, which runs that test;
                                   --brief only what fails or warns, and a
                                   count
   agentweft settings              every setting in plain words, its default
@@ -349,6 +353,11 @@ def cmd_help():
                                   words alone
   agentweft cancel|resume <run>   close it, or start its next leg
   agentweft report <run> --json   handoff.json
+  agentweft patch <run> [--out <file>] [--with-notes]
+                                  what the run changed and added, as one
+                                  patch, and the git command that takes it
+                                  into another tree; --apply applies nothing,
+                                  it prints that command and exits 1
   agentweft mcp                   the MCP server on stdio, as the
                                   plugin's .mcp.json starts it
   agentweft client <name> guard|ready|hello|starting
@@ -767,7 +776,7 @@ VALUED = ("--flows", "--workdir", "--task", "--task-file", "--connector",
           "--answer", "--answer-file", "--since", "--option", "--text",
           "--file", "--question", "--relayed", "--base", "--k", "--skip",
           "--ranking", "--flow", "--goal", "--goal-file", "--project",
-          "--project-hash")
+          "--project-hash", "--out")
 
 
 def asks_help(argv):
@@ -813,6 +822,12 @@ def entrypoint():
     return _main()
 
 
+def cmd_patch():
+    from .patch import cmd_patch as patch
+
+    return patch()
+
+
 def cmd_size():
     from .sizing import cmd_size as size
 
@@ -837,8 +852,8 @@ COMMANDS = {"init": cmd_init, "list": cmd_list, "show": cmd_show,
             "check": cmd_doctor, "settings": cmd_settings,
             "workflow": cmd_workflow,
             "vocab": cmd_vocab, "verify": cmd_verify, "bench": cmd_bench,
-            "worktree": cmd_worktree, "size": cmd_size, "--help": cmd_help,
-            "-h": cmd_help}
+            "worktree": cmd_worktree, "size": cmd_size, "patch": cmd_patch,
+            "--help": cmd_help, "-h": cmd_help}
 COMMANDS.update(doorcli.COMMANDS)
 RESERVED = ("status", "events", "questions", "answer", "cancel", "resume",
             "report", "capabilities", "doctor", "check", "provider", "mcp",

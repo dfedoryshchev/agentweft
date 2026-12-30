@@ -373,6 +373,11 @@ project.yml, and a flow is run on it with no copy of the flow:
         timeout: 120                        # seconds for one file
         suite_timeout: 900                  # seconds for all of them
 
+`agentweft doctor --workdir <place> --project <file>` says whether the runner is
+there and runs the control test, before any run. asked in the project's folder
+with neither flag it starts nothing of the project's, and says only whether the
+runner and the control test are there.
+
 before a first run on a project that matters, read this list:
 
 - use a clone of its own, with its own `node_modules`, and a project file outside

@@ -571,6 +571,12 @@ kept as they were typed, since a later leg works on them. a place's
 own `.env` cannot turn the keeping off. a file that cannot be written is
 skipped and changes no reading.
 
+one file of a run's folder is written with nothing hidden: `change.patch`,
+which `agentweft patch` writes when it is asked for. it holds the project's own
+lines and has to apply byte for byte, so the command names each file that may
+hold a secret in it, and changes none of them (`docs/front-door.md`, "the
+verbs").
+
 ## an exit 0 that ran no test
 
 pytest exits 0 when it only collected or planned the tests (`--co`,

@@ -192,7 +192,8 @@ check failed, at the first FAIL line. `--json`
 prints the same checks for a program, the gates' python under
 `gates_python`.
 
-the coding flows' gates run `python -m pytest` in the project. a bare
+the coding flows' gates run `python -m pytest` in the project, or vitest where
+its project file says so ("a project that is not on pytest", below). a bare
 `python` (or `python3`, `python3.N`) as a gate's first word starts, by its
 full path, the first of:
 
@@ -244,6 +245,81 @@ a run writes two things into the project it works on, meant to be committed
 with it: `decisions.md` (each ruling and why) and `facts/` (what is known
 about a file, kept by the retro) at the top of the folder it works in. a
 flow's `lane: off` keeps its runs out of `facts/` (`docs/writing-a-flow.md`).
+
+### a project that is not on pytest
+
+the project says so in a project file, and the same flows start its runner in
+place of pytest. vitest is the one other runner there is. the file goes in the
+project as `orchestrate/project.yml`, or, for a repo that must stay as it is,
+in a folder outside it, here `../my-web.yml`:
+
+```yaml
+project:
+  name: my-web
+commits: never          # a step that commits or stages stops the run
+tests:
+  - name: unit
+    runner: vitest
+    files: ["src/**/*.test.ts", "src/**/*.test.tsx"]
+    start: [node, node_modules/vitest/vitest.mjs]
+    control: src/util/format.test.ts    # a small test file that passes today
+    timeout: 120                        # seconds for one file
+    suite_timeout: 900                  # seconds for all of them
+```
+
+have the run work in a clone of its own, `../my-web`, with the project's
+packages installed there: a clone holds what is committed, and a checkout made
+with `--worktree` has no `node_modules`, so a run there is refused. then:
+
+    agentweft doctor --workdir ../my-web --project ../my-web.yml
+    agentweft build-feature --workdir ../my-web --project ../my-web.yml --task-file ticket.md
+    agentweft patch <run>
+
+doctor says whether the runner is there and whether the control test runs
+green: `suite unit`, and `the control test src/util/format.test.ts is green`. it
+runs that file, so the project's vitest config and setup files too; without
+`--workdir` and `--project` it runs nothing of the project. the run itself runs
+the control test and the whole suite before its first step, and refuses to
+start, with nothing spent, when either is not green; the suite is run again
+after each pass that writes code. so give `suite_timeout:` a few times what one
+whole run takes.
+
+`<run>` is the run's id, the name of its folder in `runs/`. `patch` writes what
+the run changed and added as one patch, new and binary files too, and prints
+the `git apply` line that takes it into another tree, here `../my-own-tree`.
+what that does to open edits there, and what to close first, is in
+`docs/front-door.md`, "the verbs".
+
+what does not come over: files git ignores, so generated ones have to be made
+again in that tree; `decisions.md` and `facts/`, which are agentweft's own. what
+else is left out is named as it runs.
+
+what is not checked: types, lint and the build. the shipped flows start none of
+them, so a run that ends on `done` says nothing of them. to have one checked,
+declare its command in the project file:
+
+```yaml
+gates:
+  types: [node, node_modules/typescript/bin/tsc, --noEmit]
+```
+
+a `tsconfig.json` with `"files": []` and only `references` in it makes that
+command check nothing and exit 0. name the config that holds the code then: `[node, node_modules/typescript/bin/tsc, -p,
+tsconfig.app.json, --noEmit]`. put a type error in once and see the command
+fail before a run leans on it.
+
+copy the folder `flows/build-feature` to `../my-flows/build-feature`, and in the
+copy's `flow.yaml` add this under the `gates:` of the step `role: worker`:
+
+```yaml
+      - gate: project
+        name: types
+        timeout: 300
+```
+
+and run it with `--flows ../my-flows`. the step that writes the code is sent
+back when the command does not exit 0. `docs/orchestrate.md` has the rest of the
+file, and what to read before a first run on a project that matters.
 
 ## 4. when it stops halfway
 

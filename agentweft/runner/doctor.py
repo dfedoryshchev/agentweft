@@ -1,6 +1,10 @@
 """`agentweft doctor` (also `check`): whether this machine can run a flow,
 checked without a model call and without spending anything.
 
+of a project whose file declares its tests (`tests:`) it says, for each suite,
+whether its runner is there and, when the project was named with `--workdir`
+or `--project`, whether its control test is green (`suite_line`).
+
 it finds the flows itself: the folder `--flows` names, else the flows that
 ship beside this install, then a `flows` folder where it is started. each
 call of each flow is checked on the route a run of it would take
@@ -571,17 +575,109 @@ def pythons_of(spec, runs=None):
     return list(out.items())
 
 
-def gate_pythons(names):
+def given_place(argv):
+    """-> (the folder --workdir names or None, the project file --project
+    names or None). raises ValueError for a flag that names none."""
+    from .begin import given_project
+
+    place = None
+    if "--workdir" in argv:
+        place = (argv[argv.index("--workdir") + 1:] or [""])[0]
+        if not Path(place or "?").is_dir():
+            raise ValueError("--workdir " + (place + " is no folder" if place
+                                             else "needs a directory"))
+    return place, given_project(argv)
+
+
+def suite_lines(held, place):
+    """-> the Lines on the project file of a run in `place`, `held` or the
+    place's own, and on each suite it declares; [] for a file that is not
+    there or that declares none and was not named. what the suite starts is
+    the project's own code, so its control test is run only when the operator
+    named the project: `place` or `held` is not None."""
+    import yaml
+
+    from agentweft.guardrails import suites
+    from agentweft.orchestrate import project
+
+    asked = held is not None or place is not None
+    try:
+        held = held or project.hold(place)
+        found = suites.declared(held)
+    except (ValueError, yaml.YAMLError) as e:
+        return [Line(FAIL, "project", str(e))]
+    return ([Line(OK, "project", str(held.path) + ": " + (
+        suites.said(found) or "no tests:, so the gates start pytest"))]
+        if held.named or found else []) + [
+            suite_line(s, Path(place or "."), asked) for s in found]
+
+
+def suite_line(suite, place, run):
+    """-> the Line on one declared suite: whether its runner is there and,
+    with `run`, whether its control test is green."""
+    from agentweft.guardrails import suitegates, suites, testlog
+
+    what, whole = "suite " + suite.name, suitegates.typed(suite)
+    missing = not_there(suite.start, place)
+    if missing:
+        return Line(FAIL, what, missing)
+    if suite.control is None:
+        return Line(WARN, what, "its runner is there. it names no control:, so"
+                    " nothing shows before a run's first step that the runner"
+                    " works here. the whole suite: " + whole)
+    file = suitegates._file(suite.control, place)
+    if not file:
+        return Line(FAIL, what, "the control test " + suite.control
+                    + " is no file in " + str(place) + ": name a small test"
+                    " file that passes there as control:")
+    if not run:
+        return Line(OK, what, "its runner is there. its control test " + file
+                    + " was not run, since that starts the project's own code:"
+                    " agentweft doctor --workdir . runs it")
+    ran = suitegates.one(suite, file, place)
+    if ran.outcome.state != suites.GREEN:
+        return Line(FAIL, what, "the control test " + testlog.hidden(
+            suitegates.named_in(file, ran.outcome)) + ". make `"
+            + suitegates.typed(suite, file) + "` pass in " + str(place)
+            + ", or raise its timeout:" * ran.late)
+    return Line(OK, what, "the control test " + file + " is green. a run"
+                " starts only once the whole suite is green too, which doctor"
+                " does not run: " + whole)
+
+
+def not_there(start, place):
+    """-> which word of a suite's `start` names no file, "" when each is
+    there: its program, looked up as a gate looks it up, and the script after
+    it."""
+    from agentweft.guardrails.gates import interpreter
+
+    from . import tree
+
+    try:
+        program = tree.searched(interpreter.started(list(start)), None)[0]
+    except OSError:
+        return start[0] + ", which starts it, is not on PATH"
+    if ("/" in program or "\\" in program) and not (place / program).is_file():
+        return program + ", which starts it, is no file"
+    script = start[1] if len(start) > 1 else "-"
+    if script.startswith("-") or not re.search(r"[/\\]", script) \
+            or (place / script).is_file():
+        return ""
+    return script + " is not in " + str(place) + ": install the project's" \
+        " packages there"
+
+
+def gate_pythons(names, held=None, place=None):
     """-> `pythons_of` over the flows `names`, each first word once, each
-    flow on the suite its place's project file declares, as a run is
-    (`begin.on_suites`)."""
+    flow on the suite declared by `held`, or by the project file of `place`,
+    as a run is (`begin.on_suites`)."""
     from .begin import on_suites
     from .config import config
 
     out = {}
     for name in names:
         try:
-            spec = on_suites(config(name), None)
+            spec = on_suites(config(name), held, place)
         except Exception:
             continue
         for python, pytest in pythons_of(spec):
@@ -692,7 +788,8 @@ def checked(argv, pythons=None):
     from .engine import load_env
 
     try:
-        load_env()
+        place, held = given_place(argv)
+        load_env(place or ".", held)
     except ValueError as e:
         return [Line(FAIL, "settings", str(e))], {}
     out = [connectors_line()]
@@ -713,17 +810,19 @@ def checked(argv, pythons=None):
             out.extend(Line(FAIL, n, reserved(n)) for n in kept)
             names = [n for n in names if n not in kept]
             out.extend(provider_lines(names))
-            for python, pytest in gate_pythons(names):
+            for python, pytest in gate_pythons(names, held, place):
                 out.extend(python_lines(python, pytest, pythons))
     finally:
         prompts.FLOW_ROOT[0] = was
+    out.extend(suite_lines(held, place))
     out.extend(clients_lines())
     out.append(shell_line())
     return out, found
 
 
 def cmd_doctor():
-    """agentweft doctor [--flows <dir>] [--json | --brief]"""
+    """agentweft doctor [--workdir <dir>] [--project <file>] [--flows <dir>]
+    [--json | --brief]"""
     pythons = []
     lines, found = checked(sys.argv, pythons)
     failed = any(l.level == FAIL for l in lines)

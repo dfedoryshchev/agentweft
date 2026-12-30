@@ -107,7 +107,58 @@ agentweft answer <run> [--question <id>] [--option <id>] [--text "..." | --file 
 agentweft cancel <run>
 agentweft resume <run> [flags]
 agentweft report <run> --json
+agentweft patch <run> [--out <file>] [--with-notes]
 ```
+
+`patch` writes what the run changed and added in its place as one patch, to
+`change.patch` in its newest leg's folder or the file `--out` names. it is
+measured from the place as the run found it, not from a commit: a file that was
+uncommitted before the run is in it by the run's own lines, and what the run
+committed is in it too. new files are, binary ones, and one that was removed.
+it is written as git holds the files, so a CRLF checkout and an LF one take the
+same patch. `--out` writes over an earlier patch and over no other file.
+
+each file is listed. what does not come over is named with why:
+
+- files git ignores, such as generated ones, when they were written since the
+  run started. folders of packages, builds and caches (`node_modules`, `dist`,
+  `build`) are not looked into, and so not named.
+- `decisions.md` and `facts/`, which are agentweft's own: `--with-notes` takes
+  them in.
+- a file that changed after the run ended and that the run never touched.
+- a file that may hold a secret and was uncommitted at the start: its text then
+  was not kept, so there is nothing to compare with.
+- a repo inside the place.
+- a rename by letter case alone, on a disk that is blind to case: git sees no
+  change there. the text of the file comes over under its old name.
+
+a file the run touched and somebody changed since is in it as it is now, and is
+named.
+
+nothing in the patch is hidden, a secret neither: hidden, it would not apply,
+or would put `<hidden>` in the file. each file whose lines in it hold what may
+be a secret (`docs/gates.md`), or whose name says it does, is named on one
+line, so read those before the patch goes anywhere but another tree on the same
+machine.
+
+git takes the patch into another tree. the command prints the line, the path of
+the patch in it, with `<tree>` for that tree's folder:
+
+```
+git -C <tree> apply <the patch file>
+```
+
+it goes in hunk by hunk, over a file edited since too, stages nothing, and
+changes nothing when a hunk does not fit. take it in once: over a tree that has
+the change and was edited after, git can lay an added block in a second time.
+close editors, dev servers and test watchers there first: git on windows
+deletes every file of the patch before it writes the first, so one that another
+program holds open stops it half way and the files after it stay deleted,
+uncommitted edits in them too. `--check` in front of the patch file tries it
+without writing, but does not see a file held open.
+
+a run still at work is refused, and so are another run at work in the place and
+a place outside git; a run that waits on an answer gives its work so far.
 
 `--help` or `-h` anywhere on a command line prints the usage and starts
 nothing; a `--help` given as a flag's value (`--task --help`) is that value.
