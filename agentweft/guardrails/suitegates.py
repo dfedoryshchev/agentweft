@@ -329,15 +329,16 @@ def named(text, place):
 
 
 def _file(said, place):
-    """-> `said` as a path from `place` when it is a file in it, else "". one
-    that starts with a dash would reach the runner as an option."""
+    """-> `said` as a path from `place` when it is a file in it, else "".
+    either separator splits it, on every system. one that starts with a dash
+    would reach the runner as an option."""
     from .gates.redtest_gate import other_share
 
     said = said.strip().rstrip(".").strip()
     if not said or said.startswith("-") or other_share(said, place):
         return ""
     try:
-        path = (Path(place) / said).resolve()
+        path = (Path(place) / said.replace("\\", "/")).resolve()
         rel = path.relative_to(Path(place).resolve()).as_posix()
         return rel if path.is_file() and not rel.startswith("-") else ""
     except (OSError, ValueError):

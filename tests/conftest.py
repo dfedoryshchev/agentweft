@@ -373,6 +373,17 @@ def link_file(link, to):
     return Path(link)
 
 
+def only_slashes(monkeypatch, module):
+    """`module` joins paths as linux and macos do, on windows too: a backslash
+    in what is joined is a character of a name, no separator."""
+    class Slashes(type(Path())):
+        def __truediv__(self, said):
+            return super().__truediv__(
+                said.replace("\\", "%5C") if isinstance(said, str) else said)
+
+    monkeypatch.setattr(module, "Path", Slashes)
+
+
 @contextlib.contextmanager
 def socket_file(path):
     """a socket kept as the file `path`, which no reader can open, while the

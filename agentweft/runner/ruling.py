@@ -116,13 +116,14 @@ def under(workdir, rel):
     """-> the whole path of `rel`, read from `workdir`, or None when it is
     outside it. one on a share `workdir` is not on is outside as written,
     and is never resolved: `rel` is a step's word, and resolving it asks the
-    host it names. one that cannot be resolved, a name with a NUL in it or a
-    link that leads to itself, is a path of no place."""
+    host it names. either separator splits it, on every system. one that
+    cannot be resolved, a name with a NUL in it or a link that leads to
+    itself, is a path of no place."""
     root = Path(workdir).resolve()
     if share_of(rel) not in ("", share_of(str(root))):
         return None
     try:
-        path = (root / rel).resolve()
+        path = (root / rel.replace("\\", "/")).resolve()
         path.relative_to(root)
     except (ValueError, OSError, RuntimeError):
         return None

@@ -16,6 +16,7 @@ from agentweft.guardrails import redorder, snapshot, suites, testlog
 from agentweft.guardrails.gates import build
 from agentweft.guardrails.gates.base import machines
 
+from conftest import only_slashes
 from test_commit_modes import git, read
 
 NL = chr(10)
@@ -284,6 +285,19 @@ def test_the_file_on_the_line_is_the_one_that_runs(web, line, files):
     r = web.proves(answer)
     assert r.named == files and sorted(web.order.proof["tests"]) == files
     assert len(web.ran().splitlines()) == len(files)
+
+
+def test_a_file_written_with_backslashes_is_read_on_every_system(
+        web, monkeypatch):
+    from agentweft.guardrails import suitegates
+
+    only_slashes(monkeypatch, suitegates)
+    put(web.place, A, "count")
+    r = web.proves(said("src\\a.test.ts::sums > is red"))
+    assert r.named == [A] and list(web.order.proof["tests"]) == [A]
+    put(web.place.parent, "out.test.ts", "count")
+    r = web.red(said("..\\out.test.ts"))
+    assert not r.ok and "is no file in" in r.detail
 
 
 @pytest.mark.parametrize("line, words", [
