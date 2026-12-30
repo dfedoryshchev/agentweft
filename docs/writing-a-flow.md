@@ -538,7 +538,7 @@ does `, changed`. a `spec:
 breaks` mark parks the run with no
 question too, but one in the second form, `spec: breaks <file>:<line>,
 already at <code file>:<line> "<quote>"`: by its own words the code broke
-that line before the run, so it is beside the request, asks nothing and
+that line before the run, so it is beside the request, asks you nothing and
 parks nothing, whether or not its quote is on a line of that file. the head
 says it, and the steps after the plan are told to leave it as it is, a
 behaviour `fix: <file>:<line> for <the path>` for it included. a plain
@@ -547,7 +547,7 @@ breaks it too, and is asked like any other.
 
 a run changes what the request needs and nothing else. what a step finds
 beside it (an ADJACENT item, that mark) and off the request's own path (which
-items the lead rules on is below) goes to nobody and stops nothing:
+items the lead rules on is below) is changed by nobody and stops nothing:
 the head lists each defect once under `found beside the request, not
 changed:`, two steps' words for one defect joined with none of them lost
 (`guardrails.md`, "a ticket"), with whether it lies
@@ -634,27 +634,33 @@ the resumed run at its end.
 
 a breach on the path the request itself builds or changes stays in the run,
 whoever finds it and however late. every ADJACENT item says so on a line of
-its own, `on the request's path: yes` or `no`, and the lead rules on an item
-marked `yes`; on one with no mark, or one that says neither (the older form);
-on one that cites a line this run wrote or changed, a range with such a line
-in it included, with a spec line or none; and on one marked `no` that the
-code speaks against: a line it cites sits in a function or block whose name a
-line this run wrote uses, or in the one function such a line sits in. the
-names are read in the text, by indentation, for any language, and only on
-lines of product files, so a common name may ask the lead once too often. a
-cite whose line cannot be read is asked about too. an item marked `no` that
-nothing speaks against goes to nobody and costs no pass. what the lead itself
-found is its own word that the thing is beside the request, so only the code
-built since asks it again. an item no one ruled on is read again at the end
-of each later step, so one found before the code was written is asked about
-once the run builds through its line; so is one of a go cut short by a
-question, and one of the leg a resumed run carries on. all of them go to the
-lead once the step's gates passed, in one numbered ask that says why each is
-asked, once per pair
-of lines in a run (known by the text of each line, so a change that moves
-them asks nothing twice; an item with no spec line is known by its words on
-that line too); so does a DOUBTS line that names a question the
-lead decided by its first words. a flow that writes no product asks none of
+its own, `on the request's path: yes` or `no`, and at the end of each step,
+once its gates passed, the lead rules on every finding no word holds on:
+
+- one marked `yes`, a step's own `fixed: yes` on it or not; one with no mark
+  (the older form) or a mark that says neither; and one that cites a code line
+  that cannot be read;
+- one marked `no` before the run changed a product file, once it has;
+- one marked `no` that cites a product file this run changed. how the code
+  reaches the line is not looked for: the lead reads the change;
+- one it ruled `beside`, once a product file the finding cites changed after
+  that, or, when it cites none, any product file.
+
+an item marked `no` in a file the run did not change, found once the code is
+there, goes to nobody and costs no pass, and so does one that cites no line of
+the product (a readme, a test, words alone). an item of the lead's own is its word
+as it writes it, `beside` unless it marks it `yes`, and it is not asked about
+its own `yes` before there is code. all of them go in one numbered ask that
+says why each is asked, so a step costs one pass at most; one finding is asked
+about twice at most, and then the head says it is not settled. two items are
+one finding when they cite the same code lines, by where those were when the
+run started, and the same spec line, or, with no spec line on one, in words
+that read alike; the later takes the ruling on the earlier, unless it is
+marked `yes` and the earlier was not. one sent back is not sent back again. the
+items of a go cut short by a question and of the leg a resumed run carries on
+are read the same way. a DOUBTS line that names a question the
+lead decided by its first words goes in the same ask. a flow that writes no
+product asks none of
 them, and one with no lead has nobody to ask: the head says what nobody ruled
 on. the step ran on the tree as it is now, so
 its cites are read there, and on the start commit only where the file as
@@ -747,36 +753,42 @@ what each finding ends as is read once, on the tree the run leaves
 it cites stood when each was given: a word given on code that has changed
 since is no word. the first that matches holds:
 
-- **fixed**: the runner's own `already-broken` check shows every line it cites
-  fixed; under `also fixed beside the change:`. a step's own `fixed: yes` is a
-  claim and moves nothing, with a test named or none: such an item is asked
-  about and ends like any other, with `said fixed, shown by <test>, which
-  nothing the runner saw ties to it` on its line.
+- **fixed**: a test the runner saw red before and green now, tied to the
+  finding. three ties count: the `already-broken` check shows every line it
+  cites fixed; the test a step's `fixed: yes` names was written or changed in
+  that step's own pass (a record of a whole test file holds each title in it);
+  or it was sent back, a line it or the lead's mark cites changed after that,
+  a test added since went from red to green, and no step names it again after
+  the change. the last is under why, `found late on the request's own path,
+  sent back and put right:`, with the line, the step that changed it and the
+  test, and by itself a line this run had not written: a shared line may change
+  for the request's own path, and every other path through it changes with it.
+  the others are under `also fixed beside the change:`. a `fixed: yes` with no
+  such test is a claim: the item ends like any other, with `said fixed, shown
+  by <test>, which nothing the runner saw ties to it` on its line.
 - **found**: the flow has no step that writes the product, so a finding is
   what the run is for; under `found, and this flow changes no product:`.
-- **changed**: it was sent back, a line it or the lead's mark cites changed
-  after that, and a test added since is green at the end; or its finder marks
-  it `yes`, nobody ruled, and its line changed since. under why, `changed after
-  it was found, not proven by a red test:`, with the line, the step that
-  changed it and the tests, and by itself a line this run had not written: a
-  shared line may change for the request's own path, and every other path
-  through it changes with it. it is a claim about a line, never that the
-  defect is gone, and gets no ticket.
-- **left on the request's own path**: it was sent back and none of that is so,
-  the lead calls for a fix and no step of the run is held to a red test, or
-  its finder marks it `yes` and nobody ruled. first under not done, as `on the
-  request's own path, and not fixed:`, with why. a run that got through with
-  one ends `done in part`, exit 3 (`journal.md`, "how a run ended"), and is
-  not stopped for it.
-- **beside**: the newest word on it is `beside` and still holds. under `found
-  beside the request, not changed:`, with whose word that is.
-- **not settled**: everything else, second under not done, as `not settled,
-  may lie on the request's own path:`, with why: its finder did not say, a line
-  it cites cannot be read, it was marked or ruled beside before the code it
-  cites changed, the lead left it to the operator or could not be paid, or an
-  older record does not hold how the code stood. the run stays `done`.
+- **left on the request's own path**: the last word puts it there, the lead's
+  FIX or a `yes` nobody ruled down, and no product file changed since that
+  word, or its test is red. first under not done, as `on the request's own
+  path, and not fixed:`, with why. only here is a program sure, so a run that
+  got through with one ends `done in part`, exit 3 (`journal.md`, "how a run
+  ended"), and is not stopped for it.
+- **beside**: ruled so on the code as it ends, or marked `no` in a file the run
+  never changed, before the code was written included, or marked `no` and
+  citing no line of the product. under `found beside the request, not
+  changed:`, with whose word that is and when it was given.
+- **not settled**: everything between, second under not done, as `not settled,
+  may lie on the request's own path:`, with why: the code changed since it was
+  sent back or marked `yes` and nothing proves it put right (a fix in the
+  caller of the line it cites among them), a step says it fixed it and no test
+  shows that, its finder marks it `yes` after the lead ruled it beside on the
+  same code, its finder did not say, a line it cites cannot be read, it was
+  marked or ruled beside before the file it cites changed, the lead left it to
+  the operator, or an older record does not hold how the code stood. the run
+  stays `done`, exit 0.
 
-every one but fixed and changed gets its ticket. the head's first line counts
+every one but fixed gets its ticket. the head's first line counts
 the ones left on the request's own path and the ones not settled (`done in
 part, with 1 defect left on the request's own path and 2 not settled`), and
 the one decision then reads `nothing holds the run; 3 lines below are yours`.

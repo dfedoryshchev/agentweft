@@ -71,32 +71,50 @@ def roles_of(run, todo):
     return out
 
 
-def goes_of(earlier, trail):
-    """-> [(step, its handoff block, its placed findings)] of every go of the
-    run so far, the ones a leg before this one made first."""
-    return [(p["step"], p.get("block"), (p.get("facts") or {}).get("found"))
-            for p in earlier] + [(e.step, e.handoff, e.found)
-                                 for e in trail.opened()]
+def goes_of(earlier, trail=None):
+    """-> [(step, its handoff block, its placed findings, what the lead ruled
+    at its end)] of every go of the run so far, the ones a leg before this one
+    made first."""
+    return [(p["step"], p.get("block"), f.get("found"), f.get("found_ruled"))
+            for p, f in ((p, p.get("facts") or {}) for p in earlier)] + [
+                (e.step, e.handoff, e.found, e.ruled)
+                for e in (trail.opened() if trail else ())]
 
 
 def fates_read(run, every, end, stopped):
     """-> {the id of each item the steps of `every` found: {"state", "why",
     the shared lines that go with it}}, as `fate` reads it on the
     tree the run leaves; one that cannot be read is said not settled."""
-    recs = fate.records([(p["step"], p.get("block"), f.get("found"),
-                          f.get("found_ruled")) for p, f in (
-                              (p, p.get("facts") or {}) for p in every)],
-                        getattr(run, "lead", None))
+    recs = fate.records(goes_of(every), getattr(run, "lead", None))
     if not recs:
         return {}
     read, wrote = reader(run), []
 
-    def since(word):
+    def added(had):
+        """-> the tests of the run that are not among `had`."""
         if not wrote:
             wrote.append(tests_now(run))
         return sorted(set(test for key, test in wrote[0].items()
-                          if key not in word["tests"]
-                          and end.held_green(test)))
+                          if key not in had))
+
+    def since(had):
+        new = added(had)
+        return {"shown": [t for t in new
+                          if end.seen_red(t) and end.held_green(t)],
+                "red": [t for t in new if end.state(t)[0] == end.RED]}
+
+    def claim(rec):
+        """-> what the item's own `fixed: yes` comes to: its test red at the
+        end, one written for it that the runner saw red before and green now,
+        or only said."""
+        test = rec["test"]
+        if not rec["fixed"]:
+            return ""
+        if test and end.state(test)[0] == end.RED:
+            return fate.RED
+        return fate.SHOWN if test and rec["had"] is not None \
+            and any(end.whole_or_case(t, test) for t in added(rec["had"])) \
+            and end.seen_red(test) and end.held_green(test) else fate.SAID
 
     def changed_by(n, rel):
         return next((p["step"] for p in every[n + 1:]
@@ -104,9 +122,10 @@ def fates_read(run, every, end, stopped):
                      and (p.get("facts") or {}).get("changed")), "")
 
     def one(rec):
-        got = fate.fate(rec, recs, read, since, builds)
+        got = fate.fate(rec, recs, read, since, claim, builds)
         yield {"state": got["state"], "why": fate.said(
-            rec, got, changed_by, bool(stopped), read([])["code"]),
+            rec, got, changed_by, bool(stopped)),
+            "test": got["what"] if got["state"] == fate.FIXED else "",
             "shared": (got["word"] or {}).get("shared") or []}
 
     out = {}
@@ -842,6 +861,10 @@ def go(leg):
             lap.to("snapshot")
             run.look()
             before[step] = snapshot.fingerprint(run.workdir, own=state.RUNS)
+            run.tests_before, why = observed_or_why(
+                lambda: sorted(tests_now(run)))
+            if why:
+                run.tests_before = None
             lap.to("step")
             spent = run.budget.calls
             if step == run.fan:

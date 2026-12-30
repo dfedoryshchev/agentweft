@@ -10,7 +10,7 @@ import pytest
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
 from agentweft.guardrails import snapshot
-from agentweft.runner import asking, besides, fate
+from agentweft.runner import asking, besides, fate, summary
 
 import test_lead as tl
 
@@ -64,10 +64,14 @@ def reader(now):
     return read
 
 
-def end(goes, now, n=0, since=(), builds=True):
+def end(goes, now, n=0, since=(), red=(), claim=None, builds=True):
+    """`since` is the tests added after a ruling that went from red to green,
+    `red` the ones red now, `claim` what an item's `fixed: yes` comes to."""
     every = fate.records(goes, "planner.md")
-    return fate.fate(every[n], every, reader(now), lambda word: list(since),
-                     builds)
+    return fate.fate(
+        every[n], every, reader(now),
+        lambda had: {"shown": list(since), "red": list(red)},
+        lambda rec: (claim or fate.SAID) if rec["fixed"] else "", builds)
 
 
 START = tree()
@@ -76,26 +80,37 @@ AGAIN = tree("x2", calc="c2")
 MENDED = tree("x2", calc="c2", **{OLD: "put right"})
 SENT_ = [go("reviewer.md", [item("4.1", BUILT, OLD)], "yes", [
     ruled("4.1", fate.SENT, BUILT, OLD, to="tester.md")])]
+CLAIMED = [go("reviewer.md", [item("4.1", BUILT, OLD)], "yes", fixed="yes",
+              test="tests/test_mul.py::test_mul")]
 
 
 @pytest.mark.parametrize("goes, now, kw, state, why", [
-    ([go("reviewer.md", [item("4.1", BUILT, OLD)], "yes", fixed="yes",
-         test="tests/test_mul.py::test_mul")], BUILT, {}, fate.OWN,
-     fate.OPEN),
-    ([go("reviewer.md", [item("4.1", BUILT, OLD)], "yes", fixed="yes")],
-     BUILT, {}, fate.OWN, fate.OPEN),
     (SENT_, BUILT, {"builds": False}, fate.FOUND, ""),
-    (SENT_, MENDED, {"since": ["t::new"]}, fate.CHANGED, "tests"),
-    (SENT_, MENDED, {}, fate.OWN, "no test"),
-    (SENT_, BUILT, {}, fate.OWN, "stands"),
-    (SENT_, AGAIN, {"since": ["t::other"]}, fate.OWN, "stands"),
+    (SENT_, MENDED, {"since": ["t::new"]}, fate.FIXED, "round"),
+    (CLAIMED, BUILT, {"claim": fate.SHOWN}, fate.FIXED, "claimed"),
+    (SENT_, BUILT, {}, fate.OWN, fate.SENT),
+    (SENT_, MENDED, {"red": ["t::new"]}, fate.OWN, fate.RED),
     ([go("reviewer.md", [item("4.1", BUILT, OLD)], "yes", [
         ruled("4.1", fate.NOWHERE, BUILT, OLD)])], BUILT, {}, fate.OWN,
-     "no step"),
+     fate.NOWHERE),
     ([go("reviewer.md", [item("4.1", BUILT, OLD)], "yes")], BUILT, {},
      fate.OWN, fate.OPEN),
+    (CLAIMED, BUILT, {"claim": fate.RED}, fate.OWN, fate.RED),
+    (SENT_, AGAIN, {"since": ["t::told"]}, fate.UNSETTLED, "tests"),
+    (SENT_, MENDED, {}, fate.UNSETTLED, "code"),
+    ([go("reviewer.md", [item("4.1", BUILT, OLD)], "yes", [
+        ruled("4.1", fate.NOWHERE, BUILT, OLD)])], MENDED, {},
+     fate.UNSETTLED, "code"),
+    (CLAIMED, BUILT, {}, fate.UNSETTLED, fate.SAID),
     ([go("tester.md", [item("2.1", START, OLD)], "yes")], MENDED, {},
-     fate.CHANGED, "nobody"),
+     fate.UNSETTLED, fate.OPEN),
+    ([go("planner.md", [item("1.1", START, FAR)])], BUILT, {}, fate.BESIDE,
+     fate.NO_CODE_YET),
+    ([go("tester.md", [item("2.1", START, FAR)], None, [
+        ruled("2.1", fate.BESIDE_IT, START, FAR)])], BUILT, {}, fate.BESIDE,
+     fate.NO_CODE_YET),
+    ([go("worker.md", [item("3.1", BUILT)])], BUILT, {}, fate.BESIDE, ""),
+    ([go("planner.md", [item("1.1", START)])], BUILT, {}, fate.BESIDE, ""),
     ([go("planner.md", [item("5.1", BUILT, NEW)], "yes")], BUILT, {},
      fate.OWN, fate.OPEN),
     ([go("worker.md", [item("3.1", BUILT, OLD)], None, [
@@ -106,15 +121,25 @@ SENT_ = [go("reviewer.md", [item("4.1", BUILT, OLD)], "yes", [
     ([go("worker.md", [item("3.1", BUILT, OLD)], None, [
         ruled("3.1", fate.LEFT_TO, BUILT, OLD)])], BUILT, {}, fate.UNSETTLED,
      fate.LEFT_TO)],
-    ids=["1 said fixed by a test of the run", "1 said fixed by no test",
-         "2 a flow that builds nothing",
-         "3 its line changed and a test is green",
-         "3 its line changed and no test is", "3 not a byte changed",
-         "3 another thing changed, with a test", "4 no step for it",
-         "5 yes, and nobody ruled", "5 yes, and its line changed since",
-         "5 the lead's own yes on a line the run wrote",
-         "6 the lead's word after the code", "6 its finder's, far off",
-         "7 left to the operator"])
+    ids=["found: a flow that builds nothing",
+         "fixed: its line changed and a test went green",
+         "fixed: a test written for it went green",
+         "own: sent back, not a byte changed", "own: sent back, its test red",
+         "own: no step for it", "own: yes, and nobody ruled",
+         "own: said fixed, its test red",
+         "not settled: the caller fixed in place of the shared line",
+         "not settled: a comment on the line, no test",
+         "not settled: no step for it, and the code changed",
+         "not settled: said fixed, no proof",
+         "not settled: yes before the code, changed after it",
+         "beside: no before the code, far off",
+         "beside: ruled before the code, far off",
+         "beside: no, with no product line",
+         "beside: the lead's own no, with no product line",
+         "own: the lead's own yes on a line the run wrote",
+         "beside: the lead's word after the code",
+         "beside: its finder's, far off",
+         "not settled: left to the operator"])
 def test_a_finding_ends_by_the_first_rule_that_matches(goes, now, kw, state,
                                                        why):
     got = end(goes, now, **kw)
@@ -126,15 +151,14 @@ def test_a_finding_ends_by_the_first_rule_that_matches(goes, now, kw, state,
      "did not say"),
     ([go("worker.md", [item("3.1", BUILT, FAR)], "maybe")], BUILT,
      fate.NO_WORD, "did not say"),
-    ([go("worker.md", [item("3.1", BUILT)])], BUILT, fate.NO_WORD,
-     "it cites no code line"),
     ([go("worker.md", [item("3.1", tree("x1", **{OLD: ""}), OLD, FAR)])],
      BUILT, fate.NO_WORD, "calc.py:6, which it cites, cannot be read"),
-    ([go("planner.md", [item("1.1", START, FAR)])], BUILT, fate.NO_CODE_YET,
-     "before worker.md changed the code"),
+    ([go("planner.md", [item("1.1", START, OLD)])], BUILT,
+     fate.CHANGED_SINCE, "marked beside by planner.md before worker.md"
+     " changed calc.py"),
     ([go("tester.md", [item("2.1", START, OLD)], None, [
-        ruled("2.1", fate.BESIDE_IT, START, OLD)])], BUILT, fate.NO_CODE_YET,
-     "ruled beside by planner.md before"),
+        ruled("2.1", fate.BESIDE_IT, START, OLD)])], BUILT,
+     fate.CHANGED_SINCE, "ruled beside by planner.md before"),
     ([go("worker.md", [item("3.1", BUILT, OLD)], None, [
         ruled("3.1", fate.BESIDE_IT, BUILT, OLD)])], AGAIN,
      fate.CHANGED_SINCE, "before worker.md changed calc.py"),
@@ -151,9 +175,9 @@ def test_a_finding_ends_by_the_first_rule_that_matches(goes, now, kw, state,
     ([go("worker.md", [item("3.1", BUILT)], None, [
         ruled("3.1", fate.BESIDE_IT, BUILT)])], AGAIN, fate.CHANGED_SINCE,
      "changed the code")],
-    ids=["A no mark", "A a mark that is neither", "A no code line",
-         "A one line of two not read", "C its finder's word, before the code",
-         "C the lead's, before the code", "D the file changed since",
+    ids=["A no mark", "A a mark that is neither",
+         "A one line of two not read", "D its finder's word, before the code",
+         "D the lead's, before the code", "D the file changed since",
          "D the file is gone", "D a file the run changed", "E an old item",
          "E an old ruling", "D the code, for one with no line"])
 def test_a_word_that_does_not_hold_ends_not_settled_and_says_why(
@@ -174,8 +198,13 @@ def test_a_later_item_takes_a_ruling_that_was_given_on_what_it_says(
         ruled("3.1", fate.BESIDE_IT, BUILT, OLD)]),
             go("reviewer.md", [item("4.1", BUILT, OLD)], mark,
                words="told is wrong")]
-    assert end(goes, BUILT, 1)["state"] == (fate.OWN if ask else fate.BESIDE)
+    got = end(goes, BUILT, 1)
+    assert got["state"] == (fate.UNSETTLED if ask else fate.BESIDE)
     assert end(goes, BUILT)["state"] == fate.BESIDE
+    if ask:
+        assert fate.said(fate.records(goes, "planner.md")[1], got).startswith(
+            "ruled beside by planner.md on the code as it is, and reviewer.md"
+            " marks it on the path after that")
 
 
 def test_a_ruling_that_no_longer_holds_is_taken_by_nobody():
@@ -185,15 +214,43 @@ def test_a_ruling_that_no_longer_holds_is_taken_by_nobody():
     assert end(goes, BUILT, 1)["why"] == fate.NO_WORD
 
 
-@pytest.mark.parametrize("mark", ["yes", None, "no"])
-def test_a_finding_named_again_after_the_change_is_left_whatever_was_added(
-        mark):
-    """its line changed since it was sent back and a test added since is
+@pytest.mark.parametrize("mark, state", [
+    ("yes", fate.OWN), (None, fate.UNSETTLED), ("no", fate.UNSETTLED)])
+def test_a_finding_named_again_after_the_change_is_never_fixed(mark, state):
+    """its line changed since it was sent back and a test added since went
     green, but the reader who looked after the change names it still."""
     goes = SENT_ + [go("reviewer.md", [item("7.1", MENDED, OLD)], mark)]
     got = end(goes, MENDED, 1, since=["t::new"])
-    assert (got["state"], got["why"]) == (fate.OWN, "again")
-    assert end(goes, MENDED, since=["t::new"])["state"] == fate.CHANGED
+    assert (got["state"], got["why"]) == (state, "again")
+    assert end(goes, MENDED, since=["t::new"])["state"] == fate.UNSETTLED
+
+
+TWO = tl.NL.join(["def told(a):", "    x = a", "    return show(x)", "", "",
+                  "def other(x):", "    return show(x)", ""])
+
+
+@pytest.mark.parametrize("now, changed", [
+    (TWO.replace("x = a\n    return show(x)", "x = a\n    return str(x)"),
+     True), ("import os\n" + TWO, False)], ids=["put right", "moved"])
+def test_a_line_that_reads_as_another_of_its_file_is_seen_to_change(
+        tmp_path, now, changed):
+    run = place(tmp_path)
+    (tmp_path / "calc.py").write_text(CALC + TWO, encoding="utf-8")
+    [f] = placed(run, 1, "told ends twice, at calc.py:9")
+    (tmp_path / "calc.py").write_text(CALC + now, encoding="utf-8")
+    assert fate.moved(f["cites"], f["at"], asking.reader(run)) is changed
+
+
+@pytest.mark.parametrize("ran, want, holds", [
+    ("ui/a.test.ts", "ui/a.test.ts::sorts it", True),
+    ("ui/a.test.ts", "ui/b.test.ts::sorts it", False),
+    ("t/test_a.py::test_x[1]", "t/test_a.py::test_x", True),
+    ("t/test_a.py::test_y", "t/test_a.py::test_x", False)])
+def test_a_record_of_a_whole_file_holds_each_test_in_it(ran, want, holds):
+    end_ = summary.End([{"gates": [{"gate": "red-first", "detail": "", "tests":
+                                    [{"test": ran, "before": "red",
+                                      "after": "green"}]}]}])
+    assert (end_.seen_red(want), end_.held_green(want)) == (holds, holds)
 
 
 def test_a_run_that_stopped_before_the_round_ended_says_so():
@@ -290,6 +347,16 @@ def test_a_line_that_cannot_be_read_is_held_as_not_read(tmp_path):
     assert f["at"]["files"]["gone.py"] is None
     assert [f["at"]["lines"][k] == "" for k in (
         "far.py:9", "gone.py:3", "calc.py:2")] == [True, True, False]
+
+
+def test_a_file_whose_name_has_no_dot_is_cited_when_the_place_holds_it(
+        tmp_path):
+    (tmp_path / "Makefile").write_text("all:" + NL + "\techo" + NL,
+                                       encoding="utf-8")
+    run = place(tmp_path)
+    [f] = placed(run, 1, "it takes ages: 2, or x:3, at Makefile:2.")
+    assert [c["as"] for c in f["cites"]] == ["Makefile:2"]
+    assert f["at"]["lines"]["Makefile:2"]
 
 
 def test_a_line_the_run_wrote_is_followed_by_what_it_reads(tmp_path):

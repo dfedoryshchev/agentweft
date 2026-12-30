@@ -3354,16 +3354,13 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                                 else ", no test names it")
                  + ("; " + besides.also_said(f) if f.get("also") else "")
                  + " (" + ", ".join(roles) + ")"
-                 for f, roles in put_right]))
+                 for f, roles in put_right if not f.get("why")]))
     why.append((front.CLOSED, list(named[0])))
     why.append((besides.BEYOND, list(beyond)))
-    why.append((front.CHANGED_LEFT, [
-        besides.changed_said(f, r) for f, r in left_beside
-        if f["state"] == fate.CHANGED]))
-    open_beside = [(f, r) for f, r in left_beside
-                   if f["state"] != fate.CHANGED]
-    placed_beside, take_up = beside_lines(open_beside) if beside_lines \
-        else ([(f, r, "") for f, r in open_beside], "")
+    why.append((front.PUT_RIGHT, [besides.round_said(f, r)
+                                  for f, r in put_right if f.get("why")]))
+    placed_beside, take_up = beside_lines(left_beside) if beside_lines \
+        else ([(f, r, "") for f, r in left_beside], "")
 
     def left_line(f, roles, words):
         return (f["defect"] + ("" if f["fixed"] is False
@@ -4369,6 +4366,11 @@ class End:
                                if p.get("writes") in ("product", "tests")]
                               or [-1])
         self.unread_end = bool(stopped) and left is None
+        self.was_red = set(
+            t["test"] for p in passes for g in p.get("gates") or ()
+            for t in g.get("tests") or ()
+            if isinstance(t, dict) and t.get("test")
+            and t.get("before") == "red")
         self.records, newest, self.withheld, has = [], None, set(), set()
         for n in range(len(passes) - 1, -1, -1):
             for g in reversed(passes[n].get("gates") or ()):
@@ -4441,10 +4443,17 @@ class End:
     @staticmethod
     def whole_or_case(ran, want):
         """whether a run of `ran` ran the test id `want`, one case of it, or a
-        test of `want`, a file run whole."""
+        test of `want`, a file run whole; a record of a whole file holds each
+        test in it."""
         have, want = test_id(ran), test_id(want)
         return ran_whole(ran, want) or have.split("[", 1)[0] == want \
-            or "::" not in want and have.split(" ", 1)[0] == want
+            or "::" not in want and have.split(" ", 1)[0] == want \
+            or "::" not in have and want.split("::", 1)[0] == have
+
+    def seen_red(self, test):
+        """whether a gate of the run saw the test, or its file run whole, red
+        without the change."""
+        return any(self.whole_or_case(t, test) for t in self.was_red)
 
     def held_green(self, test):
         """whether the newest record that holds the test, or a case of it,
@@ -4519,10 +4528,12 @@ def ends_of(every, end, ends=None):
         f = besides.ended(fixed_at_end(f, end), ends)
         if f["fixed"] and f["state"] != fate.FIXED:
             f.update(fixed=None, red_end=f["test"], end_state=front.UNTIED)
+        elif f["state"] == fate.FIXED and not f["fixed"]:
+            f.update(fixed=True, test=f["by"])
         found.append((f, roles))
     return (found, besides.merged([
-        x for x in found if x[0]["state"] != fate.FIXED]), [
-            x for x in found if x[0]["state"] == fate.FIXED])
+        x for x in found if x[0]["state"] != fate.FIXED]),
+        besides.merged([x for x in found if x[0]["state"] == fate.FIXED]))
 
 
 def left_said(own, unsettled):

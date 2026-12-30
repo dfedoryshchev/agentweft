@@ -387,10 +387,14 @@ and `continued`
   own answers keep theirs too. `at` is how the code it cites stood as the step
   handed over: `code`, one hash of the product files the run had changed by
   then, "" for none; `files`, a hash of each cited product file; `lines`, one
-  of what each cite reads. line ends and the blanks at a line's end are no
+  of what each cite reads, with `many`, how many lines of the file read so
+  where the run wrote the line and more than one does. line ends and the
+  blanks at a line's end are no
   change, and a file or line that could not be read is null or "". a line
   written before the field holds none, and nothing on it is taken as beside
-  the request (`writing-a-flow.md`, what each finding ends as).
+  the request (`writing-a-flow.md`, what each finding ends as). an item that
+  says it is fixed and names a test holds `tests` too, the tests the run had
+  before the step's pass, each with a hash of its code.
 - `touched`: each earlier finding's cite whose line this step changed after
   the finding was written, `[{"id", "as"}]`, once per cite (the found-beside
   section, below).

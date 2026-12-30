@@ -8,25 +8,31 @@ finding, its finder's `no` or the lead's ruling, holds only while that code
 stands so (`loose`), and only for the finding it was given on, or another of
 the same lines and the same spec line (`same`).
 
-`standing` says whether a word on it holds, and `fate` what a finding ends as.
-missing input is never a word: what cannot be read ends NOT SETTLED and is
-said. nothing here calls a model, parks, stops a run or reads the ticket
-store.
+one predicate (`standing`) serves the asking and the end, so the two cannot
+drift apart, and `fate` says what a finding ends as. FIXED needs a test the
+runner saw red before and green now, tied to the finding; OWN, which ends a run
+done in part, only what a program is sure of; what lies between is NOT SETTLED
+and is said. missing input is never a word. nothing here calls a model, parks,
+stops a run or reads the ticket store.
 """
 from . import besides
 
-FIXED, FOUND, CHANGED = "fixed", "found", "changed, not proven"
+FIXED, FOUND = "fixed", "found"
 OWN, BESIDE, UNSETTLED = "own path left", "beside", "not settled"
 # the strongest first: the one a line that joins two findings is said under
-STRENGTH = (OWN, UNSETTLED, CHANGED, BESIDE, FOUND, FIXED)
+STRENGTH = (OWN, UNSETTLED, BESIDE, FOUND, FIXED)
 
 # how the lead ruled on a finding, then what came of an ask that ruled nothing
 SENT, NOWHERE, BESIDE_IT, LEFT_TO = "sent", "nowhere", "beside", "operator"
 UNPAID, NOT_READ = "unpaid", "not read"
 RULED = (SENT, NOWHERE, BESIDE_IT, LEFT_TO)
+MOST_ASKS = 2
 
 NO_WORD, OPEN, NO_CODE_YET = "A", "B", "C"
 CHANGED_SINCE, RUNS_FILE, NO_HASHES = "D", "D, the run's own file", "E"
+
+# what a step's own `fixed: yes` comes to
+SHOWN, SAID, RED = "shown", "said", "red"
 
 
 def at_of(said):
@@ -43,7 +49,9 @@ def records(goes, lead=None):
     """-> the record of each finding of `goes`, [(step, handoff block, its
     placed findings, the rulings its line holds)] in the order they ran: the
     ADJACENT items and the old breaches a plan marks. an item of the `lead`'s
-    own is its word as it writes it: ruled beside, unless it marks it `yes`."""
+    own is its word as it writes it: ruled beside, unless it marks it `yes`.
+    `had` is the tests there were before the pass that says it fixed it, None
+    when that is not known."""
     from . import asking, summary
 
     out = []
@@ -55,7 +63,10 @@ def records(goes, lead=None):
             one = {"id": e["id"], "by": by, "n": n, "at": at_of(e.get("at")),
                    "spec": [s for s in e.get("spec") or ()
                             if isinstance(s, str)],
-                   "cites": cites_of(e.get("cites")), "words": [], "asks": []}
+                   "cites": cites_of(e.get("cites")), "words": [], "asks": [],
+                   "fixed": False, "test": "",
+                   "had": e["tests"] if isinstance(e.get("tests"), list)
+                   else None}
             if isinstance(e.get("said"), str):
                 one.update(said=e["said"], mark="no")
             else:
@@ -64,8 +75,10 @@ def records(goes, lead=None):
                         or not isinstance(said[int(k) - 1], str):
                     continue
                 item = said[int(k) - 1]
+                read = summary.beside(item)
                 one.update(said=asking.split_found(item)[0],
-                           mark=summary.beside(item).get("path"))
+                           fixed=read["fixed"] is True, test=read["test"],
+                           mark=read.get("path"))
             if by == lead and one["mark"] != "yes":
                 one["words"].append({"how": BESIDE_IT, "place": (n, -1),
                                      "at": one["at"], "cites": one["cites"],
@@ -128,18 +141,21 @@ def same(one, other):
 def loose(at, now, finder=False):
     """-> (why a word given on the code as `at` has it does not hold on the
     code as `now` has it, the file or line it turns on), ("", "") while it
-    holds. a `finder`'s own `no` is held to more: it is no word with no code
-    line, or one not read, and none in a file this run changed, before it was
-    written or after. a ruling on such a finding holds while no product file
-    changed at all."""
+    holds. a `finder`'s own `no` is no word where a line it cites could not be
+    read, nor in a file this run changed, before it was written or after; one
+    that cites no product line holds, since no code speaks of it. a ruling on
+    a finding with no line to follow holds while no product file changed.
+    NO_CODE_YET, said last, is a word whose files all read as they did, given
+    before there was code: it is asked about once, and stands if nobody can
+    be."""
     if at is None or now is None:
         return NO_HASHES, ""
     unread = [k for part in ("files", "lines")
               for k, seen in sorted(at[part].items()) if not seen]
-    if finder and (unread or not at["files"]):
-        return NO_WORD, unread[0] if unread else ""
-    if not at["code"] and now["code"]:
-        return NO_CODE_YET, ""
+    if finder and unread:
+        return NO_WORD, unread[0]
+    if finder and not at["files"]:
+        return "", ""
     for rel, seen in sorted(at["files"].items()):
         if seen and now["files"].get(rel) != seen:
             return CHANGED_SINCE, rel
@@ -149,7 +165,7 @@ def loose(at, now, finder=False):
                 return RUNS_FILE, rel
     elif (unread or not at["files"]) and at["code"] != now["code"]:
         return CHANGED_SINCE, ""
-    return "", ""
+    return (NO_CODE_YET if not at["code"] and now["code"] else ""), ""
 
 
 def newest(rec, every, read):
@@ -179,13 +195,34 @@ def standing(rec, every, read):
     cites (`asking.reader`)."""
     word = newest(rec, every, read)
     if word is not None:
-        return (word,) + (loose(word["at"], read(word["cites"], word["at"]))
-                          if word["how"] == BESIDE_IT else ("", ""))
+        # the lead's own item is held as any finder's `no` is
+        bare = word.get("born") and rec["mark"] == "no" \
+            and not (word["at"] or {"files": 1})["files"]
+        return (word,) + (("", "") if word["how"] != BESIDE_IT or bare else
+                          loose(word["at"], read(word["cites"], word["at"])))
     if rec["mark"] == "yes":
         return None, OPEN, ""
     if rec["mark"] != "no":
         return None, NO_WORD, "mark"
     return (None,) + loose(rec["at"], read(rec["cites"], rec["at"]), True)
+
+
+def ruled_down(rec, every, read):
+    """-> the lead's word that this finding, marked `yes` now, is beside the
+    request, given before on the code as it still is, None for none."""
+    return next((o["words"][-1] for o in every if o is not rec and o["words"]
+                 and same(rec, o) and o["words"][-1]["how"] == BESIDE_IT
+                 and not o["words"][-1].get("born")
+                 and not loose(o["words"][-1]["at"], read(
+                     o["words"][-1]["cites"], o["words"][-1]["at"]))[0]), None)
+
+
+def asks_of(rec, every):
+    """-> how often the lead was asked about this finding; an ask of an item
+    not marked `yes` is none about one that is."""
+    return sum(1 for o in every if o is rec or same(rec, o) and (
+        rec["mark"] != "yes" or o["mark"] == "yes")
+               for a in o["asks"] if a["how"] != UNPAID)
 
 
 def moved(cites, at, read):
@@ -198,33 +235,104 @@ def moved(cites, at, read):
         for k, seen in at["lines"].items())
 
 
-def fate(rec, every, read, since, builds=True):
+def owed(every, read, lead):
+    """-> [(the record, why its word does not hold, what that turns on)] of
+    each finding the `lead` is asked about now, each finding once, the item
+    marked `yes` for it when there is one: every one with no word that holds,
+    asked fewer than MOST_ASKS times. a step's word that it fixed one takes
+    nothing off. the lead is not asked about its own `yes` before there is
+    code: it planned that."""
+    out = []
+    for rec in every:
+        _, why, what = standing(rec, every, read)
+        if not why or asks_of(rec, every) >= MOST_ASKS:
+            continue
+        if why == OPEN and rec["by"] == lead and not read([], None)["code"]:
+            continue
+        out.append((rec, why, what))
+    first = []
+    for one in sorted(out, key=lambda o: o[0]["mark"] != "yes"):
+        if not any(same(one[0], had[0]) for had in first):
+            first.append(one)
+    return [one for one in out if any(one is had for had in first)]
+
+
+def asked_for(rec, why, what):
+    """-> why the lead is asked about `rec`, in the words its ask ends on."""
+    if why == OPEN:
+        return "its finder marks it on the request's path"
+    if why == NO_WORD:
+        return "its finder did not say whether it is on the request's path" \
+            if what == "mark" else what + ", which it cites, cannot be read"
+    if why == NO_HASHES:
+        return "how the code stood when it was written is not on record"
+    word = rec["words"][-1] if rec["words"] else None
+    given = "its finder marked it beside the request" if word is None else \
+        "you marked it beside the request" if word.get("born") else \
+        "you ruled it beside the request"
+    if why == NO_CODE_YET:
+        return given + " before the code was written: rule on it again, on" \
+            " the code as it is now"
+    if why == RUNS_FILE:
+        return given + ", and this run changed " + what + ", which it cites"
+    return given + ", and " + (what or "the code") + " changed after that:" \
+        " rule on it again, on the code as it is now"
+
+
+def fate(rec, every, read, tests=lambda had: {}, claim=lambda rec: "",
+         builds=True):
     """-> {"state", "why", "what", "word"} of the finding `rec` of `every` on
-    the tree the run leaves, the first that matches. `since(word)` gives the
-    tests added after a ruling that are green at the end, and `builds` says
-    whether the run writes the product: where it does not, a finding is what
-    the run is for. never FIXED: that is the runner's own mark's to say
-    (`summary.reconciled`), and no step's."""
+    the tree the run leaves, the first that matches. `tests(had)` gives the
+    tests that are not among `had`: `shown`, seen red before and green now,
+    and `red`, red now. `claim(rec)` is what the item's own `fixed: yes` comes
+    to (SHOWN, SAID, RED, "" for none). `builds` says whether the run writes
+    the product: where it does not, a finding is what the run is for."""
     if not builds:
         return ending(FOUND)
     word, why, what = standing(rec, every, read)
-    how = word["how"] if word else ""
-    if how == SENT:
-        later = rec["n"] > word["place"][0]
-        if not moved(*(rec["cites"], rec["at"]) if later
-                     else (word["cites"], word["at"]), read):
-            return ending(OWN, "again" if later else "stands", "", word)
-        tests = since(word)
-        return ending(CHANGED, "tests", ", ".join(tests), word) if tests \
-            else ending(OWN, "no test", "", word)
-    if how == NOWHERE:
-        return ending(OWN, "no step", "", word)
+    how, stated, now = word["how"] if word else "", claim(rec), read([])["code"]
+    if stated == SHOWN:
+        return ending(FIXED, "claimed", rec["test"], word)
+    if how in (SENT, NOWHERE):
+        return sent_on(rec, every, read, tests, word, now)
     if why == OPEN:
-        return ending(CHANGED, "nobody") if moved(
-            rec["cites"], rec["at"], read) else ending(OWN, OPEN)
-    if how in ("", BESIDE_IT) and not why:
-        return ending(BESIDE, "", "", word)
+        down = ruled_down(rec, every, read)
+        if stated == RED:
+            return ending(OWN, RED, rec["test"])
+        if down:
+            return ending(UNSETTLED, "ruled down", "", down)
+        if stated or rec["at"] is None:
+            return ending(UNSETTLED, stated or NO_HASHES)
+        return ending(OWN, OPEN) if rec["at"]["code"] == now \
+            else ending(UNSETTLED, OPEN)
+    if how in ("", BESIDE_IT) and why in ("", NO_CODE_YET):
+        return ending(BESIDE, why, "", word)
     return ending(UNSETTLED, why or how, what, word)
+
+
+def sent_on(rec, every, read, tests, word, now):
+    """-> how a finding the lead called for a fix of ends (`fate`): fixed when
+    a line it or the lead's mark cites changed since, a test added since was
+    red before and is green, and no step named it again after the change; left
+    when nothing of the product changed since, a test added since is red, or
+    it is marked `yes` on the code as it ends; else not settled."""
+    late = rec["n"] > word["place"][0]
+    if late and rec["mark"] == "yes" and rec["at"] \
+            and rec["at"]["code"] == now:
+        return ending(OWN, "again", "", word)
+    if word["at"] is None:
+        return ending(UNSETTLED, NO_HASHES, "", word)
+    if word["at"]["code"] == now:
+        return ending(OWN, word["how"], "", word)
+    got = tests(word["tests"]) if word["how"] == SENT else {}
+    if got.get("red"):
+        return ending(OWN, RED, ", ".join(got["red"]), word)
+    shown = ", ".join(got.get("shown") or ())
+    if late or any(o["n"] > word["place"][0] and same(rec, o) for o in every):
+        return ending(UNSETTLED, "again", "", word)
+    if shown and moved(word["cites"], word["at"], read):
+        return ending(FIXED, "round", shown, word)
+    return ending(UNSETTLED, "tests" if shown else "code", shown, word)
 
 
 def ending(state, why="", what="", word=None):
@@ -232,12 +340,14 @@ def ending(state, why="", what="", word=None):
 
 
 NOT_RULED = "nobody ruled on it"
-STILL = "it was sent back to be put right, and a later step still names it"
+STILL = "a later step still names it"
 NO_STEP = ("the lead calls for a fix, and no step of this run is held to a red"
            " test, so none was sent out for it")
 LEFT = "the lead leaves it to the operator: "
 ASK_SAID = {UNPAID: "the run could not pay for the lead",
             NOT_READ: "the lead's answer could not be taken"}
+EARLY = "before the code was written"
+FAR = "in a file this run did not change"
 
 
 def before(step, rel):
@@ -247,54 +357,72 @@ def before(step, rel):
     return "before " + (rel or "the code") + " changed"
 
 
-def said(rec, end, changed_by=lambda n, rel: "", stopped=False, code=None):
+def said(rec, end, changed_by=lambda n, rel: "", stopped=False):
     """-> why the finding ends so, in words, "" where its line says it all.
-    `changed_by` gives the step that changed the code after the nth go,
-    `code` the product as the run leaves it (`at`'s own `code`)."""
+    `changed_by` gives the step that changed the code after the nth go."""
     state, why, word = end["state"], end["why"], end["word"]
     asked = rec["asks"][-1]["how"] if rec["asks"] else ""
     unread = "; " + ASK_SAID[asked] if asked in ASK_SAID else ""
+    back = NO_STEP if word and word["how"] == NOWHERE else \
+        "sent back to " + (word.get("to") or "be put right") if word else ""
+    if state == FIXED:
+        return back + ", and shown by " + end["what"] + ", red before and" \
+            " green now" if why == "round" else ""
     if state == OWN:
-        if why in ("stands", "no test"):
-            out = "sent back to " + (word["to"] or "be put right")
-            if stopped:
-                return out + ", and the run stopped before that was shown"
-            if why == "no test":
-                return out + ", and no test added since is green at the end"
-            return out + ", and no line it cites changed since" + (
-                " (that round changed no product file)"
-                if word["at"] and code == word["at"]["code"] else "")
+        if why == RED:
+            return (back or "its finder marks it so") + ", and " \
+                + end["what"] + " is red at the end"
         if why == "again":
-            return STILL
-        if why == "no step":
+            return back + ", and " + STILL + " on the code as it is"
+        if why == NOWHERE:
             return NO_STEP
+        if why == SENT:
+            return back + (", and the run stopped before that was shown"
+                           if stopped else ", and no product file changed"
+                           " since")
         return "its finder marks it so, " + NOT_RULED + unread
-    if state == CHANGED:
-        return "tests added since, green at the end: " + end["what"] \
-            if why == "tests" else NOT_RULED
     if state == BESIDE:
-        return ("by " + word["by"] + (
-            ", as it wrote it down" if word.get("born") else ", asked about it"
-            ) if word and word.get("by") else "by its finder's mark, in a file"
-                " this run did not change")
+        early = " " + EARLY if why == NO_CODE_YET else ""
+        if word and word.get("by") and not word.get("born"):
+            return "ruled beside by " + word["by"] + early
+        if not (rec["at"] or {"files": 1})["files"]:
+            return "marked beside by " + rec["by"] + "; it cites no line of" \
+                " the product"
+        return "marked beside by " + rec["by"] + early + ", " + FAR
     if state != UNSETTLED:
         return ""
+    if why in ("again", "tests", "code"):
+        at = changed_by(word["place"][0], "")
+        out = back + "; " + (at or "a step") + " changed the code since"
+        if why == "again":
+            return out + ", and " + STILL
+        return out + (" and " + end["what"] + " went from red to green, but no"
+                      " line it cites changed" if why == "tests" else
+                      ", and no new test was seen red before and green now")
+    if why == "ruled down":
+        return "ruled beside by " + str(word["by"]) + " on the code as it is," \
+            " and " + rec["by"] + " marks it on the path after that" + unread
+    if why == SAID:
+        return "a step says it fixed it, no check of the runner shows that," \
+            " and " + NOT_RULED + unread
+    if why == OPEN:
+        at = changed_by(rec["n"], "")
+        return "its finder marks it on the path, " + (at or "a step") \
+            + " changed the code since, no test shows it, and " + NOT_RULED \
+            + unread
     if why == LEFT_TO:
         return LEFT + word["why"]
     if why == NO_WORD:
         return ("its finder did not say whether it is on the request's path"
                 if end["what"] == "mark" else end["what"] + ", which it cites,"
-                " cannot be read" if end["what"] else "it cites no code line"
-                ) + ", and " + NOT_RULED + unread
+                " cannot be read") + ", and " + NOT_RULED + unread
     if why == NO_HASHES:
         return "its record does not hold how the code stood when " + (
             "it was ruled on" if word else "it was written")
     given = "ruled beside by " + str(word["by"]) if word and word.get("by") \
         and not word.get("born") else "marked beside by " + rec["by"]
     at = word["place"][0] if word else rec["n"]
-    if why == NO_CODE_YET:
-        when = before(changed_by(at, ""), "")
-    elif why == RUNS_FILE:
+    if why == RUNS_FILE:
         when = "in " + end["what"] + ", which this run changed"
     else:
         when = before(changed_by(at, end["what"]), end["what"])

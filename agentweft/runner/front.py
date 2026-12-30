@@ -540,6 +540,8 @@ CLAIMS = {
     ("fix, the runner's", UNREAD): ("held, shown by {test}, not held green"
                                     " at the end of the run"),
     ("fix, beside", PROVED): "also fixed beside the change:",
+    ("fix, on the path", PROVED): "found late on the request's own path, sent"
+                                  " back and put right:",
     ("fix, beside, its test", PROVED): ", shown by ",
     ("fix, said by a step", PROVED): "fixed, shown by ",
     ("fix, said by a step", UNREAD): ("said fixed, shown by {test}, not held"
@@ -814,7 +816,7 @@ def yours_in(lines):
     return count
 
 
-CHANGED_LEFT = "changed after it was found, not proven by a red test:"
+PUT_RIGHT = claim("fix, on the path")
 # what a flow that writes no product found: that is what such a run is for
 ONLY_FOUND = "found, and this flow changes no product:"
 # the last line under what was left: no item, the command for one
@@ -1008,7 +1010,7 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
                              broken, answers, fates, yours))
         out.append("")
         out.extend(_section("why", why, most, width,
-                            entire=(ALSO_FIXED, CLOSED, CHANGED_LEFT,
+                            entire=(ALSO_FIXED, CLOSED, PUT_RIGHT,
                                     besides.BEYOND)))
         out.append("")
         out.extend(_section("not done", not_done, most, width, WHOLE,

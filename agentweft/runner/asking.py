@@ -669,6 +669,12 @@ def finding_id(seq, k):
     return str(seq) + "." + str(k)
 
 
+# a cite of a file whose name has no dot and no folder, a Makefile say: words
+# are told from it by the place, which holds that file or does not
+BARE = re.compile(r"(?<![\w./:\\-])([A-Za-z_][\w-]*):(\d+)(?:-(\d+))?"
+                  r"(?!\w|\.\w)")
+
+
 def placed_findings(run, step, out, seq):
     """-> [{"id", "spec", "cites"}] for each ADJACENT item of `step`'s
     handoff, read at the one moment the tree the step saw is on disk: its
@@ -676,7 +682,10 @@ def placed_findings(run, step, out, seq):
     as written {"as", "start", "why"}, the line on the start commit
     (`place_cite`) or None with why not; a range is its first line, with
     `to` its last. the head joins findings and marks
-    by these, never by a cite's text. [] for a handoff with no block."""
+    by these, never by a cite's text. one that says it is fixed and names a
+    test holds the `tests` there were before the pass (`run.tests_before`), so
+    a test written for it is told from one that was there. [] for a handoff
+    with no block."""
     block = getattr(out, "block", None)
     if seq is None or not isinstance(block, dict) \
             or block.get("state") not in (PRESENT, PARTIAL):
@@ -688,7 +697,9 @@ def placed_findings(run, step, out, seq):
             continue
         said, _, _ = split_found(item)
         specs, cites = [], []
-        for m in ruling.MARKED.finditer(said):
+        for m in list(ruling.MARKED.finditer(said)) + [
+                m for m in BARE.finditer(said)
+                if (Path(run.workdir) / m.group(1)).is_file()]:
             rel = ruling.path_of(m.group(1))
             ranged = m.group(3) and m.group(3) != m.group(2)
             cite = rel + ":" + m.group(2)
@@ -709,7 +720,17 @@ def placed_findings(run, step, out, seq):
                 c["to"] = int(m.group(3))
             cites.append(c)
         found.append({"id": finding_id(seq, k), "spec": specs, "cites": cites})
+        fix = fixed_beside(item)
+        if fix["fixed"] and fix["test"] and isinstance(
+                getattr(run, "tests_before", None), list):
+            found[-1]["tests"] = list(run.tests_before)
     return note_placed(run, stamped(run, found))
+
+
+def fixed_beside(item):
+    from .summary import beside
+
+    return beside(item)
 
 
 def stamped(run, found):
@@ -733,9 +754,11 @@ def reader(run):
     while it changed none, "files": {each cited product file: its hash, None
     when it cannot be read}, "found": the same as the run found them, "lines":
     {each cite as written: the hash of what it reads, "" when it cannot be
-    read}}. a line is followed from the start commit, or, one the run wrote,
-    looked for by what it read in `at`. a line's end and the blanks at it are
-    no change. each file is read once, and the place once."""
+    read}, "many": {a cite the run wrote whose words more than one line of its
+    file reads: how many}}. a line is followed from the start commit, or, one
+    the run wrote, looked for by what it read in `at`: fewer lines that read
+    so than there were is a change of it. a line's end and the blanks at it
+    are no change. each file is read once, and the place once."""
     from . import besides
 
     start = getattr(run, "start", None)
@@ -777,9 +800,18 @@ def reader(run):
         at = lines_at[(rel, s)]
         return was or [], now[at - 1] if at else None
 
-    def reads(c, rel, n, seen):
-        now, last = text(rel, None), c.get("to")
-        many = min(max((last if isinstance(last, int) else n) - n, 0), LONGEST)
+    def past(c, n):
+        last = c.get("to")
+        return min(max((last if isinstance(last, int) else n) - n, 0), LONGEST)
+
+    def alike(c, rel, n, seen):
+        """-> how many lines of the file read as `seen` now."""
+        now, many = text(rel, None) or [], past(c, n)
+        return sum(span(now, i, many) == seen
+                   for i in range(1, len(now) + 1 - many)) if seen else 0
+
+    def reads(c, rel, n, seen, had):
+        now, many = text(rel, None), past(c, n)
         if now is None or seen == "" or c.get("why") not in READABLE:
             return ""
         s = int(c["start"].rpartition(":")[2]) if c.get("start") else 0
@@ -787,8 +819,7 @@ def reader(run):
             line = followed(rel, s)[1] if s and not many else None
             return span(now, n, many) if line is None else seen_of(line)
         if many or not s:
-            return seen if any(span(now, i, many) == seen for i in
-                               range(1, len(now) + 1 - many)) else ""
+            return seen if alike(c, rel, n, seen) >= had else ""
         was, line = followed(rel, s)
         if line is not None and seen_of(line) == seen \
                 or moved_whole(was, now, seen):
@@ -796,16 +827,20 @@ def reader(run):
         return seen_of(line) if line is not None else ""
 
     def read(cites, at=None):
-        out = {"code": product(), "files": {}, "found": {}, "lines": {}}
-        lines = (at or {}).get("lines") or {}
+        out = {"code": product(), "files": {}, "found": {}, "lines": {},
+               "many": {}}
+        lines, had = ((at or {}).get(k) or {} for k in ("lines", "many"))
         for c in cites:
             rel, _, n = c["as"].rpartition(":")
             if c.get("why") == NOT_CODE or not n.isdigit():
                 continue
             out["files"][rel] = whole(rel, None)
             out["found"][rel] = whole(rel, start)
-            out["lines"][c["as"]] = reads(
-                c, rel, int(n), lines.get(c["as"], "") if at else None)
+            line = out["lines"][c["as"]] = reads(
+                c, rel, int(n), lines.get(c["as"], "") if at else None,
+                had.get(c["as"], 1))
+            if not c.get("start") and alike(c, rel, int(n), line) > 1:
+                out["many"][c["as"]] = alike(c, rel, int(n), line)
         return out
     return read
 
@@ -901,14 +936,13 @@ def own_line(run, cite):
 
 def in_request(run, step, out, seq=None, goes=()):
     """-> what the steps found that the lead rules on at the end of `step`:
-    each item of `goes`, the run's steps so far and what they found
-    (`ownpath.to_ask`), that may lie on the request's own path, and a dispute
-    of the lead's decision. any other item is beside the request and goes to
-    nobody."""
+    each finding of `goes`, the run's steps so far and what they found, that
+    no word holds on (`ownpath.to_ask`), and a dispute of the lead's decision.
+    any other goes to nobody."""
     from . import ownpath
 
     # a leg that carries a run on placed none of what the leg before it found
-    for _, _, found in goes:
+    for _, _, found, _ in goes:
         note_placed(run, [f for f in found or () if isinstance(f, dict)
                           and isinstance(f.get("id"), str)])
     return ownpath.to_ask(run, step, goes) + against_lead(run, step, out, seq)
@@ -1023,7 +1057,7 @@ def stamp_rulings(run):
         lines = (own.get("at") or {}).get("lines") or {}
         at = read([c for c in cites if c["as"] not in lines])
         kept = read([c for c in cites if c["as"] in lines], own.get("at"))
-        for part in ("files", "lines"):
+        for part in ("files", "lines", "many"):
             at[part].update(kept[part])
         at.pop("found")
         said["at"] = at
@@ -1360,7 +1394,7 @@ def stale_held(run, said, pairs):
 def finding_pass(run, step, found, given, where, folder):
     """-> (the lead's Handoff or None, what follows, the question as the
     operator gets it): the findings of `step` (`findings`) go to the lead in
-    one numbered ask, once per (spec line, code line) per run. for each the
+    one numbered ask. for each the
     lead answers `FIX <n>: <spec line> for <the path>` with its mark under
     it or them, `DECIDED <n>:` with a why, or `ESCALATE <n>:`. every mark
     under a FIX (`lead_fixes`) the runner can place (`placed_at`) is held on
@@ -1390,8 +1424,7 @@ def finding_pass(run, step, found, given, where, folder):
     run.found_ruled = []
 
     def keys(fs):
-        return set(found_key(run, p) for f in fs for p in f[1]).union(
-            *[f[4] for f in fs if len(f) > 4])
+        return set(found_key(run, p) for f in fs for p in f[1])
 
     def parked():
         """keep only the disputes as asked: the rest was not ruled on."""

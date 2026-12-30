@@ -23,6 +23,7 @@ OTHER = (tl.TEST + NL + NL + "def test_told_has_the_number():" + NL
          + "    from calc import told" + NL + NL
          + '    assert told(2, 3).startswith("= 6")' + NL)
 BLANK = br.THROUGH.replace("said + chr(10)", "said + chr(10)  # end")
+OWN_WAY = br.THROUGH.replace("show(str(mul(a, b)))", "str(mul(a, b))")
 
 
 def go(tmp_path, monkeypatch, planner, tester=None, worker=None,
@@ -67,28 +68,63 @@ def top(folder):
     return br.head_of(folder).split(NL)[0]
 
 
-@pytest.mark.parametrize("tests, code, why", [
-    (tl.TEST, br.THROUGH, "no line it cites changed since (that round changed"
-     " no product file)"),
-    (OTHER, br.THROUGH.replace("show(str(", 'show("= " + str('),
-     "no line it cites changed since"),
-    (tl.TEST, BLANK, "no test added since is green at the end")],
-    ids=["not a byte changed", "another thing changed", "the line touched"])
-def test_one_sent_back_and_not_put_right_is_left_first_with_its_ticket(
-        tmp_path, monkeypatch, tests, code, why):
-    out = go(tmp_path, monkeypatch, [tl.PLAN, FIX],
-             reviewer=[br.page(tl.OK, op.SHARED, mark="yes"), tl.OK],
-             tests=[("tests/test_mul.py", tl.TEST),
-                    ("tests/test_mul.py", tests)], codes=(br.THROUGH, code))
-    asked, _, exit_, folder, place = out
-    assert asked.count("tester.md") == 2 and exit_ == stops.EXIT_PART
-    [line] = under(folder, front.OWN_LEFT)
+@pytest.mark.parametrize("tests, code, sure, why", [
+    (tl.TEST, br.THROUGH, True, "and no product file changed since"),
+    (OTHER, br.THROUGH.replace("show(str(", 'show("= " + str('), False,
+     "worker.md changed the code since and"
+     " tests/test_mul.py::test_told_has_the_number went from red to green, but"
+     " no line it cites changed"),
+    (tl.TEST, BLANK, False, "worker.md changed the code since, and no new"
+     " test was seen red before and green now"),
+    (br.TOLD_TEST, OWN_WAY, False, "went from red to green, but no line it"
+     " cites changed")],
+    ids=["not a byte changed", "another thing changed",
+         "a comment on the line", "put right in the caller"])
+def test_one_sent_back_with_no_proof_is_left_or_not_settled_with_its_ticket(
+        tmp_path, monkeypatch, tests, code, sure, why):
+    """a program is sure it is left only when nothing changed since: what lies
+    between, a fix elsewhere among it, never ends the run in part."""
+    asked, _, exit_, folder, place = go(
+        tmp_path, monkeypatch, [tl.PLAN, FIX],
+        reviewer=[br.page(tl.OK, op.SHARED, mark="yes"), tl.OK],
+        tests=[("tests/test_mul.py", tl.TEST), ("tests/test_mul.py", tests)],
+        codes=(br.THROUGH, code))
+    assert asked.count("tester.md") == 2
+    assert exit_ == (stops.EXIT_PART if sure else stops.EXIT_OK)
+    [line] = under(folder, front.OWN_LEFT if sure else front.UNSETTLED)
     assert op.SHARED in line and "sent back to tester.md" in line
     assert why in line and "ticket F-0001" in line
     [ticket] = tickets(place)
     assert ticket.id == "F-0001"
-    assert top(folder).endswith(": done in part, with 1 defect left on the"
-                                " request's own path")
+    assert top(folder).endswith(
+        ": done in part, with 1 defect left on the request's own path" if sure
+        else ": done, with 1 finding not settled")
+
+
+def test_the_lead_s_own_yes_whose_line_was_touched_is_not_silent(tmp_path,
+                                                                 monkeypatch):
+    """the plan marks it `yes`, the code is built through it and a comment is
+    put on its line: with no word of the lead's it is not settled, and has its
+    ticket."""
+    _, _, code, folder, place = go(
+        tmp_path, monkeypatch, [br.page(tl.PLAN, op.SHARED, mark="yes"),
+                                "fine" + NL], codes=(BLANK,))
+    assert broken(place) and code == stops.EXIT_OK
+    [line] = under(folder, front.UNSETTLED)
+    assert "its finder marks it on the path, worker.md changed the code" \
+        " since" in line and "ticket F-0001" in line
+    assert front.NOTHING_WAITS not in br.head_of(folder)
+
+
+def test_a_false_yes_the_lead_rules_beside_on_the_code_leaves_the_run_done(
+        tmp_path, monkeypatch):
+    _, _, code, folder, _ = go(
+        tmp_path, monkeypatch, [tl.PLAN, BESIDE],
+        worker=[br.page(tl.WORKER, op.SHARED, mark=None)],
+        reviewer=[br.page(tl.OK, op.SHARED, mark="yes")], codes=(OWN_WAY,),
+        tests=[("tests/test_mul.py", br.TOLD_TEST)])
+    assert code == stops.EXIT_OK and not under(folder, front.OWN_LEFT)
+    assert "nobody ruled" not in br.head_of(folder)
 
 
 def test_one_a_later_reviewer_names_after_the_change_is_left_with_its_ticket(
@@ -107,18 +143,19 @@ def test_one_a_later_reviewer_names_after_the_change_is_left_with_its_ticket(
     assert broken(place) and code == stops.EXIT_PART
     [line] = under(folder, front.OWN_LEFT)
     assert fate.STILL in line and "ticket F-0001" in line
-    assert not under(folder, front.CHANGED_LEFT)
+    assert not under(folder, front.PUT_RIGHT)
 
 
-def test_one_put_right_is_said_changed_with_the_tests_since_and_no_ticket(
+def test_one_put_right_is_said_with_its_line_and_its_test_and_no_ticket(
         tmp_path, monkeypatch):
     _, _, code, folder, place = go(
         tmp_path, monkeypatch, [tl.PLAN, FIX],
         reviewer=[br.page(tl.OK, op.SHARED, mark="yes"), tl.OK])
     assert code == stops.EXIT_OK and not broken(place)
-    [line] = under(folder, front.CHANGED_LEFT)
+    [line] = under(folder, front.PUT_RIGHT)
     assert "calc.py:6 changed by worker.md after it" in line
-    assert "tests/test_mul.py::test_told_is_one_line" in line
+    assert "shown by tests/test_mul.py::test_told_is_one_line, red before" \
+        " and green now" in line
     assert not tickets(place) and top(folder).endswith(": done")
 
 
@@ -182,7 +219,7 @@ def test_two_far_off_defects_are_beside_and_the_run_is_done(tmp_path,
     assert asked == ab.ALL + [tl.ACCEPT, tl.RETRO] and code == stops.EXIT_OK
     lines = under(folder, front.BESIDE_LEFT)
     assert len(lines) == 2 == len(tickets(place))
-    assert all("by its finder's mark, in a file this run did not change" in l
+    assert all("marked beside by reviewer.md, " + fate.FAR in l
                for l in lines)
     assert front.NOTHING_WAITS in br.head_of(folder)
     assert not under(folder, front.UNSETTLED)

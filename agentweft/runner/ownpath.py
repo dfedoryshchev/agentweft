@@ -1,23 +1,21 @@
-"""which of what the steps found lies on the path the request builds or changes.
+"""which of what the steps found the flow's lead is asked about, and which block
+of a file a line sits in.
 
-a finder types it on each ADJACENT item, `on the request's path: yes` or `no`,
-and the runner reads the code beside that word. the flow's lead rules on an
-item marked `yes`, on one that says neither, on one that cites a line this run
-wrote or changed, and on one marked `no` that the code speaks against: a line
-it cites sits in a function or block whose name a line this run wrote uses, or
-in the one function a line this run wrote sits in. names are read in the text,
-by indentation and by how a line declares one, so it holds for any language
-and errs towards asking. an item marked `no` that the code does not speak
-against goes to nobody.
+a finding is put to the lead at the end of a step while no word on it holds
+(`fate.owed`): its finder did not say, or marks it `yes`, or marked it `no`
+where that cannot be taken, before the code was written or in a file this run
+changed; or the lead ruled on it and the code it cites changed since. every
+such item goes in one ask, one finding is asked about twice at most, and an
+item whose word holds goes to nobody. nothing here reads a name in the code to
+settle that, or stops a run.
 
-an item is read again at the end of every later step until somebody ruled on
-it: one found before the code was written may lie on the path once it is.
+the blocks are read for a ticket (`tickets.changed_at`): by indentation, and by
+how a line declares a name, so it holds for any language.
 """
 import re
 
-from . import besides, ruling
+from . import besides, fate, ruling
 
-OWN, ASK, FAR = "own", "ask", "far"
 BIGGEST = 4000
 
 NAME = r"(?:[^\W\d]|\$)[\w$]*"
@@ -121,28 +119,9 @@ def inner(lines, n):
     return next((h for h in holders(lines, n) if h[1]), None)
 
 
-def wrote(run):
-    """-> {file: (its lines now, the numbers of the ones this run wrote or
-    changed)} of each product file the run changed, read against the start; a
-    file whose start text is not kept, as outside git, is all the run's."""
-    start = getattr(run, "start", None)
-    if not hasattr(start, "product_changed"):
-        return {}
-    out = {}
-    for rel in start.product_changed():
-        if not besides.product(rel, start):
-            continue
-        now = ruling.as_found(run.workdir, rel, None)
-        if now is None:
-            continue
-        lines = now.split("\n")
-        was = ruling.as_found(run.workdir, rel, start)
-        out[rel] = (lines, fresh(None if was is None else was.split("\n"),
-                                 lines))
-    return out
-
-
 def fresh(was, now):
+    """-> the numbers of the lines of `now` that are not as `was` has them,
+    every one when `was` is None."""
     import difflib
 
     if was is None:
@@ -155,37 +134,6 @@ def fresh(was, now):
         None, [line.rstrip("\r") for line in was],
         [line.rstrip("\r") for line in now], autojunk=False).get_opcodes()
         if tag in ("insert", "replace") for n in range(c + 1, d + 1))
-
-
-def spoken(run, rel, n, made):
-    """-> how the code speaks for line `n` of `rel` being on the request's
-    path though the run did not write it, "" when it does not. `made` is what
-    `wrote` gives."""
-    text = made[rel][0] if rel in made else (
-        ruling.as_found(run.workdir, rel, None) or "").split("\n")
-    if not 0 < n <= len(text):
-        return ""
-    held = holders(text, n)
-    names = [(name, at) for at, found in held for name in found]
-    for name, at in names:
-        word = re.compile(r"(?<![\w$])" + re.escape(name) + r"(?![\w$])")
-        for f, (lines, new) in made.items():
-            for k in sorted(new):
-                line = lines[k - 1]
-                if word.search(line) and not remark(line.strip()) \
-                        and not (name in named(line) and opens(lines, k)):
-                    return ("`" + name + "` (" + rel + ":" + str(at)
-                            + "), which holds " + rel + ":" + str(n)
-                            + ", is named at " + f + ":" + str(k)
-                            + ", a line this run wrote")
-    first = next((h for h in held if h[1]), None)
-    if first and rel in made:
-        for k in sorted(made[rel][1]):
-            if k > first[0] and text[k - 1].strip() \
-                    and inner(text, k) == first:
-                return ("this run changed `" + first[1][0] + "`, which holds "
-                        + rel + ":" + str(n) + ", at " + rel + ":" + str(k))
-    return ""
 
 
 def now_at(run, cite):
@@ -224,75 +172,6 @@ def now_at(run, cite):
     return rel, n, why == asking.NOT_AT_START
 
 
-def reading(run, mark, cites, made, mine=False):
-    """-> (OWN, ASK or FAR, the words that say why). `mark` is the item's own
-    (`handoff.on_path`, None for none), `cites` its placed ones, `made` what
-    `wrote` gives. `mine` is an item of the lead's own: it said itself that
-    the thing is beside the request, so only the code built since speaks
-    against it, and one it marked `yes` is planned until the run is built
-    without a change to the lines it cites."""
-    at = [now_at(run, c) for c in cites]
-    ends = [c.get("to") for c in cites]
-    lines = []
-    for a, c, end in zip(at, cites, ends):
-        if a and a[1] is not None and isinstance(end, int):
-            first = int(c["as"].rpartition(":")[2])
-            last = a[1] + min(max(end - first, 0), BIGGEST)
-            new = made[a[0]][1] if a[0] in made else ()
-            hit = next((k for k in range(a[1], last + 1) if k in new), None)
-            a = (a[0], hit or a[1], bool(a[2] or hit))
-        lines.append(a)
-    own = next((a for a in lines if a and a[2]), None)
-    if mine and mark == "yes":
-        return (OWN, "the lead marks it so and no line it cites was changed") \
-            if made and not own else (FAR, "")
-    if mark == "yes":
-        return OWN, "its finder marks it so"
-    if own:
-        return OWN, "it cites " + own[0] + (
-            ":" + str(own[1]) if own[1] else "") + ", which this run wrote or" \
-            " changed"
-    if mark != "no" and not mine:
-        return ASK, "its finder did not say whether it is on the request's path"
-    read = [a for a in lines if a]
-    if not read and any(a is None for a in lines) and not mine:
-        return ASK, "no line it cites can be read"
-    for a in read:
-        why = spoken(run, a[0], a[1], made)
-        if why:
-            return ASK, why
-    return FAR, ""
-
-
-def items(goes):
-    """-> [{"by", "said", "fixed", "test", "mark", "id", "spec", "cites"}] of
-    every placed item of `goes`, [(step, handoff block, its placed findings)]
-    in the order they ran: the ADJACENT ones, and the old breaches a plan
-    marks (`asking.planned_breaches`)."""
-    from . import asking, summary
-
-    out = []
-    for by, block, found in goes:
-        said = (block.get("adjacent") or []) if isinstance(block, dict) else []
-        for e in found or ():
-            if not isinstance(e, dict) or not isinstance(e.get("id"), str):
-                continue
-            one = {"by": by, "id": e["id"], "spec": list(e.get("spec") or ()),
-                   "cites": [c for c in e.get("cites") or ()
-                             if isinstance(c, dict)]}
-            if isinstance(e.get("said"), str):
-                out.append(dict(one, said=e["said"], fixed=False, test="",
-                                mark="no"))
-                continue
-            k = int(e["id"].rpartition(".")[2])
-            if k > len(said) or not isinstance(said[k - 1], str):
-                continue
-            words, fixed, test = asking.split_found(said[k - 1])
-            out.append(dict(one, said=words, fixed=fixed, test=test,
-                            mark=summary.beside(said[k - 1]).get("path")))
-    return out
-
-
 def pairs_of(run, item):
     """-> the (spec line, code line) pairs the lead is shown an item by, its
     code lines as they are now; ("", line) or (line, "") when it cites only
@@ -309,75 +188,28 @@ def pairs_of(run, item):
         or [("words", besides.flat(item["said"]))]
 
 
-def keys_of(run, item, pairs):
-    """-> what the run remembers an item put to the lead by, past its lines:
-    its id, and its words on each line it cites with no spec line."""
-    from . import asking
-
-    out = {("id", item["id"], "")}
-    if pairs and pairs[0][0] == "":
-        out |= set(("said",) + asking.found_key(run, p)[2:]
-                   + (besides.flat(item["said"]),) for p in pairs)
-    return out
-
-
-def known(run, item, pairs, held):
-    """whether the lead was already asked about these lines. an item with no
-    spec line is another defect on a line asked about unless its words are
-    alike."""
-    from . import asking
-
-    if any(asking.found_key(run, p) not in held
-           and asking.found_key(run, p, now=False) not in held
-           for p in pairs):
-        return False
-    if pairs[0][0] != "":
-        return True
-    return any(k[0] == "said" and k[1:3] == asking.found_key(run, p)[2:]
-               and besides.alike(k[3], item["said"])
-               for k in held if len(k) == 4 for p in pairs)
-
-
 def to_ask(run, step, goes):
-    """-> [(what was found, its pairs, its id, why the lead is asked, what the
-    run remembers it by)] of every item of `goes` nobody has ruled on that the
-    lead has to (`reading`), read on the tree as it is at the end of `step`.
-    [] at the lead's own step, in a flow with no lead, and in one that
+    """-> [(what was found, its pairs, its id, why the lead is asked)] of
+    every finding of `goes`, the run's steps so far (`fate.records`), that no
+    word holds on (`fate.owed`), read on the tree as it is at the end of
+    `step`. [] at the lead's own step, in a flow with no lead, and in one that
     neither writes the product nor changed it."""
     from . import asking
 
     head = getattr(run, "lead", None)
     if head is None or head == step:
         return []
-    every = items(goes)
-    held = asking.held_pairs(run)
-    left = [i for i in every if ("id", i["id"], "") not in held]
-    if not left:
+    every = fate.records(goes, head)
+    if not every:
         return []
-    made = wrote(run)
-    if not made and not asking.writes_product(run):
+    read = asking.reader(run)
+    if not asking.writes_product(run) and not read([])["code"]:
         return []
     out = []
-    for i in left:
-        mine = i["by"] == head
-        how, why = reading(run, i["mark"], i["cites"], made, mine)
-        if how == FAR:
-            continue
-        pairs = pairs_of(run, i)
-        if known(run, i, pairs, held):
-            continue
-        keys = keys_of(run, i, pairs)
-        held |= keys | set(asking.found_key(run, p) for p in pairs)
-        said = i["said"] if i["by"] == step else \
-            i["said"] + " (found by " + i["by"] + " before " + step + " ran)"
-        out.append((said, pairs, i["id"], why, keys))
+    for rec, why, what in fate.owed(every, read, head):
+        said = rec["said"] if rec["by"] == step else \
+            rec["said"] + " (found by " + rec["by"] + " before " + step \
+            + " ran)"
+        out.append((said, pairs_of(run, rec), rec["id"],
+                    fate.asked_for(rec, why, what)))
     return out
-
-
-def at_end(run, found, made, mine=False):
-    """-> `reading` of a defect the head lists (`summary.found_beside`), on
-    the tree the run leaves."""
-    cites = [{"as": a, "start": s} for a, s in found.get("placed") or ()] + [
-        {"as": a, "start": None, "why": w}
-        for a, w in found.get("unplaced") or ()]
-    return reading(run, found.get("path"), cites, made, mine)

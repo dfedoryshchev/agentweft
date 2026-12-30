@@ -56,32 +56,28 @@ def alike(one, other):
 def ended(found, ends=None):
     """-> `found`, a defect the head lists, with the `state` it ends in and
     why (`why`), off `ends`, {the id of an item: what `fate` read of it}: the
-    strongest of the items that name it. only the runner's own mark (`at`) is
-    ever fixed: a step's `fixed: yes` is a claim and moves nothing. one with
-    no item on record (an older run) ends on its finder's mark alone."""
+    strongest of the items that name it. the runner's own mark (`at`) is
+    fixed while its test is green; one with no item on record (an older run)
+    is not settled, whatever a step says of it."""
     had = [ends[i] for i in found.get("ids") or () if i in (ends or {})]
     if found.get("at"):
         had = [{"state": fate.FIXED if found["fixed"] else fate.BESIDE}]
-    elif not had and found.get("path") == "yes":
-        had = [{"state": fate.OWN, "why": "its finder marks it so, "
-                + fate.NOT_RULED}]
     elif not had:
         had = [{"state": fate.UNSETTLED, "why": NO_RECORD}]
     end = min(had, key=lambda e: fate.STRENGTH.index(e["state"]))
     return dict(found, state=end["state"], why=end.get("why", ""),
-                sent=end.get("shared") or [])
+                sent=end.get("shared") or [], by=end.get("test", ""))
 
 
 NO_RECORD = ("its record does not hold whether it is on the request's path or"
              " how the code stood")
 
 
-def changed_said(found, roles):
-    """-> the head's line for a defect whose line changed after it was
-    written, with nothing that proves it put right: which of its lines, by
-    which step, and a line the run had not written (`sent`, the shared ones)
-    by itself, since every other path that goes through it changed with
-    it."""
+def round_said(found, roles):
+    """-> the head's line for a defect sent back and put right by a test
+    written for it: which of its lines changed, by which step, and a line the
+    run had not written (`sent`, the shared ones) by itself, since every
+    other path that goes through it changed with it."""
     later = found.get("later") or []
     said = [at + " changed by " + step + " after it" for at, step in later]
     said += ["the shared line " + at + " was changed for it, so every other"

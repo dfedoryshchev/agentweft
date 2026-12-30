@@ -25,6 +25,8 @@ SEARCH = ("def search(books, word):" + NL
           + "    return [b for b in books if word in b]" + NL)
 START = [("reserved.py", RESERVED), ("search.py", SEARCH)]
 BUILT = "import reserved" + NL + NL + NL + ab.FIXED
+# every step once, and the lead asked once, when the code is there
+ONCE = ab.ALL[:3] + ["planner.md"] + ab.ALL[3:]
 
 
 def adjacent(*items, **kw):
@@ -45,6 +47,7 @@ def page(said, *items, **kw):
 
 
 RAW = "reserved books go by raw title, against TASK.md:3, at reserved.py:2"
+BESIDE = "DECIDED 1: beside the request" + NL + "why: another path" + NL
 AGAIN = "the reserved list is out of order, against TASK.md:3; reserved.py:2"
 UNSORTED = "search results are never sorted, against TASK.md:3, at search.py:2"
 
@@ -77,8 +80,7 @@ def left(folder):
 def feature(tmp_path, monkeypatch, plan=None, worker=None, built=BUILT,
             reviewer=None, writes=(), lead=None):
     monkeypatch.setattr(tl, "BEFORE", ab.FIXED.split(ab.MUL)[0])
-    answers = {"planner.md": [plan or page(tl.PLAN, RAW)]
-               + ([lead] if lead else []),
+    answers = {"planner.md": [plan or page(tl.PLAN, RAW), lead or BESIDE],
                "tester.md": [page(tl.TESTER, AGAIN)],
                "worker.md": [worker or page(tl.WORKER, UNSORTED)]
                + ([tl.WORKER] if lead else []),
@@ -100,8 +102,14 @@ def test_the_heading_says_it_in_words_a_person_reads():
 
 def test_a_feature_run_leaves_what_every_step_found_and_says_each_once(
         tmp_path, monkeypatch):
-    asked, _, code, folder, where = feature(tmp_path, monkeypatch)
-    assert asked == ab.ALL + [tl.ACCEPT, tl.RETRO]
+    """what was found before the code is put to the lead once, when the code
+    is there; what was found after it in a file the run did not change is
+    not."""
+    asked, prompts, code, folder, where = feature(tmp_path, monkeypatch)
+    assert asked == ONCE + [tl.ACCEPT, tl.RETRO]
+    assert RAW in prompts[3] and AGAIN not in prompts[3].split(
+        "what it hands you:")[1] and UNSORTED not in prompts[3].split(
+            "what it hands you:")[1]
     assert code == stops.EXIT_OK
     assert not (folder / "question.md").exists()
     said = left(folder)
@@ -118,28 +126,29 @@ def test_a_fix_run_leaves_a_sibling_that_breaks_the_same_spec_line(
         tmp_path, monkeypatch):
     monkeypatch.setattr(tl, "BEFORE", ab.BROKEN)
     answers = {"worker.md": [page(tl.TESTER, UNSORTED)],
-               "patcher.md": [page(tl.WORKER)]}
+               "patcher.md": [page(tl.WORKER)], "architect.md": [BESIDE]}
     asked, _, code, folder, _ = tl.run_it(
         tmp_path, monkeypatch, "fix-with-test", answers,
         {"worker.md": [("tests/test_mul.py", tl.TEST)],
          "patcher.md": [("calc.py", ab.FIXED)]}, start=START)
     assert [a for a in asked if a not in (tl.ACCEPT, tl.RETRO)] == [
-        "worker.md", "patcher.md"]
+        "worker.md", "patcher.md", "architect.md"]
     assert code == stops.EXIT_OK
-    [said] = left(folder)
+    [said] = lines(folder, (front.BESIDE_LEFT,))[:-1]
     assert UNSORTED in said
 
 
 @pytest.mark.parametrize("quote", ["return a - b", "return a / b"],
                          ids=["on its line", "on no line"])
-def test_a_plan_that_marks_an_old_breach_is_not_asked_and_routes_nothing(
+def test_a_plan_that_marks_an_old_breach_is_ruled_on_once_and_routes_nothing(
         tmp_path, monkeypatch, quote):
     asked, _, code, folder, _ = ab.run(
         tmp_path, monkeypatch, plan=ab.PLAN.replace("return a - b", quote),
-        tester=tl.TESTER, tests=tl.TEST, fixed=ab.BROKEN + ab.MUL, old=False)
-    assert asked == ab.ALL + [tl.ACCEPT, tl.RETRO]
+        tester=tl.TESTER, tests=tl.TEST, fixed=ab.BROKEN + ab.MUL, old=False,
+        lead=BESIDE)
+    assert asked == ONCE + [tl.ACCEPT, tl.RETRO]
     assert code == stops.EXIT_OK
-    [said] = left(folder)
+    [said] = lines(folder, (front.BESIDE_LEFT,))[:-1]
     assert "TASK.md:3" in said and "calc.py:2" in said
     assert "sibling" not in head_of(folder)
 
@@ -224,7 +233,7 @@ def test_a_breach_on_the_request_s_own_path_found_late_is_still_fixed(
         encoding="utf-8")
     head = head_of(folder)
     assert front.BESIDE_LEFT not in head
-    said = head.split(front.CHANGED_LEFT + NL)[1].split(NL)[0]
+    said = head.split(front.PUT_RIGHT + NL)[1].split(NL)[0]
     assert "told ends in a second line" in said
     assert "would stop the run" not in head
 

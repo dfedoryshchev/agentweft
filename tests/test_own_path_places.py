@@ -1,7 +1,7 @@
 """what is on the request's path is read the same wherever a run works: under
 `commits: never`, with each step committed (`wip`) or squashed, with the
 project file kept outside the repo, and in a place with no git, where the
-runner has no copy of a file it changed and so asks rather than passes.
+runner has no copy of a file it changed, so every file reads as the run's.
 """
 import shutil
 import sys
@@ -87,7 +87,7 @@ def test_a_breach_through_a_shared_line_is_put_right(tmp_path, monkeypatch,
     assert code == stops.EXIT_OK
     assert "return said" + NL in (place / "calc.py").read_text(
         encoding="utf-8")
-    assert op.SHARED in br.head_of(folder).split(front.CHANGED_LEFT + NL)[1]
+    assert op.SHARED in br.head_of(folder).split(front.PUT_RIGHT + NL)[1]
 
 
 @pytest.mark.parametrize("path", ["no", None])
@@ -103,20 +103,21 @@ def test_with_no_git_the_lead_is_asked_and_the_head_says_it_is_not_fixed(
 
 
 @pytest.mark.parametrize("how", PLACES)
-def test_what_lies_far_off_costs_no_pass_and_gets_its_ticket(
+def test_what_lies_far_off_costs_one_pass_and_gets_its_ticket(
         tmp_path, monkeypatch, how):
     more = in_place(tmp_path, monkeypatch, how)
     monkeypatch.setattr(tl, "BEFORE", br.SHOW)
     asked, _, code, folder, place = tl.run_it(
         tmp_path, monkeypatch, "build-feature", {
-            "planner.md": [br.page(tl.PLAN, FAR)], "tester.md": [tl.TESTER],
+            "planner.md": [br.page(tl.PLAN, FAR), br.BESIDE],
+            "tester.md": [tl.TESTER],
             "worker.md": [br.page(tl.WORKER, FAR)],
             "reviewer.md": [br.page(tl.OK, FAR)],
             "reviewer-runs.md": [tl.OK]}, {
             "tester.md": [("tests/test_mul.py", tl.TEST)],
             "worker.md": [("calc.py", br.SHOW + ab.MUL)]},
         start=[("TASK.md", br.ONE_LINE)] + more)
-    assert asked == ab.ALL + [tl.ACCEPT, tl.RETRO]
+    assert asked == br.ONCE + [tl.ACCEPT, tl.RETRO]
     assert code == stops.EXIT_OK and not (folder / "question.md").exists()
     [said] = br.left(folder)
     assert "; ticket F-0001 (" in said

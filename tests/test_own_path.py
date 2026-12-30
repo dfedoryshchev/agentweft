@@ -1,16 +1,15 @@
 """what breaks on the path the request builds is put right in the run, whatever
-line its finder cites; what lies far off it costs nobody a pass.
+line its finder cites; what lies far off it costs nobody a pass past the one
+that reads it on the code.
 
 each ADJACENT item says on a line of its own whether it is on the request's
-path. the flow's lead rules on one marked `yes`, on one that says neither, on
-one that cites a line the run wrote, and on one marked `no` that the code
-speaks against: a line it cites sits in a function or block whose name a line
-the run wrote uses. an item found before the code was written is read again
-once it is. what the lead does not send back is said on the head, on the
+path. the flow's lead rules on one marked `yes`, on one that says neither, and
+on one marked `no` where that cannot be taken: before the code was written, or
+in a file this run changed. a ruling is asked for again once the code it cites
+changed. what the lead does not send back is said on the head, on the
 request's path or beside it; nothing here asks the person or stops a run.
 """
 import sys
-import types
 
 import pytest
 
@@ -37,7 +36,7 @@ def through(tmp_path, monkeypatch, item=SHARED, finder="reviewer.md", **kw):
 
 
 @pytest.mark.parametrize("path", ["yes", None, "no", "maybe"], ids=[
-    "marked yes", "the older form, no mark", "marked no, the code says it is",
+    "marked yes", "the older form, no mark", "marked no, in a file it changed",
     "a mark that says neither"])
 @pytest.mark.parametrize("finder", ["reviewer.md", "worker.md"])
 def test_a_breach_through_a_shared_line_is_fixed_though_only_that_is_cited(
@@ -49,7 +48,7 @@ def test_a_breach_through_a_shared_line_is_fixed_though_only_that_is_cited(
     assert "return said" + NL in (place / "calc.py").read_text(
         encoding="utf-8")
     head = br.head_of(folder)
-    assert SHARED in head.split(front.CHANGED_LEFT + NL)[1].split(NL)[0]
+    assert SHARED in head.split(front.PUT_RIGHT + NL)[1].split(NL)[0]
     assert front.OWN_LEFT not in head and front.BESIDE_LEFT not in head
     assert not (folder / "question.md").exists()
 
@@ -78,8 +77,11 @@ def test_a_fault_that_breaks_no_spec_line_can_be_sent_back(tmp_path,
         tmp_path, monkeypatch, item="told(None, 2) dies, at calc.py:14",
         says=says)
     assert asked == TWICE[:4] + TWICE[5:] + [tl.ACCEPT, tl.RETRO]
-    assert code == stops.EXIT_OK
     assert "breaks the request, already at calc.py:14" in prompts[5]
+    # the round put another line right, so nobody can tell of this one
+    assert code == stops.EXIT_OK
+    assert "but no line it cites changed" in br.head_of(folder).split(
+        front.UNSETTLED + NL)[1].split(NL)[0]
 
 
 @pytest.mark.parametrize("finder, plan", [
@@ -90,9 +92,13 @@ def test_an_item_found_before_the_code_is_read_again_once_it_is_built(
         tmp_path, monkeypatch, finder, plan):
     monkeypatch.setattr(tl, "PLAN", plan or tl.PLAN)
     item = SHARED.replace("told ends", "show ends")
-    asked, _, code, folder, place = through(
+    asked, prompts, code, folder, place = through(
         tmp_path, monkeypatch, finder=finder, path="no",
-        item=item if plan is None else "search is slow, at conftest.py:1")
+        item=item if plan is None else "search is slow, at conftest.py:1",
+        says=None if plan is None else "DECIDED 1: beside the request" + NL
+        + "why: slow is not wrong" + NL + "FIX 2: TASK.md:4 for told" + NL
+        + MARK + NL)
+    assert "rule on it again, on the code as it is now" in prompts[3]
     assert asked[:4] == ["planner.md", "tester.md", "worker.md",
                          "planner.md"], asked
     assert asked.count("tester.md") == 2 and code == stops.EXIT_OK
@@ -100,12 +106,13 @@ def test_an_item_found_before_the_code_is_read_again_once_it_is_built(
         encoding="utf-8")
 
 
-def test_what_lies_far_off_costs_no_pass_at_any_step(tmp_path, monkeypatch):
+def test_one_far_off_defect_four_steps_name_costs_one_pass(tmp_path,
+                                                           monkeypatch):
     monkeypatch.setattr(tl, "BEFORE", br.SHOW)
     far = "show ends in a second line, against TASK.md:4, at calc.py:6"
     asked, _, code, folder, _ = tl.run_it(
         tmp_path, monkeypatch, "build-feature", {
-            "planner.md": [br.page(tl.PLAN, far)],
+            "planner.md": [br.page(tl.PLAN, far), br.BESIDE],
             "tester.md": [br.page(tl.TESTER, far)],
             "worker.md": [br.page(tl.WORKER, far)],
             "reviewer.md": [br.page(tl.OK, far)],
@@ -113,16 +120,16 @@ def test_what_lies_far_off_costs_no_pass_at_any_step(tmp_path, monkeypatch):
             "tester.md": [("tests/test_mul.py", tl.TEST)],
             "worker.md": [("calc.py", br.SHOW + ab.MUL)]},
         start=[("TASK.md", br.ONE_LINE)])
-    assert asked == ab.ALL + [tl.ACCEPT, tl.RETRO]
+    assert asked == br.ONCE + [tl.ACCEPT, tl.RETRO]
     assert code == stops.EXIT_OK
     assert not (folder / "question.md").exists()
-    [said] = br.left(folder)
-    assert "nobody ruled" not in said and "F-0001" in said
+    [said, _] = br.lines(folder, (front.BESIDE_LEFT,))
+    assert "ruled beside by planner.md" in said and "F-0001" in said
 
 
 @pytest.mark.parametrize("says, group, words", [
     ("DECIDED 1: beside the request" + NL + "why: only show does" + NL,
-     front.BESIDE_LEFT, "by planner.md, asked about it"),
+     front.BESIDE_LEFT, "ruled beside by planner.md"),
     ("ESCALATE 1: show may be meant so" + NL, front.UNSETTLED,
      fate.LEFT + "show may be meant so"),
     ("ESCALATE: ask" + NL, front.UNSETTLED, fate.LEFT + "ask"),
@@ -136,8 +143,9 @@ def test_what_lies_far_off_costs_no_pass_at_any_step(tmp_path, monkeypatch):
 def test_the_lead_s_word_is_on_the_head_and_never_parks(
         tmp_path, monkeypatch, says, group, words):
     asked, _, code, folder, place = through(tmp_path, monkeypatch, says=says)
-    assert asked == ab.ALL[:4] + ["planner.md", "reviewer-runs.md", tl.ACCEPT,
-                                  tl.RETRO]
+    again = ["planner.md"] if fate.ASK_SAID[fate.NOT_READ] in words else []
+    assert asked == ab.ALL[:4] + ["planner.md", "reviewer-runs.md"] + again \
+        + [tl.ACCEPT, tl.RETRO]
     assert code == stops.EXIT_OK
     assert not (folder / "question.md").exists()
     line = br.head_of(folder).split(group + NL)[1].split(NL)[0]
@@ -279,7 +287,7 @@ def test_a_carried_on_run_reads_what_the_leg_before_it_found(tmp_path,
     [again] = [p for p in (tmp_path / "runs").iterdir()
                if p.is_dir() and p != first]
     assert "show ends in a second line" in br.head_of(again).split(
-        front.CHANGED_LEFT + NL)[1].split(NL)[0]
+        front.PUT_RIGHT + NL)[1].split(NL)[0]
 
 
 @pytest.mark.parametrize("line, said", [
@@ -344,51 +352,3 @@ SQL = NL.join(["CREATE FUNCTION show(said text)", "BEGIN", "  RETURN said;",
 def test_the_blocks_a_line_sits_in_are_named_in_any_language(text, n, said):
     assert names(text, n) == said
 
-
-def spoken(before, after, n, rel="a.py", other=None):
-    made = {rel: (after.split(NL), ownpath.fresh(before.split(NL),
-                                                 after.split(NL)))}
-    if other:
-        made = {"b.py": (other.split(NL), ownpath.fresh([], other.split(NL)))}
-    run = types.SimpleNamespace(workdir=".", start=None)
-    if other:
-        made[rel] = (after.split(NL), set())
-    return ownpath.spoken(run, rel, n, made)
-
-
-A = NL.join(["def show(said):", "    return said + chr(10)", "", "",
-             "def add(a, b):", "    c = a", "    return c + b"])
-
-
-@pytest.mark.parametrize("after, n, other, says", [
-    (A + NL + "x = show(1)", 2, None, "`show` (a.py:1)"),
-    (A, 2, "from a import show" + NL, "is named at b.py:1"),
-    (A, 2, "# show is slow" + NL, ""),
-    (A, 2, "def show(x):" + NL + "    return x", ""),
-    (A, 2, "showing = 1" + NL + "reshow()", ""),
-    (A.replace("c = a", "c = -a"), 7, None, "this run changed `add`"),
-    (A.replace("c = a", "c = -a"), 2, None, ""),
-    (A, 99, None, ""), (A, 0, None, "")],
-    ids=["called", "imported", "a remark", "another of that name",
-         "a longer name", "another line of the one function",
-         "another function of the file", "past the end", "no line"])
-def test_the_code_speaks_by_the_names_on_the_run_s_own_lines(after, n, other,
-                                                             says):
-    got = spoken(A, after, n, other=other)
-    assert (says in got) if says else got == ""
-
-
-@pytest.mark.parametrize("mark, cites, mine, how", [
-    ("yes", [], False, ownpath.OWN), (None, [], False, ownpath.ASK),
-    ("unread", [], False, ownpath.ASK), ("no", [], False, ownpath.FAR),
-    ("no", [{"as": "gone.py:3", "start": None, "why": asking.GONE}], False,
-     ownpath.ASK), ("no", [{"as": "tests/test_a.py:3", "start": None,
-                            "why": asking.NOT_CODE}], False, ownpath.FAR),
-    (None, [], True, ownpath.FAR), ("yes", [], True, ownpath.FAR)],
-    ids=["yes", "no mark", "a mark that is neither", "no, and no line",
-         "no, and a line that cannot be read", "no, in a test file",
-         "the lead's own, no mark", "the lead's own yes, before the code"])
-def test_what_cannot_be_read_is_asked_about_never_passed(tmp_path, mark,
-                                                         cites, mine, how):
-    run = types.SimpleNamespace(workdir=str(tmp_path), start=None)
-    assert ownpath.reading(run, mark, cites, {}, mine)[0] == how
