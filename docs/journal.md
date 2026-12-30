@@ -1952,8 +1952,8 @@ with never goes back: the claim parks for a ruling, quoted in `question.md`. a
 `spec:` line that is not there is read as a question too, but on a declared suite once
 code is written the step goes back for it first, as for any claim there that quotes no
 line of a spec or a doc (`docs/orchestrate.md`). the test may be named by its path from
-the place, by its whole path or with backslashes, and on Windows in any case: each is the
-one file. a claim on a test outside the place is not taken, and goes back to who made it.
+the place, by its whole path or with backslashes, through a link inside the place, and on
+Windows in any case or by a short name: each is the one file. a claim on a test outside the place is not taken, and goes back to who made it.
 
 one answer may name several tests, each on its own `WRONG TEST:` line with its
 `why:` and `spec:` lines under it. the tests one step wrote go back to it

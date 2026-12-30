@@ -64,8 +64,9 @@ SPEC = "SPEC"
 
 def from_place(test, place):
     """-> `test`, a file or file::name as a step wrote it, with its path the
-    one from `place`: a whole path, either separator, a `./` and, where the
-    file system ignores case, any case name the same file. "" for one
+    one from `place`: a whole path, either separator, a `./`, a link inside
+    the place and, where the file system ignores case, any case name the
+    same file. "" for one
     outside the place, a share it is not on told by its words alone, since
     windows asks the host it names as soon as it is resolved."""
     path, cut, name = test.partition("::")
@@ -89,13 +90,13 @@ def from_place(test, place):
 
 
 def as_there(top, rel):
-    """-> `rel` in the case the file system has it in, as it was when it
-    cannot be told or a link leads elsewhere."""
+    """-> `rel` as the path from `top` that the file system has it at: in
+    its own case, through a link, a short name of windows' written out. as
+    it was when that cannot be told or a link leads out of `top`."""
     try:
-        found = (top / rel).resolve().relative_to(top).as_posix()
+        return (top / rel).resolve().relative_to(top).as_posix()
     except (ValueError, OSError, RuntimeError):
         return rel
-    return found if norm(found) == norm(rel) else rel
 
 
 def away(output, place):
