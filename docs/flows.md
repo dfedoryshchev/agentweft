@@ -203,10 +203,10 @@ plan folded, comes whole at once, with its why, its source and, when it is
 live, its anchored lines quoted from the place as it is now (the same rules for
 what may be quoted), or as its line when that does not fit. live ones come
 first, and among them the operator's rulings: a decision whose source names a
-`decisions.md` stamp of an entry no lead made, or one the runner did not write,
+`decisions.md` stamp no lead's entry has too, or one the runner did not write,
 and a convention or a why whose `written` line names another than the runner.
 the line says whose word it is (`the operator's`, `per the operator`,
-`a lead's`, `a step's`, `unsigned`). then the nearest first: a file's own, then each folder up from it, then
+`the operator's or a lead's`, `a lead's`, `a step's`, `unsigned`). then the nearest first: a file's own, then each folder up from it, then
 the globs, then the project's; within one of those `important` ones come
 first, then the most honoured. at most two project-wide facts (scoped `.`,
 or a glob such as `**` that matches every file) are handed to

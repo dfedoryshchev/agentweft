@@ -1430,8 +1430,10 @@ rulings before the rest, and the nearest first among those.
   the brief too: `the operator's` for a decision the runner did not write, or a
   convention or why whose `written` line names another than the runner; `per
   the operator` for a decision a run wrote down citing a `decisions.md` ruling
-  no lead made; `a lead's`; `a step's`; `unsigned` when nothing in the entry
-  says; and `nobody ruled it`.
+  of the operator's; `a lead's`, its pick under "you decide" too; `the
+  operator's or a lead's` when both have an entry in the minute the stamp
+  names; `a step's`; `unsigned` when nothing in the entry says; and `nobody
+  ruled it`.
 - what a fact is not is on its line too, since no header stands over it:
   `possibly stale` with why and the day, `changed in this run`,
   `not a rule` for an investigation or a pinning note, and `to take only

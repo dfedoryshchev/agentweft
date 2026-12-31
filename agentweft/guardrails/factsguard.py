@@ -1695,8 +1695,8 @@ def unruled(fact, stamps):
 
 def operators_own(fact, stamps):
     """whether a stored fact is the operator's word: a decision whose source
-    names a ruling of decisions.md that `stamps`, the ones no lead made, has,
-    or that the runner did not write; a convention or a why whose `written`
+    names a ruling of decisions.md that `stamps`, the ones no lead can have
+    made, has, or that the runner did not write; a convention or a why whose `written`
     line names another than the runner. an open question and a pinning note
     are no ruling whoever wrote them."""
     if fact.kind not in HELD_KINDS or fact.label in ("investigation",
@@ -1711,20 +1711,24 @@ def operators_own(fact, stamps):
     return not BY_RUNNER.search(written)
 
 
-def whose(fact, stamps):
+def whose(fact, own, leads):
     """-> whose word a decision, a convention or a why is, for its line, ""
-    for any other fact and for an open one. `stamps` are the rulings no lead
-    made. a fact the runner wrote on a ruling of the operator's is a step's
-    reading of it, so it is `per` the operator, never the operator's."""
+    for any other fact and for an open one. `own` and `leads` are the stamps
+    of the operator's rulings and of a lead's: a stamp ends on its minute, so
+    one that both have does not say which is meant. a fact the runner wrote
+    on a ruling of the operator's is a step's reading of it, so it is `per`
+    the operator, never the operator's."""
     if fact.kind not in HELD_KINDS or fact.label in ("investigation",
                                                      facts.PINS):
         return ""
     ran = BY_RUNNER.search(fact.get("written"))
     source = fact.get("source")
-    if operators_own(fact, stamps):
+    if operators_own(fact, own - leads):
         return "per the operator" if ran else "the operator's"
-    if fact.kind == "decision" and RULED_AT.search(source):
-        return "a lead's"
+    stamped = RULED_AT.findall(source) if fact.kind == "decision" else []
+    if stamped:
+        return "the operator's or a lead's" if any(
+            s in own for s in stamped) else "a lead's"
     return "a step's" if ran or MADE_BY.search(
         EVIDENCE.sub("", source)) else "unsigned"
 

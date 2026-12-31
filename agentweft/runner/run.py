@@ -2144,10 +2144,11 @@ class Run(object):
             held = decisions.read(Path(self.workdir))
         else:
             held = self.decided()
-        stamps = set(d.at.strftime(decisions.STAMP) for d in held)
-        own = set(d.at.strftime(decisions.STAMP) for d in held
-                  if not rulings.by_lead(d))
-        return [kept.marked(f, stamps, own) for f in handed]
+        own, leads = set(), set()
+        for d in held:
+            (leads if rulings.by_lead(d) or ruling.picked(d) else own).add(
+                d.at.strftime(decisions.STAMP))
+        return [kept.marked(f, own, leads) for f in handed]
 
     def changed_in_run(self, handed):
         """-> `handed` with each live fact whose anchored lines are no longer

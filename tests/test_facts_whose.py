@@ -12,6 +12,7 @@ sys.path.insert(0, ".")
 from agentweft.guardrails import factsread
 from agentweft.orchestrate import decisions, facts
 from agentweft.runner import brief, lead
+from agentweft.runner import ruling as rules
 from test_facts_attached import CODE, put
 from test_facts_room import (AT, BY_RUNNER, RULED, files, handed, ids_in,
                              index_of, line_of, logged, note)
@@ -127,6 +128,47 @@ def test_a_line_says_whose_word_it_is_before_the_claim(
     index, log = index_of(tmp_path, monkeypatch, fake_cli)
     line = line_of(handed(tmp_path, index, log, "pkg/cli.py"), "F-0001")
     assert line == "- F-0001 pkg/cli.py (" + kind + ", " + said + "): " + claim
+
+
+def entry_of(place, by):
+    """one entry of decisions.md at AT as the runner writes it for `by`: the
+    operator's answer, a lead's decision, or the pick of a lead the operator
+    handed the answer back to."""
+    if by == "lead":
+        said = lead.recorded("planner.md", "planner.md", "r-1",
+                             "NEEDS: tabs or spaces?", "spaces",
+                             "the recommendation")
+    else:
+        answer, who = ("you decide", "sam") if by == "operator" else (
+            "override: spaces go", rules.picked_by("planner.md", "sam"))
+        said = (rules.decided("planner.md", answer), rules.why(
+            "planner.md", "r-1", "NEEDS: tabs or spaces?", answer, who))
+    decisions.record(place, *said, at=AT)
+
+
+@pytest.mark.parametrize("by, said", [
+    (["operator"], "per the operator"), (["lead"], "a lead's"),
+    (["pick"], "a lead's"),
+    (["operator", "lead"], "the operator's or a lead's"),
+    (["operator", "pick"], "the operator's or a lead's")])
+def test_a_stamp_a_lead_shares_is_not_taken_for_the_operators(
+        tmp_path, monkeypatch, fake_cli, by, said):
+    """a stamp ends on its minute, and a lead decides in the minute of the
+    answer that handed the question back."""
+    put(tmp_path, "pkg/cli.py", CODE)
+    for who in by:
+        entry_of(tmp_path, who)
+    put(tmp_path, "facts/pkg/cli.py.md", NL.join([
+        note("F-0001", "pkg/cli.py", "a run's", label="important",
+             more=["written: " + BY_RUNNER]),
+        note("F-0002", "pkg/cli.py", "spaces", kind="decision",
+             more=["source: " + RULED, "written: " + BY_RUNNER])]))
+    index, log = index_of(tmp_path, monkeypatch, fake_cli)
+    text = handed(tmp_path, index, log, "pkg/cli.py")
+    assert line_of(text, "F-0002") \
+        == "- F-0002 pkg/cli.py (decision, " + said + "): spaces"
+    first = "F-0002" if by == ["operator"] else "F-0001"
+    assert ids_in(text)[0] == first
 
 
 def test_a_rule_written_by_hand_ranks_with_the_rulings(tmp_path, monkeypatch,

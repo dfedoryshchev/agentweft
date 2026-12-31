@@ -189,19 +189,21 @@ def why_of(fact):
     return "  why: " + (NOT_QUOTED if token_lines(why) else why)
 
 
-def marked(fact, stamps, own):
+def marked(fact, own, leads):
     """-> `fact` with whose word it is (WHOSE), and RULING on the operator's,
-    or UNRULED on a decision nobody on record made. `stamps` are the rulings
-    of decisions.md, `own` the ones of them no lead made."""
+    or UNRULED on a decision nobody on record made. `own` and `leads` are the
+    stamps of the operator's entries of decisions.md and of a lead's; one
+    that is in both is not known to be the operator's."""
     from agentweft.guardrails import factsguard
     from agentweft.orchestrate import facts
 
-    if factsguard.unruled(fact, stamps):
+    if factsguard.unruled(fact, own | leads):
         marks = [(UNRULED, "yes")]
     else:
-        said = factsguard.whose(fact, own)
+        said = factsguard.whose(fact, own, leads)
         marks = ([(WHOSE, said)] if said else []) + (
-            [(RULING, "yes")] if factsguard.operators_own(fact, own) else [])
+            [(RULING, "yes")]
+            if factsguard.operators_own(fact, own - leads) else [])
     return facts.Fact(fact.id, fact.status, fact.fields + marks,
                       fact.file) if marks else fact
 
