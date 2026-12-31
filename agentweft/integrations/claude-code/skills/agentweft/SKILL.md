@@ -12,6 +12,10 @@ and pick the flow by calling agentweft, start the run, wait, and carry questions
 and answers between the run and the operator. Every judgement on size comes from
 a command, never from your own reading of the code.
 
+Type every `agentweft` command below in a shell with the full path its
+server's instructions give in place of the word `agentweft`, quotes and all: a
+session's shell may not find the name. With no path there, type the name.
+
 1. Once per session, run `agentweft doctor --brief`: one line per check
    that fails or warns, then a count. If it counts a FAIL, show the operator
    its FAIL lines as printed and start nothing until they say; otherwise
@@ -136,7 +140,7 @@ a command, never from your own reading of the code.
    run works, `agentweft events <run> --since <n>` prints its events.
 9. While a run works or waits in a folder, the guard refuses every edit and
    shell line there except these, typed exactly, one per call, no pipe, no
-   quotes, nothing added: `agentweft status <run>`,
+   quotes but the path's own, nothing added: `agentweft status <run>`,
    `agentweft status <run> --json`, `agentweft questions <run>`,
    `agentweft events <run>`, `agentweft events <run> --since <n>`,
    `agentweft list --json`, `agentweft doctor --json`, `agentweft --help`,

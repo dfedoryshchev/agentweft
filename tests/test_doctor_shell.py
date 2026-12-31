@@ -47,6 +47,36 @@ def test_this_install_on_path_is_ok_and_named_with_the_shell(tmp_path):
     assert names(line, found, py)
 
 
+def test_a_name_the_session_s_own_shell_would_not_find_is_said(tmp_path):
+    scripts = tmp_path / "venv" / "Scripts"
+    found = program(scripts, "agentweft")
+    py = program(scripts, "python")
+    before = tmp_path / "before"
+    before.mkdir()
+
+    def said(**more):
+        return doctor.shell_line(environ(scripts, **more), scripts=scripts,
+                                 executable=py)
+    line = said(MSYSTEM="UCRT64", ORIGINAL_PATH=str(before))
+    assert line.level == doctor.OK
+    assert "ORIGINAL_PATH" in line.detail and "the name alone" in line.detail
+    assert '"' + found.as_posix() + '"' in line.detail.replace(".EXE", ".exe")
+    for more in ({"ORIGINAL_PATH": str(before)}, {"MSYSTEM": "UCRT64"},
+                 {"MSYSTEM": "UCRT64", "ORIGINAL_PATH": str(scripts)}):
+        assert "ORIGINAL_PATH" not in said(**more).detail, more
+
+
+def test_it_warns_where_there_is_no_full_path_to_give(tmp_path):
+    scripts = tmp_path / "a$b"
+    program(scripts, "agentweft")
+    line = doctor.shell_line(
+        environ(scripts, MSYSTEM="UCRT64", ORIGINAL_PATH=str(tmp_path)),
+        scripts=scripts, executable=program(scripts, "python"))
+    assert line.level == doctor.WARN
+    assert line.detail.endswith("run `unset ORIGINAL_PATH` before you start"
+                                " claude")
+
+
 def test_no_agentweft_on_path_warns_and_says_what_to_put_there(tmp_path):
     scripts = tmp_path / "venv" / "Scripts"
     program(scripts, "agentweft")

@@ -338,7 +338,12 @@ events <run> --since <n>`, `agentweft list`, `agentweft list --json`, `agentweft
 `agentweft answer <run> --option <id> --relayed <client>`. single spaces, no
 pipe, no quotes, nothing before or after; nothing in a line is parsed, as
 the hook is not told which shell will read it and bash, PowerShell and a
-native command line split a line differently. so `cat`, `ls`, git and every
+native command line split a line differently. in place of the word
+`agentweft` a line may open with this install's full path in double quotes,
+as the server's instructions give it (`& ` before it in powershell): a
+session's shell may not find the name, since Git Bash builds `PATH` again
+there from `ORIGINAL_PATH`, as it was before an environment was activated. no
+other path passes. so `cat`, `ls`, git and every
 other agentweft command are held in that folder until the run ends: files
 are read with the session's read tools, and a diff waits for the end. a
 stopped, failed, cancelled or completed run holds nothing. the refusal names the run by the id

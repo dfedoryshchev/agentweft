@@ -14,8 +14,9 @@ that only read, the client's tools that touch the session alone, the
 client's controls of its own tasks, its own copies of agentweft's skills and
 agentweft's own tools go through, and so does a shell line that is,
 character for character, one of LANE: agentweft's own read and cancel
-commands, typed as listed. nothing in a line is parsed: the hook is not told
-which shell reads it, and shells split a line differently.
+commands, typed as listed, by the name or by this install's own full path as
+its server gives it (`typed.program`). nothing in a line is parsed: the hook
+is not told which shell reads it, and shells split a line differently.
 
 in any folder, it also refuses a line holding an answer's words
 (`names_an_answer`), in the command of any tool: `agentweft` or `run.py`
@@ -244,14 +245,16 @@ def judged(call, reads):
     what the refusal names for reading files meanwhile."""
     if call.get("class") in PASS:
         return ""
-    from agentweft.runner import door
+    from agentweft.runner import door, typed
 
     tool, command = call.get("tool"), call.get("command")
     shell = call.get("class") == "shell"
-    if isinstance(command, str) and names_an_answer(command):
-        return ANSWERS
-    if shell and isinstance(command, str) and in_lane(command):
-        return ""
+    if isinstance(command, str):
+        line = typed.by_name(command)
+        if names_an_answer(line):
+            return ANSWERS
+        if shell and in_lane(line):
+            return ""
     holding = door.holds()
     for where in targets(call):
         by = busy(where, holding)

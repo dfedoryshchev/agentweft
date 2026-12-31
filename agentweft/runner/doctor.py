@@ -30,7 +30,7 @@ import sys
 import textwrap
 from pathlib import Path
 
-from . import prompts, settings, state
+from . import prompts, settings, state, typed
 
 OK, WARN, FAIL = "ok", "warn", "FAIL"
 WIDTH = 78
@@ -195,8 +195,20 @@ def shell_line(environ=None, scripts=None, executable=None):
                     + ", another install than this one (" + str(scripts)
                     + ")" + pythons + ". start " + starts + " from the shell"
                     " where this install is first on PATH")
-    return Line(OK, "shell", said + " runs this agentweft, " + found
-                + pythons)
+    said = said + " runs this agentweft, " + found + pythons
+    before = environ.get("ORIGINAL_PATH")
+    if not environ.get("MSYSTEM") or not before or \
+            shutil.which("agentweft", path=before):
+        return Line(OK, "shell", said)
+    own = typed.program(scripts)
+    said = said + ". the session's own shell does not find the name alone:" \
+        " Git Bash builds PATH again there from ORIGINAL_PATH, as it was" \
+        " before the environment was activated"
+    if own:
+        return Line(OK, "shell", said + ". agentweft's server gives the"
+                    " session the full path, " + own)
+    return Line(WARN, "shell", said + ". run `unset ORIGINAL_PATH` before you"
+                " start " + starts)
 
 
 

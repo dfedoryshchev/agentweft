@@ -1619,7 +1619,21 @@ def discovered():
     return {"supportedVersions": [PROTOCOL],
             "capabilities": {"tools": {}, "resources": {},
                              "extensions": {TASKS: {}}},
-            "instructions": INSTRUCTIONS}
+            "instructions": instructions()}
+
+
+def instructions():
+    """-> what the session is told as it connects: a shell of its own may
+    not find `agentweft` by name (a login shell may build PATH again), so
+    the full path goes with it."""
+    from agentweft.runner import typed
+
+    own = typed.program()
+    return INSTRUCTIONS + (
+        " in a shell, type " + own + " where a line says `agentweft`, the"
+        " quotes with it: " + own + " doctor --brief. in powershell, & " + own
+        + " doctor --brief. the name alone may not be found there."
+        if own else "")
 
 
 INSTRUCTIONS = ("agentweft runs a flow on a task in a folder. run_start"
@@ -1652,7 +1666,7 @@ class Server(object):
                     "serverInfo": info(),
                     "capabilities": {"resources": {"subscribe": False},
                                      "tools": {}},
-                    "instructions": INSTRUCTIONS}
+                    "instructions": instructions()}
         if method is not None and method.startswith("notifications/"):
             return None
         if not self.legacy:

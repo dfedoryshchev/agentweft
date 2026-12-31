@@ -22,13 +22,13 @@ started in.
 """
 import ipaddress
 import os
-import re
 import shutil
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import settings
+from .typed import quoted
 
 RUNNER, API = "runner", "api"
 URL = "a URL"
@@ -804,18 +804,6 @@ def found(folder, flow):
     if not (beside / flow / "flow.yaml").is_file():
         return ""
     return folder if Path(folder).resolve() == beside else str(beside)
-
-
-PLAIN = re.compile(r"^[A-Za-z0-9_./:@+-]+$")
-
-
-def quoted(path):
-    """-> `path` as a command line takes it in bash, cmd and powershell
-    alike: forward slashes, in double quotes unless it is plain. a
-    backslash outside quotes is eaten by bash."""
-    path = path.replace("\\", "/")
-    return path if PLAIN.match(path) and not path.startswith("/") \
-        and ":" not in path else '"' + path + '"'
 
 
 CLONE = "<clone>"

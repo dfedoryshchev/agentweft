@@ -222,7 +222,9 @@ the shell where the project's environment is active, or set
 warns when that `agentweft` is missing or another install's. on Windows, Git
 Bash and PowerShell keep `PATH` apart: an environment activated in one is not
 active in the other, so start `claude` from the shell where `agentweft
-doctor` says ok on that line. every run records which file its gates start
+doctor` says ok on that line. the session itself types agentweft's full path,
+which the plugin's server gives it, since Git Bash may not find the name
+there. every run records which file its gates start
 (`gate_python` on its manifest and start events, `gates_python` on its result
 object), and a leg whose python carries a note (another file first on
 `PATH`, agentweft running in an environment that is not active) says it in one

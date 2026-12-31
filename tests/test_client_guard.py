@@ -10,8 +10,8 @@ from agentweft import clients
 from agentweft.clients import guard as rule
 from agentweft.clients import schema
 from agentweft.clients.claude_code import ClaudeCode
-from agentweft.mcp import guard
-from agentweft.runner import door, manifest, stops
+from agentweft.mcp import guard, server
+from agentweft.runner import door, manifest, stops, typed
 
 
 @pytest.fixture
@@ -84,6 +84,61 @@ def test_a_shell_call_names_no_paths_and_keeps_its_command(tmp_path):
                                  "tool_input": {"command": "ls /x"}})
     assert (call["paths"], call["command"]) == ([], "ls /x")
     assert rule.targets(call) == [str(tmp_path)]
+
+
+@pytest.fixture
+def installed(tmp_path, monkeypatch):
+    """this install's commands kept in a folder with a space, an apostrophe
+    and the word `mcp` in its path."""
+    scripts = tmp_path / "o'neil mcp" / "Scripts"
+    scripts.mkdir(parents=True)
+    (scripts / "agentweft.exe").write_text("", encoding="utf-8")
+    monkeypatch.setattr(typed.sysconfig, "get_path", lambda *a: str(scripts))
+    return '"' + (scripts / "agentweft.exe").as_posix() + '"'
+
+
+def shelled(held, command):
+    raw = {"tool_name": "Bash", "cwd": str(held),
+           "tool_input": {"command": command}}
+    return guard.main(stdin=io.StringIO(json.dumps(raw)),
+                      stderr=io.StringIO())
+
+
+def test_the_full_path_passes_where_the_name_does_and_no_further(
+        held, installed):
+    assert typed.program() == installed
+    for start in ("", "& "):
+        for line in ("status f-1", "doctor --brief", "cancel f-1",
+                     "answer f-1 --option go --relayed claude-code"):
+            assert shelled(held, start + installed + " " + line) == 0, line
+        for line in ("status f-1; rm a.py", "answer f-1 --text no", "mcp",
+                     "fix-with-test --task x"):
+            assert shelled(held, start + installed + " " + line) == \
+                guard.REFUSE, line
+    assert shelled(held, '"D:/other/agentweft.exe" status f-1') == \
+        guard.REFUSE
+    assert shelled(held, installed) == guard.REFUSE
+
+
+def test_the_server_gives_the_session_the_full_path_to_type(installed):
+    for said in (server.discovered()["instructions"],
+                 server.Server().handle({"method": "initialize",
+                                         "params": {}})["instructions"]):
+        assert installed + " doctor --brief" in said
+        assert "& " + installed in said
+
+
+def test_a_path_a_shell_would_read_is_not_given(tmp_path, monkeypatch):
+    for name in ("a$b", "a`b", "a!b", "none"):
+        scripts = tmp_path / name
+        scripts.mkdir()
+        if name != "none":
+            (scripts / "agentweft").write_text("", encoding="utf-8")
+        monkeypatch.setattr(typed.sysconfig, "get_path",
+                            lambda *a, at=scripts: str(at))
+        assert typed.program() == ""
+        assert server.discovered()["instructions"] == server.INSTRUCTIONS
+        assert typed.by_name("agentweft status f-1") == "agentweft status f-1"
 
 
 @pytest.mark.parametrize("tool", [

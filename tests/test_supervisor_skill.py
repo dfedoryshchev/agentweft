@@ -159,7 +159,8 @@ ITEMS = (
     " --since <n>` prints its events.",
     "9. While a run works or waits in a folder, the guard refuses every edit"
     " and shell line there except these, typed exactly, one per call, no"
-    " pipe, no quotes, nothing added: `agentweft status <run>`, `agentweft"
+    " pipe, no quotes but the path's own, nothing added: `agentweft status"
+    " <run>`, `agentweft"
     " status <run> --json`, `agentweft questions <run>`, `agentweft events"
     " <run>`, `agentweft events <run> --since <n>`, `agentweft list --json`,"
     " `agentweft doctor --json`, `agentweft --help`, `agentweft cancel"
@@ -293,6 +294,13 @@ def test_while_the_picker_is_open_the_session_says_nothing_beyond_it():
     for pointer in ("agentweft answer", "terminal", "--text", "--option"):
         assert pointer not in picker.replace(
             "Never type `agentweft answer`", ""), pointer
+
+
+def test_the_skill_says_how_a_command_is_typed_before_the_first_one():
+    flat = " ".join(skill()[:skill().index("\n1. ")].split())
+    assert "with the full path its server's instructions give in place of" \
+        " the word `agentweft`" in flat
+    assert "a session's shell may not find the name" in flat
 
 
 def test_the_supervisor_s_own_json_stays_out_of_the_session():
