@@ -358,11 +358,24 @@ def out_of(said, shot, folder):
     return path
 
 
+# what bash or PowerShell still reads between double quotes, and what ends a
+# single quoted word in one of them: PowerShell takes the curly quotes as quotes
+READ_IN_DOUBLE = set('"$`\\!\u201c\u201d\u201e')
+ENDS_SINGLE = set("'\u2018\u2019\u201a\u201b")
+BY_HAND = "<file>"
+
+
+def quoted(name):
+    """-> the path `name` as one word of bash and of PowerShell alike,
+    BY_HAND for one that no one pair of quotes carries in both."""
+    if not READ_IN_DOUBLE & set(name):
+        return '"' + name + '"'
+    return BY_HAND if ENDS_SINGLE & set(name) else "'" + name + "'"
+
+
 def way_in(file):
     """-> the git command that takes the patch `file` into another tree."""
-    name = file.as_posix()
-    return "  git -C <tree> apply " + ('"' + name + '"' if " " in name
-                                       else name)
+    return "  git -C <tree> apply " + quoted(file.as_posix())
 
 
 def patched(run, said, notes):
@@ -407,7 +420,9 @@ def patched(run, said, notes):
                 "  mode " + c.now if c.was and c.now and c.was != c.now
                 else "") for c in made] + beside + [
         "to take it into another tree, the tree's folder put for <tree>:",
-        way_in(file),
+        way_in(file)] + [
+        "with the patch's path above, quoted by hand for the shell, put for "
+        + BY_HAND + "."] * way_in(file).endswith(BY_HAND) + [
         "it stages nothing, and changes nothing when a hunk does not fit.",
         "close what holds these files open first: git on windows stops half"
         " way at one, with files deleted.",

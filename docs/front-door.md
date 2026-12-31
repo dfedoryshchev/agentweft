@@ -145,8 +145,12 @@ git takes the patch into another tree. the command prints the line, the path of
 the patch in it, with `<tree>` for that tree's folder:
 
 ```
-git -C <tree> apply <the patch file>
+git -C <tree> apply "<the patch file>"
 ```
+
+the path is in the quotes bash and PowerShell both read as they stand: double
+ones, or single ones round a `$` or a backtick. a path that neither pair
+carries is left as `<file>`, to be quoted by hand.
 
 it goes in hunk by hunk, over a file edited since too, stages nothing, and
 changes nothing when a hunk does not fit. take it in once: over a tree that has

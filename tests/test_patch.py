@@ -207,13 +207,47 @@ def test_what_is_said_of_the_command_is_so(web):
         == ("top\n" + APP).replace("line 30\n", "theirs\n")
 
 
-def test_the_file_is_quoted_where_its_path_has_a_space(web):
+def a_bash():
+    """-> git's own bash on windows, where the one on PATH may be a linux's
+    with no such paths; None where there is none."""
+    if os.name != "nt":
+        return shutil.which("bash")
+    top = Path(subprocess.run(["git", "--exec-path"], capture_output=True,
+                              encoding="utf-8").stdout.strip()).parents[2]
+    return str(top / "bin" / "bash.exe") \
+        if (top / "bin" / "bash.exe").is_file() else None
+
+
+@pytest.mark.parametrize("name", [
+    "home.patch", "take home.patch", "it's.patch", "a(1).patch", "a&b.patch",
+    "a;b.patch", "a!b.patch", "a$HOME.patch", "a`b`.patch",
+    "\u0142\xf3d\u017a.patch"])
+def test_the_printed_command_runs_as_it_stands_in_a_shell(web, name):
     run = web.run({"src/new.ts": "x\n"})
-    for name in ("take home.patch", "home.patch"):
-        said = web.say("patch", run, "--out", name)[1]
-        file = (web.tmp / name).resolve().as_posix()
-        mark = '"' * (" " in file)
-        assert way_in(said) == "  git -C <tree> apply " + mark + file + mark
+    code, said = web.say("patch", run, "--out", name)
+    assert code == 0, said
+    line = way_in(said)
+    file = (web.tmp / name).resolve().as_posix()
+    mark = "'" if set(name) & set("$`!") else '"'
+    assert line == "  git -C <tree> apply " + mark + file + mark
+    bash = a_bash()
+    if bash is None:
+        pytest.skip("no bash here")
+    r = subprocess.run([bash, "-c", line.replace(
+        "<tree>", "'" + web.home.as_posix() + "'")], capture_output=True,
+        timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert held(web.home)["src/new.ts"] == b"x\n"
+
+
+@pytest.mark.parametrize("name", ["it's $5.patch", "it's a `b`.patch"])
+def test_a_path_no_quotes_carry_is_left_to_be_quoted_by_hand(web, name):
+    run = web.run({"src/new.ts": "x\n"})
+    code, said = web.say("patch", run, "--out", name)
+    assert code == 0 and (web.tmp / name).is_file()
+    assert way_in(said) == "  git -C <tree> apply <file>"
+    assert "quoted by hand" in said and (
+        web.tmp / name).resolve().as_posix() in said
 
 
 @pytest.mark.parametrize("more", [["../my tree"], []])
