@@ -1302,7 +1302,8 @@ back with a `CONVENTION:` line naming the fact's id counts as
 
 a `cli` step starts its model in the run's place, and a model cli can take
 what it finds there as instructions or config: a `CLAUDE.md` or `AGENTS.md`
-at any depth, the `.claude/` directory, a `.mcp.json`. so a step that writes
+at any depth, the `.claude/` directory, a `.mcp.json`, each in any letter
+case. so a step that writes
 one of those has written the next step's instructions, and the next step's
 prompt says nothing about it.
 
@@ -1318,8 +1319,8 @@ one change passes. Claude Code answers "yes, and don't ask again" by writing
 that file may gain or lose the leave to use agentweft's own tools
 (`mcp__plugin_agentweft_agentweft__run_answer` and the rest, each named whole
 in `permissions.allow`) and nothing else: a hook, an `env`, any other key, any
-other tool, a wildcard or text that does not read as settings stops the run as
-before. it is told by what the file says, not by who wrote it, which the run
+other tool, a wildcard, a link in its place or text that does not read as
+settings stops the run as before. it is told by what the file says, not by who wrote it, which the run
 cannot know; the handoff names the file under "changed". no `claude` step
 loads it, and none has those tools. `.claude/settings.json` gets no such pass.
 

@@ -69,7 +69,8 @@ def watched(rel):
     parts = rel.split("/")
     # lower() because the place may be on a filesystem that does not care
     # about case, and the cli finds claude.md there as readily as CLAUDE.md
-    return ".claude" in parts[:-1] or parts[-1].lower() in NAMES
+    return ".claude" in [p.lower() for p in parts[:-1]] \
+        or parts[-1].lower() in NAMES
 
 
 def import_lines(text):
@@ -341,14 +342,12 @@ def reached(where, briefed):
     return out
 
 
-# the file the client writes the person's "don't ask again" to, and the key
-# its other half is kept under in a digest (`other_half`)
+# the file the client writes the person's "don't ask again" to
 CLIENTS = ".claude/settings.local.json"
-OTHER_HALF = "#beside agentweft's own tools"
 
 
 def is_clients(rel):
-    return rel == CLIENTS or rel.endswith("/" + CLIENTS)
+    return ("/" + rel.lower()).endswith("/" + CLIENTS)
 
 
 def once(pairs):
@@ -386,9 +385,15 @@ def other_half(raw):
 def leave_only(rel, before, after):
     """whether the file `rel`, not the same in the two digests, is the
     client's own and differs by the leave to use agentweft's tools alone."""
-    halves = [d.get(rel + OTHER_HALF) if rel in d else other_half(b"{}")
+    halves = [d[rel].partition(" ")[2] if rel in d else other_half(b"{}")
               for d in (before, after)]
-    return is_clients(rel) and None not in halves and halves[0] == halves[1]
+    return is_clients(rel) and all(halves) and halves[0] == halves[1]
+
+
+def sha_in(digested, rel):
+    """-> the sha256 of the whole of `rel` in a digest, None for a file that
+    is not in it."""
+    return digested[rel].partition(" ")[0] if rel in digested else None
 
 
 def let_pass(before, after):
@@ -398,14 +403,15 @@ def let_pass(before, after):
             " writes that when its operator picks \"don't ask again\". no"
             " `claude` step loads that file; who wrote it is not known"
             for rel in sorted(set(before) | set(after))
-            if is_clients(rel) and before.get(rel) != after.get(rel)
+            if sha_in(before, rel) != sha_in(after, rel)
             and leave_only(rel, before, after)]
 
 
 def digest(where):
     """-> {path relative to the place: sha256 of what is in it}, the files
-    the handed ones import (`reached`) included, and beside the client's
-    settings file what else it says (`other_half`)."""
+    the handed ones import (`reached`) included. the client's settings file
+    has a space and its `other_half` after its own sha, when it reads as
+    settings and is no link, whose file can change with no change here."""
     root = Path(where)
     out = {}
     for top, dirs, files in os.walk(root):
@@ -420,9 +426,9 @@ def digest(where):
                 if p.is_file():
                     raw = p.read_bytes()
                     out[rel] = hashlib.sha256(raw).hexdigest()
-                    other = other_half(raw) if is_clients(rel) else None
-                    if other:
-                        out[rel + OTHER_HALF] = other
+                    if is_clients(rel) and not os.path.islink(p):
+                        out[rel] = " ".join(filter(None, (
+                            out[rel], other_half(raw))))
             except OSError:
                 pass
     for rel, sha, _, _ in reached(root, out):
@@ -439,8 +445,7 @@ def changed(before, after):
     settings file counts for anything but the leave to use agentweft's tools
     (`leave_only`)."""
     return sorted(p for p in set(before) | set(after)
-                  if watched(p) and not p.endswith(OTHER_HALF)
-                  and before.get(p) != after.get(p)
+                  if watched(p) and sha_in(before, p) != sha_in(after, p)
                   and not leave_only(p, before, after))
 
 
@@ -454,7 +459,7 @@ def handed(where, briefed):
     started on."""
     out = []
     for rel, sha, said, left in reached(where, briefed):
-        if sha is None or sha != briefed.get(rel):
+        if sha is None or sha != sha_in(briefed, rel):
             out.append((rel, None))
             continue
         if left:

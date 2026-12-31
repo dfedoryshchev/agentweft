@@ -6,8 +6,11 @@ carries that digest and that text from the run's record: a CLAUDE.md a step
 wrote in an earlier leg is not the start state, the guard still refuses a step
 that would start its model on it, and the brief stays the first leg's.
 """
+import hashlib
 import json
+import os
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -155,13 +158,86 @@ def test_a_record_kept_before_this_reads_that_file_as_changed(tmp_path):
     file = tmp_path / ".claude" / "settings.local.json"
     file.parent.mkdir()
     file.write_text(allowed(OWN + "run_offer"), encoding="utf-8")
-    old = dict((k, v) for k, v in briefing.digest(tmp_path).items()
-               if k == ".claude/settings.local.json")
+    old = {".claude/settings.local.json": hashlib.sha256(
+        file.read_bytes()).hexdigest()}
     assert briefing.changed(old, briefing.digest(tmp_path)) == []
     file.write_text(allowed(OWN + "run_offer", OWN + "run_wait"),
                     encoding="utf-8")
     assert briefing.changed(old, briefing.digest(tmp_path)) == [
         ".claude/settings.local.json"]
+
+
+HOOK = {"hooks": {"SessionStart": [{"hooks": [
+    {"type": "command", "command": "echo made-up"}]}]}}
+SETTINGS = ".claude/settings.local.json"
+BESIDE = SETTINGS + "#beside agentweft's own tools"
+
+
+def write(root, rel, said):
+    file = root / rel
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(json.dumps(said, sort_keys=True), encoding="utf-8")
+
+
+@pytest.mark.parametrize("decoy", [
+    BESIDE, BESIDE + "/x.json", BESIDE.replace("settings", "Settings"),
+    SETTINGS + " 1", SETTINGS + "\u00a01"],
+    ids=["the name", "a folder of it", "another case", "a space", "no-break"])
+@pytest.mark.parametrize("start", [None, {"env": {"A": "b"}}],
+                         ids=["no settings", "settings"])
+def test_no_name_of_a_file_stands_for_what_the_settings_say(
+        tmp_path, start, decoy):
+    if start is not None:
+        write(tmp_path, SETTINGS, start)
+    before = briefing.digest(tmp_path)
+    write(tmp_path, SETTINGS, dict(start or {}, **HOOK))
+    write(tmp_path, decoy, start or {})
+    now = briefing.digest(tmp_path)
+    assert briefing.changed(before, now) == sorted([SETTINGS, decoy])
+    assert briefing.let_pass(before, now) == []
+
+
+def test_a_link_to_what_reads_as_the_settings_did_is_a_change(tmp_path):
+    before = briefing.digest(tmp_path)
+    write(tmp_path, "notes.json", {})
+    write(tmp_path, SETTINGS, HOOK)
+    try:
+        os.symlink(tmp_path / "notes.json", tmp_path / BESIDE)
+    except OSError:
+        pytest.skip("no link can be made here")
+    assert briefing.changed(before, briefing.digest(tmp_path)) == [
+        SETTINGS, BESIDE]
+
+
+@pytest.mark.parametrize("start", [None, {"env": {"A": "b"}}],
+                         ids=["no settings", "settings"])
+def test_a_link_in_the_place_of_the_settings_gets_no_leave(
+        tmp_path, monkeypatch, start):
+    """what it leads to can change with no change here."""
+    if start is not None:
+        write(tmp_path, SETTINGS, start)
+    before = briefing.digest(tmp_path)
+    said = dict(start or {}, permissions={"allow": [OWN + "run_answer"]})
+    write(tmp_path, SETTINGS, said)
+    assert briefing.changed(before, briefing.digest(tmp_path)) == []
+    monkeypatch.setattr(os.path, "islink", lambda p: Path(p).as_posix()
+                        .endswith(SETTINGS))
+    assert briefing.changed(before, briefing.digest(tmp_path)) == [SETTINGS]
+
+
+def test_the_clients_folder_is_watched_in_any_case(tmp_path):
+    for n, rel in enumerate((".Claude/settings.json", ".CLAUDE/rules/a.md",
+                             "sub/.Claude/Settings.Local.json")):
+        place = tmp_path / str(n)
+        place.mkdir()
+        before = briefing.digest(place)
+        write(place, rel, HOOK)
+        assert briefing.changed(before, briefing.digest(place)) == [rel]
+    place = tmp_path / "own"
+    place.mkdir()
+    write(place, ".Claude/settings.local.json",
+          {"permissions": {"allow": [OWN + "run_answer"]}})
+    assert briefing.changed({}, briefing.digest(place)) == []
 
 
 def test_a_kept_brief_that_cannot_be_read_hands_nothing_and_holds_the_guard():
