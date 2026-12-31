@@ -6,18 +6,19 @@ from agentweft.guardrails import specfiles
 
 from . import ruling, stops
 
-READ_SO = (" still says otherwise than what was ruled, as {} read it (its"
-           " change was refused: no answer in this run lets that line"
-           " change): ")
-ASKED = (", asked about by {}, was not changed, and no answer in this run lets"
-         " it change: ")
+# an `override:` to a step's own question opens nothing (`ruling.opened`), so
+# the kind of question is said
+OPENS = (' an answer that opens with "override:" to a spec conflict that cites'
+         " it lets it change, or edit it by hand. it says: ")
+PUT_BACK = ": {} changed it and it was put back." + OPENS
+ASKED = ": a question of {} names it, and it was not changed." + OPENS
 
 
 def named_by(run, passes, removed):
-    """-> [(the step, its words, READ_SO or ASKED)]: each change the spec-files
-    check refused, then each question of a step the operator answered. a
+    """-> [(the step, its words, PUT_BACK or ASKED)]: each change the
+    spec-files check refused, then each question of a step the operator answered. a
     question's numbers are not the start's once a line is `removed`."""
-    out = [(p["step"], g.get("detail") or "", READ_SO) for p in passes
+    out = [(p["step"], g.get("detail") or "", PUT_BACK) for p in passes
            for g in p.get("gates") or ()
            if g.get("gate") == specfiles.NAME and not g.get("ok")]
     legs = set(p.get("run") for p in passes)
@@ -47,7 +48,7 @@ def on_head(run, passes, stopped):
             elif cited and not stopped:
                 out.append(at + " was not changed, though " + by + " lets it"
                            " change. it still says " + line)
-            elif not d:
+            elif not d and (rel, n) not in now:
                 named = re.compile(r"(?<![\w./-])" + re.escape(at)
                                    + r"(?!\d|-\d| \(added\))")
                 out.extend([at + how.format(step) + line for step, words, how

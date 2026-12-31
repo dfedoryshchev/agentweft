@@ -1382,7 +1382,8 @@ it answers, in order:
   on, and each spec file the run changed. in a flow with `spec_files:
   read-only`, each line an `override:` of this run let change, with its words
   before and now and when the answer was given, or that nobody changed it,
-  and each line still as it was that a step tried to change or asked about.
+  and each line still as it was that a step changed and that was put back, or
+  that a step's question names, with what would open it.
 
 then `## full record`, which names `runs/<run-id>/steps/` and
 `steps.jsonl`, and every section in the runner's order: what it needs from

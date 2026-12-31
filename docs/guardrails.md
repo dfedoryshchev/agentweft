@@ -550,8 +550,10 @@ after every step the runner reads them against how the run found them:
   lead's decision and what is picked under `you decide` open nothing. the
   handoff lists each line changed with its words before and now and the
   answer that let it change; a run that got through also says a ruled line
-  nobody changed, and a line no answer opens that a step tried to change or
-  asked about. none of that changes how the run ends.
+  nobody changed, and a line no answer opens that a step changed and that was
+  put back, or that a step's question names, with what would open it: an
+  `override:` to a spec conflict that cites it. one to a step's own question
+  opens nothing. none of that changes how the run ends.
 - `additions` (build-feature): a new line passes, and `gates.md` says how
   many were added. a line the run started with that is removed or rewritten
   parks the run for a ruling, cause `parked`, outcome `needs the operator: ruling`,

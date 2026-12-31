@@ -653,6 +653,8 @@ MAY_FIVE = (LATE_RED + "NEEDS: SPEC.md:5 says the 2% fee starts from day 15,"
             + "RECOMMEND: yes, 2% from day 1" + NL + "SIZE: one line" + NL)
 THAT_LINE = ("this authorises changing SPEC.md:4, and nothing else. change that"
              " line so that it says what was ruled, and no other.")
+OPENS = (' an answer that opens with "override:" to a spec conflict that cites'
+         ' it lets it change, or edit it by hand. it says: "')
 AS_READ = ("patcher.md changed SPEC.md, and this flow keeps the spec files"
            " read-only. put each back as the run found it")
 
@@ -741,9 +743,9 @@ def test_the_line_an_answer_rules_goes_into_a_read_only_spec(tmp_path,
     assert "SPEC.md:4 (ruling " in spec_gates(tmp_path)[-1]
     head = on_head(tmp_path)
     assert changed in head and now in head
-    assert ('- SPEC.md:5 still says otherwise than what was ruled, as'
-            ' patcher.md read it (its change was refused: no answer in this'
-            ' run lets that line change): "' + FROM + '"') in head
+    assert ("- SPEC.md:5: patcher.md changed it and it was put back." + OPENS
+            + FROM + '"') in head
+    assert "than what was ruled" not in head
     assert "UNRULED" not in head
     assert git(tmp_path / "project", "diff", "--cached", "--name-only") == ""
 
@@ -756,9 +758,35 @@ def test_a_line_a_step_asked_about_after_the_ruling_is_said_as_it_stands(
                        folders(tmp_path)[-1].name, "--answer",
                        "yes, 2% from day 1")
     assert (code, fees(tmp_path)) == (stops.EXIT_OK, FOUR)
-    assert ('- SPEC.md:5, asked about by worker.md, was not changed, and no'
-            ' answer in this run lets it change: "' + FROM + '"') in on_head(
-                tmp_path)
+    assert ("- SPEC.md:5: a question of worker.md names it, and it was not"
+            " changed." + OPENS + FROM + '"') in on_head(tmp_path)
+
+
+def test_a_line_a_step_only_tidied_is_not_said_to_be_against_the_ruling(
+        tmp_path, monkeypatch):
+    tidied = FOUR.replace(TOTAL, TOTAL.replace("adds up", "sums"))
+    _, code = late_ruled(tmp_path, monkeypatch, {"patcher.md": [tidied, FOUR]})
+    assert (code, fees(tmp_path)) == (stops.EXIT_OK, FOUR)
+    [said] = [l for l in on_head(tmp_path).split(NL) if "SPEC.md:3" in l]
+    assert said == ("- SPEC.md:3: patcher.md changed it and it was put back."
+                    + OPENS + TOTAL + '"')
+
+
+def test_what_the_head_says_opens_a_line_opens_it_and_another_answer_does_not(
+        tmp_path, monkeypatch):
+    """an `override:` to a step's own question opens none of the lines it
+    names; one to a spec conflict that cites the line does."""
+    late_ruled(tmp_path, monkeypatch, {"worker.md": [FOUR]},
+               {"worker.md": [MAY_FIVE]})
+    _, code = late_leg(tmp_path, monkeypatch, {
+        "worker.md": [LATE_CONFLICT.replace("4", "5", 1).replace(FREE, FROM)]},
+        {}, "--resume", folders(tmp_path)[-1].name, "--answer",
+        "override: 2% from day 1")
+    assert end(tmp_path).cause == "conflict"
+    _, code = late_leg(tmp_path, monkeypatch, {}, {"patcher.md": [BOTH]},
+                       "--resume", folders(tmp_path)[-1].name, "--answer",
+                       "override: 2% from day 1")
+    assert (code, fees(tmp_path)) == (stops.EXIT_OK, BOTH)
 
 
 def test_an_answer_naming_the_spec_file_opens_its_lines_and_no_added_one(
