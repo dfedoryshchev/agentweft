@@ -245,9 +245,8 @@ def test_a_path_no_quotes_carry_is_left_to_be_quoted_by_hand(web, name):
     run = web.run({"src/new.ts": "x\n"})
     code, said = web.say("patch", run, "--out", name)
     assert code == 0 and (web.tmp / name).is_file()
-    assert way_in(said) == "  git -C <tree> apply <file>"
-    assert "quoted by hand" in said and (
-        web.tmp / name).resolve().as_posix() in said
+    assert way_in(said) == "  git -C <tree> apply <" + (
+        web.tmp / name).resolve().as_posix() + ", quoted by hand>"
 
 
 @pytest.mark.parametrize("more", [["../my tree"], []])

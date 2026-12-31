@@ -108,3 +108,24 @@ def test_a_test_named_in_the_fix_by_hand_is_one_word_in_bash(nt, test):
 def test_what_a_shell_reads_inside_double_quotes_goes_in_single_ones():
     for name in ("a$b", "a`b", "a!b"):
         assert typed.quoted("C:\\" + name) == "'C:/" + name + "'"
+
+
+@pytest.mark.parametrize("odd", ["o'neil/$x", "o'neil/`x`", "o'neil/x!",
+                                 "o'neil/\u201cx\u201d", "\u2019s/$x"])
+def test_a_path_no_one_pair_of_quotes_carries_says_so_in_every_command(
+        odd, monkeypatch, tmp_path):
+    path = "C:\\" + odd.replace("/", "\\")
+    told = "<C:/" + odd + ", quoted by hand>"
+    assert typed.quoted(path) == told
+    monkeypatch.setattr(sys, "argv", ["agentweft", "f", "--flows", path])
+    assert ending.resume_command("f", RUN).endswith(" --flows " + told)
+    assert told in tickets.command("F-0001", "f", [("--workdir", path)])
+    assert patch.way_in(PureWindowsPath(path)).endswith(" apply " + told)
+    assert told in "".join(worktrees.lines({"path": path, "base": "a" * 40}))
+    assert told in projectfile.refusal(SimpleNamespace(path=path), path, "f",
+                                       "why")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="there it parts folders")
+def test_a_backslash_in_a_name_is_kept_where_it_is_one():
+    assert typed.quoted("/srv/a\\b") == "'/srv/a\\b'"

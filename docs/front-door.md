@@ -154,7 +154,8 @@ git -C <tree> apply "<the patch file>"
 
 the path is in the quotes bash and PowerShell both read as they stand: double
 ones, or single ones round a `$` or a backtick. a path that neither pair
-carries is left as `<file>`, to be quoted by hand.
+carries stands as `<the path, quoted by hand>`, for you to quote. every command
+agentweft prints with a path in it does the same.
 
 it goes in hunk by hunk, over a file edited since too, stages nothing, and
 changes nothing when a hunk does not fit. a file that was uncommitted when the

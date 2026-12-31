@@ -39,6 +39,8 @@ OTHERS = {
     ("agentweft/mcp/client.py", "PowerShell"):
         "the kind of script a context server's command finds, which is"
         " never started",
+    ("agentweft/runner/typed.py", "PowerShell"):
+        "a shell the operator types a printed command in",
     ("agentweft/runner/handoff.py", "Read"): MODEL_TOOLS,
     ("agentweft/runner/handoff.py", "Grep"): MODEL_TOOLS,
     ("agentweft/runner/handoff.py", "Glob"): MODEL_TOOLS,
