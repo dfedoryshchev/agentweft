@@ -48,8 +48,8 @@ from pathlib import Path, PurePosixPath
 
 from agentweft.flow.spec import step_id
 from agentweft.guardrails import retroedits, snapshot, testedits
-from agentweft.guardrails.gates.redtest_gate import other_share
 from agentweft.guardrails.redorder import norm
+from agentweft.guardrails.shellwrite import other_share
 from agentweft.orchestrate import decisions, facts
 
 from . import verbs
@@ -155,6 +155,8 @@ def born(start, test):
     if start is None or not start.hashed or start.root is None:
         return False
     path, _, name = test.partition("::")
+    if other_share(path, start.place):
+        return False
     try:
         rel = (start.place / path).resolve().relative_to(
             Path(start.root).resolve()).as_posix()

@@ -1637,6 +1637,17 @@ def share_of(path):
     return "/".join(UNC.sub("/", said).split("/")[:4]).lower()
 
 
+def other_share(path, place):
+    """whether `path` names a share `place`, as it is written or as it
+    resolves (a mapped drive), is not on. judged before the path is resolved,
+    since windows asks the host it names as soon as it is (`share_of`)."""
+    from pathlib import Path
+
+    share = share_of(path)
+    return bool(share) and share not in (
+        share_of(str(place)), share_of(str(Path(place).resolve())))
+
+
 def outside(path, place, base=None):
     """whether a path a tool writes is outside the place. a relative one is
     read from `base`, the place when none is given; either separator splits

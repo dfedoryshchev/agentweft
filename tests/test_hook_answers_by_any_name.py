@@ -1,0 +1,101 @@
+"""the shell-write hook looks at the paths a command names, a share among them:
+what it answers for the place by each name windows has for it. every look is
+answered here, so no disk and no host is asked."""
+import glob
+import json
+import ntpath
+import os
+import sys
+
+import pytest
+
+sys.path.insert(0, ".")
+from agentweft.guardrails import shellwrite
+
+pytestmark = pytest.mark.skipif(os.name != "nt",
+                                reason="only windows names a disk so")
+SHARE = "//host.invalid/s/repo"
+# what windows resolves each of these to; a share's own path comes back as is
+LEADS = [("\\\\.\\D:\\", "D:\\"), ("\\\\.\\HarddiskVolume9\\", "D:\\"),
+         ("\\\\.\\Volume{9-9}\\", "D:\\"),
+         ("\\\\.\\GLOBALROOT\\Device\\HarddiskVolume9\\", "D:\\"),
+         ("Z:\\", "\\\\host.invalid\\s\\")]
+
+
+@pytest.fixture(autouse=True)
+def answered(monkeypatch):
+    def real(p, **how):
+        whole = ntpath.normpath(os.fspath(p))
+        for name, disk in LEADS:
+            if whole.lower().startswith(name.lower()):
+                return disk + whole[len(name):]
+        return whole[:2] + whole[2:].replace("\\\\", "\\")
+
+    def there(p):
+        return real(p).lower().endswith(("\\repo", "\\repo\\a.py"))
+
+    monkeypatch.setattr(os.path, "realpath", real)
+    monkeypatch.setattr(os.path, "lexists", there)
+    monkeypatch.setattr(os.path, "isfile", there)
+    monkeypatch.setattr(os.path, "isdir", lambda p: False)
+    monkeypatch.setattr(glob, "glob", lambda p: [p.replace("*.py", "a.py")])
+    monkeypatch.setattr(shellwrite, "tracked_of", lambda top, rels: set(rels))
+
+
+CASES = [
+    # (the place, the folder the call runs in, the command, the exit code)
+    ("D:/repo", "D:/repo", "git -C D:/repo stash", 2),
+    ("D:/repo", "D:/repo", "git -C 'd:\\repo' reset --hard", 2),
+    ("D:/repo", "D:/repo", "git checkout a.py", 2),
+    ("D:/repo", "D:/repo", "git checkout main", 0),
+    ("D:/repo", "D:/repo", "git -C D:/other stash", 0),
+    ("D:/repo", "D:/repo", "git -C //./D:/repo stash", 2),
+    ("D:/repo", "D:/repo", "git -C //./Volume{9-9}/repo stash", 2),
+    ("D:/repo", "D:/repo", "git -C //./HarddiskVolume9/repo clean -fd", 2),
+    ("D:/repo", "C:/", "git -C //./HarddiskVolume9/repo checkout a.py", 2),
+    ("D:/repo", "D:/repo", "git checkout //./HarddiskVolume9/repo/a.py", 2),
+    ("D:/repo", "D:/repo",
+     "git -C //./GLOBALROOT/Device/HarddiskVolume9/repo checkout -- a.py", 2),
+    ("D:/repo", "D:/repo",
+     "GIT_WORK_TREE=//./Volume{9-9}/repo git checkout a.py", 2),
+    ("D:/repo", "D:/repo",
+     "bash -c \"git -C //./Volume{9-9}/repo restore a.py\"", 2),
+    ("D:/repo", "D:/repo", "git checkout //localhost/D$/repo/a.py", 2),
+    ("D:/repo", "D:/repo", "git checkout //127.0.0.1/D$/repo/a.py", 2),
+    ("D:/repo", "D:/repo", "cd //localhost/D$/repo && git checkout .", 2),
+    ("D:/repo", "D:/repo", "git -C //localhost/D$/repo stash", 0),
+    ("D:/repo", "D:/repo", "git -C /d/repo stash", 0),
+    ("D:/a/repo", "D:/a/repo", "git -C /a/repo stash", 2),
+    ("D:/repo", "D:/repo", "cat D:/repo/*.py", 2),
+    ("D:/repo", "D:/repo", "cat //host.invalid/s/*.py", 0),
+    (None, "D:/repo", "git -C //localhost/D$/repo checkout a.py", 2),
+    (None, "D:/repo", "git -C //localhost/D$/repo stash", 2),
+    (None, "D:/repo", "git -C //./HarddiskVolume9/repo checkout a.py", 2),
+    (SHARE, SHARE, "git -C //HOST.invalid/S/repo stash", 2),
+    (SHARE, SHARE, "git -C //host.invalid//s/repo stash", 2),
+    (SHARE, "C:/", "git -C z:/repo reset --hard", 2),
+    (SHARE, SHARE, "git -C //other.invalid/s/repo stash", 0),
+    (SHARE, SHARE, "cd $X && cat " + SHARE + "/*.py", 2),
+    (SHARE, "C:/", "cat " + SHARE + "/*.py", 2),
+    (SHARE, "C:/", "cd " + SHARE + " && cat *.py", 2),
+    ("Z:/repo", "Z:/repo", "git -C " + SHARE + " stash", 2),
+    ("Z:/repo", "Z:/", "cd $X && cat " + SHARE + "/*.py", 2)]
+
+
+@pytest.mark.parametrize("place, cwd, command, code", CASES)
+def test_the_hook_answers_for_the_place_by_any_name_of_it(
+        place, cwd, command, code):
+    args = [shellwrite.DENY_READS] + (
+        [shellwrite.PLACE, place] if place else [])
+    assert shellwrite.decide(args, json.dumps({
+        "tool_name": "Bash", "cwd": cwd,
+        "tool_input": {"command": command}}))[0] == code
+
+
+@pytest.mark.parametrize("path", [
+    "D:/repo", "//./Volume{9-9}/repo", "//./HarddiskVolume9/repo"])
+def test_a_kept_file_is_held_by_any_name_of_it_with_no_place_handed(path):
+    assert shellwrite.decide(
+        [shellwrite.KEEP, "D:/repo/decisions.md"], json.dumps({
+            "tool_name": "Write", "cwd": "D:/repo",
+            "tool_input": {"file_path": path + "/decisions.md"}}))[0] == 2

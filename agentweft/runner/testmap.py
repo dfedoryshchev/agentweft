@@ -16,6 +16,7 @@ import os
 import re
 from pathlib import Path, PurePosixPath
 
+from agentweft.guardrails.shellwrite import other_share
 from agentweft.guardrails.snapshot import is_test, test_ids
 
 HEAD = ("the tests already near this change, by tier, nearest first. a case"
@@ -54,8 +55,9 @@ def named(where, texts):
         for m in NAMED.finditer(text or ""):
             rel = re.sub(r"^(\.\.?/)+", "", m.group(0).replace("\\", "/"))
             rel = rel.rstrip(".")
+            # a URL in a task leaves `//host/a.js`, a share of that host
             if rel.endswith(CODE) and not is_test(rel) and rel not in out \
-                    and (root / rel).is_file():
+                    and not other_share(rel, root) and (root / rel).is_file():
                 out.append(rel)
     return out
 

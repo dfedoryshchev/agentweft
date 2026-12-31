@@ -628,8 +628,13 @@ def suite_line(suite, place, run):
     """-> the Line on one declared suite: whether its runner is there and,
     with `run`, whether its control test is green."""
     from agentweft.guardrails import suitegates, suites, testlog
+    from agentweft.guardrails.shellwrite import other_share
 
     what, whole = "suite " + suite.name, suitegates.typed(suite)
+    away = [w for w in suite.start[:2] if other_share(w, place)]
+    if away and not run:
+        return Line(WARN, what, away[0] + " is on a network share: a run"
+                    " starts it, doctor does not look for it")
     missing = not_there(suite.start, place)
     if missing:
         return Line(FAIL, what, missing)

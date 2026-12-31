@@ -7,6 +7,7 @@ from pathlib import Path, PurePosixPath
 
 from agentweft.guardrails import (hostfault, suitegates, testlog, testread,
                                   worktree)
+from agentweft.guardrails.shellwrite import other_share
 from agentweft.guardrails.snapshot import _sha, is_test, is_tooling
 
 from .base import Gate, captured, fresh_python, register
@@ -391,7 +392,7 @@ def raised_at(output, where):
     a place reached through a link keeps its own frames."""
     top = top_of(where)
     for f, n in reversed(frames_at(output)):
-        if f.startswith("<"):
+        if f.startswith("<") or other_share(f, where):
             continue
         try:
             rel = os.path.relpath(os.path.realpath(

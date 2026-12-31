@@ -34,6 +34,7 @@ import sys
 import time
 from pathlib import Path
 
+from agentweft.guardrails.shellwrite import other_share
 from agentweft.guardrails.snapshot import is_spec, is_test, is_tooling
 
 from . import settings, staged
@@ -280,8 +281,10 @@ def git_folder(where):
     at = Path(where) / ".git"
     try:
         if at.is_file():
-            said = at.read_text(encoding="utf-8").strip()
-            at = Path(where) / said[len("gitdir:"):].strip()
+            said = at.read_text(encoding="utf-8")[len("gitdir:"):].strip()
+            if other_share(said, where):
+                return None
+            at = Path(where) / said
         return at if (at / "HEAD").is_file() and \
             not (at / "commondir").exists() else None
     except (OSError, ValueError):
@@ -316,7 +319,9 @@ def repos_in(place):
         said = ""
     for rel in SUBMODULE.findall(said):
         at = Path(place) / rel
-        if at not in found and git_folder(at):
+        # git writes a path from the top; a whole one names another place,
+        # and on a share windows asks the host for it at the first look
+        if at.is_relative_to(place) and at not in found and git_folder(at):
             found.append(at)
     if len(found) > REPOS:
         print("commits: more than " + str(REPOS) + " repo"
@@ -342,6 +347,8 @@ def glance(where):
         index = None
     if not head.startswith("ref: "):
         return head, "", index
+    if other_share(head[len("ref: "):], where):
+        return head, None, index
     try:
         return head, (at / head[len("ref: "):]).read_text(
             encoding="utf-8"), index

@@ -47,6 +47,8 @@ import os
 import re
 from pathlib import Path
 
+from agentweft.guardrails.shellwrite import other_share
+
 from . import verbs
 
 SECTIONS = (("DID", "did"), ("BECAUSE", "because"),
@@ -789,7 +791,7 @@ def placed(cited, workdir):
     folder = m.group(1).strip("\"'")
     if os.name == "nt":
         folder = MSYS.sub(r"\1:/", folder)
-    if not os.path.isabs(folder):
+    if not os.path.isabs(folder) or other_share(folder, workdir):
         return ""
     if _folder(folder) != _folder(workdir):
         return ""
@@ -1041,7 +1043,8 @@ SED_RANGE = re.compile(r"^(\d+)(?:,(\d+))?p$")
 
 def _relative(path, root):
     path = path.replace("\\", "/")
-    if root is None or not Path(path).is_absolute():
+    if root is None or not Path(path).is_absolute() \
+            or other_share(path, root):
         return path
     try:
         return Path(path).resolve().relative_to(
@@ -1361,7 +1364,7 @@ def _a_file(path, recursive, root):
     as the place has it, else by its name."""
     if path == "." or any(c in path for c in "*?["):
         return False
-    if root is not None:
+    if root is not None and not other_share(path, root):
         at = Path(root) / path
         if at.is_dir():
             return False

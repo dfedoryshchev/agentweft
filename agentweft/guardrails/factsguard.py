@@ -62,6 +62,7 @@ from pathlib import Path
 
 from agentweft.guardrails import snapshot
 from agentweft.guardrails.redact import redact
+from agentweft.guardrails.shellwrite import other_share
 from agentweft.orchestrate import facts
 
 FILE = "facts.json"
@@ -1833,7 +1834,7 @@ def tidy_refusal(root, p):
              or FILE_NAME.match(w.rsplit("/", 1)[-1])
              and ("/" in w or (Path(root) / w).is_file())
              or "/" in w.strip("/") and "://" not in w
-             and (Path(root) / w).exists()]
+             and not other_share(w, root) and (Path(root) / w).exists()]
     others = [w for w in named if facts.norm(w) != scopes[0]
               and w != scopes[0].rsplit("/", 1)[-1]]
     if len(claim) > TIDY or WIDE.search(said) or splits_code(said) \

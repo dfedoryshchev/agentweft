@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from agentweft.guardrails import rulings
+from agentweft.guardrails.shellwrite import other_share
 from agentweft.guardrails.snapshot import TEST_MODULE as snapshot_module
 
 from . import consult, lead, ruling, stops, trace
@@ -198,7 +199,7 @@ def in_specs(rel, start):
     """whether `rel`, a path from the place, is a spec file of the run, as
     the start snapshot typed its files; never without a snapshot."""
     specs = getattr(start, "specs", None) or {}
-    if not specs:
+    if not specs or other_share(rel, start.place):
         return False
     try:
         key = (Path(start.place) / rel).resolve().relative_to(

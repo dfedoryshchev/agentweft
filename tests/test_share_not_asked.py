@@ -1,15 +1,23 @@
-"""a path on a share a step's answer names is judged on its words: windows
-asks the host for it as soon as anything resolves it, so a TEST line and a
-handoff's cite on a share the place is not on are answered as any path outside
-the place is, with no call that names the host."""
+"""a path on a share is judged on its words: windows asks the host for it as
+soon as anything resolves it, so one a step's answer, a task, a transcript or a
+file of the project names, on a share the place is not on, is answered as any
+path outside the place is, with no call that names the host."""
+import builtins
+import glob
+import io
 import os
 import sys
+from types import SimpleNamespace
 
 import pytest
 
 sys.path.insert(0, ".")
+from agentweft.guardrails import factsguard, suites
+from agentweft.guardrails.gates import redfirst_gate
 from agentweft.guardrails.gates.redtest_gate import RedTestGate
-from agentweft.runner import handoff, summary
+from agentweft.orchestrate import facts
+from agentweft.runner import (asking, commits, doctor, handoff, leftred,
+                              summary, testmap, tickets, wrongtest)
 
 NL = chr(10)
 SHARES = ["//badhost/s/test_a.py", "\\\\badhost\\s\\test_a.py",
@@ -27,7 +35,7 @@ def asked(monkeypatch):
     def names(p):
         said = os.fspath(p) if isinstance(p, (str, bytes, os.PathLike)) else ""
         said = said.decode("utf-8") if isinstance(said, bytes) else said
-        return "badhost" in said
+        return "badhost" in said or "host.invalid" in said.lower()
 
     def watch(owner, name, answer):
         real = getattr(owner, name)
@@ -43,10 +51,12 @@ def asked(monkeypatch):
         raise FileNotFoundError(str(p))
 
     watch(os.path, "realpath", lambda p: os.path.abspath(os.fspath(p)))
-    for name in ("isfile", "isdir", "exists"):
+    for name in ("isfile", "isdir", "exists", "lexists"):
         watch(os.path, name, lambda p: False)
-    for name in ("stat", "lstat", "open"):
-        watch(os, name, missing)
+    for owner, name in ((os, "stat"), (os, "lstat"), (os, "open"),
+                        (os, "scandir"), (io, "open"), (builtins, "open")):
+        watch(owner, name, missing)
+    watch(glob, "glob", lambda p: [])
     return seen
 
 
@@ -107,3 +117,167 @@ def test_a_path_outside_the_place_and_one_in_it_read_as_before(tmp_path):
         "END HANDOFF", ""]))
     assert [f["cite"] for f in summary.past_end(block, str(tmp_path))] == [
         "a.py:3"]
+
+
+ROOTS = ["//host.invalid/s", "\\\\host.invalid\\s", "//?/UNC/host.invalid/s",
+         "//HOST.invalid/s"]
+on_a_share = pytest.mark.parametrize("root", ROOTS)
+
+
+def backed(cited, workdir):
+    block = handoff.parse(NL.join([
+        "done", "", "HANDOFF", "VERIFIED:", "- it holds", "  cmd: " + cited,
+        "  saw: 5 passed", "END HANDOFF", ""]))
+    [item] = handoff.back(block, [("python -m pytest -q", "5 passed in 0.1s")],
+                          workdir)["verified"]
+    return item["backed"]
+
+
+@ON_WINDOWS
+@on_a_share
+def test_a_cited_cd_to_a_share_is_not_the_place_and_asks_no_host(
+        tmp_path, asked, root):
+    assert backed("cd " + root + " && python -m pytest -q",
+                  tmp_path) == "unbacked"
+    assert asked == []
+
+
+@ON_WINDOWS
+@pytest.mark.parametrize("place", ["//host.invalid/s/repo", None])
+def test_a_cited_cd_to_a_place_that_is_on_the_share_is_backed(
+        tmp_path, monkeypatch, asked, place):
+    share = "//host.invalid/s/repo"
+    if place is None:
+        place, real = str(tmp_path), os.path.realpath
+        monkeypatch.setattr(os.path, "realpath", lambda p, **how: real(
+            share if str(p) == str(tmp_path) else p, **how))
+    assert backed("cd //HOST.invalid/s/repo && python -m pytest -q",
+                  place) == "backed"
+
+
+def modules(place, *paths):
+    place.mkdir(exist_ok=True)
+    (place / ".gitmodules").write_text("".join(
+        '[submodule "x"]' + NL + "\tpath = " + p + NL for p in paths),
+        encoding="utf-8")
+
+
+def a_repo(where, ref="refs/heads/main"):
+    (where / ".git").mkdir(parents=True)
+    (where / ".git" / "HEAD").write_text("ref: " + ref + NL, encoding="utf-8")
+    return where
+
+
+@ON_WINDOWS
+@on_a_share
+def test_a_submodule_named_on_a_share_is_none_and_asks_no_host(
+        tmp_path, asked, root):
+    modules(tmp_path, root + "/x", "a/b/c/x")
+    kept = a_repo(tmp_path / "a" / "b" / "c" / "x")
+    assert commits.repos_in(tmp_path) == [kept]
+    assert asked == []
+
+
+def test_a_submodule_named_by_the_path_of_a_repo_elsewhere_is_left_out(
+        tmp_path):
+    there = a_repo(tmp_path / "elsewhere")
+    place = tmp_path / "place"
+    modules(place, there.as_posix(), there.as_posix()[2:])
+    held = commits.Unmoved(place)
+    assert held.inside == []
+
+
+def test_a_submodule_of_a_place_named_by_its_whole_path_is_still_read(
+        tmp_path):
+    inside = a_repo(tmp_path / "a" / "b" / "c" / "x")
+    modules(tmp_path, inside.as_posix())
+    assert commits.repos_in(tmp_path) == [inside]
+
+
+@ON_WINDOWS
+@on_a_share
+def test_a_repo_whose_git_file_or_head_names_a_share_asks_no_host(
+        tmp_path, asked, root):
+    (tmp_path / "web").mkdir()
+    (tmp_path / "web" / ".git").write_text("gitdir: " + root + "/web" + NL,
+                                           encoding="utf-8")
+    api = a_repo(tmp_path / "api", root + "/main")
+    assert commits.repos_in(tmp_path) == [api]
+    assert commits.glance(api) == ("ref: " + root + "/main", None, None)
+    assert asked == []
+
+
+@ON_WINDOWS
+@on_a_share
+def test_a_transcript_s_read_or_search_on_a_share_asks_no_host(
+        tmp_path, asked, root):
+    said = root.replace("\\", "/") + "/a.py"
+    assert handoff._relative(root + "/a.py", str(tmp_path)) == said
+    # the long form's `?` reads as a glob, which is no one file
+    assert handoff._a_file(said, False, str(tmp_path)) is ("?" not in said)
+    assert asked == []
+
+
+@ON_WINDOWS
+@on_a_share
+def test_a_cite_or_a_test_s_name_on_a_share_asks_no_host(tmp_path, asked,
+                                                        root):
+    start = SimpleNamespace(place=tmp_path, root=tmp_path, hashed=True,
+                            specs={"a.md": ""}, tests={"test_a.py": ""})
+    assert asking.in_specs(root + "/a.md", start) is False
+    assert wrongtest.born(start, root + "/test_a.py::test_x") is False
+    assert tickets.line_at(tmp_path, root + "/a.md:3") == ""
+    said = root.replace("\\", "/").replace("//?/UNC", "/")
+    assert leftred.named_in(start, "red: " + said + "/test_a.py::test_x") == []
+    assert asked == []
+
+
+@ON_WINDOWS
+@on_a_share
+def test_a_frame_a_test_printed_on_a_share_asks_no_host(tmp_path, asked, root):
+    printed = "".join('File "' + f + '", line 1, in f' + NL for f in (
+        str(tmp_path / "a.py"), root + "/b.py"))
+    assert redfirst_gate.raised_at(printed, tmp_path) == ("a.py", 1)
+    assert asked == []
+
+
+@ON_WINDOWS
+@pytest.mark.parametrize("task", [
+    "see https://host.invalid/docs/a.js", "fix //host.invalid/s/a.py",
+    "fix ..///host.invalid/s/a.py", "fix \\\\host.invalid\\s\\a.py"])
+def test_a_url_or_a_share_in_a_task_names_no_file_and_asks_no_host(
+        tmp_path, asked, task):
+    (tmp_path / "b.py").write_text("x = 1" + NL, encoding="utf-8")
+    assert testmap.named(tmp_path, [task + " and b.py"]) == ["b.py"]
+    assert asked == []
+
+
+@ON_WINDOWS
+@on_a_share
+def test_a_nice_to_do_whose_claim_names_a_share_asks_no_host(tmp_path, asked,
+                                                            root):
+    (tmp_path / "b.py").write_text("x = 1" + NL, encoding="utf-8")
+    for named in (root + "/docs", root + "/docs/b.py", root):
+        factsguard.tidy_refusal(tmp_path, factsguard.Proposal({
+            "scope": ["b.py"], "kind": facts.NICE, "why": "it is unclear",
+            "claim": "say it as " + named + " has it"}))
+    assert asked == []
+
+
+def a_suite(start):
+    return suites.Suite({"name": "unit", "runner": "vitest", "files": ["*"],
+                         "start": start, "control": "a.test.ts"})
+
+
+@ON_WINDOWS
+@on_a_share
+def test_doctor_only_asked_to_look_asks_no_host_a_suite_starts_from(
+        tmp_path, asked, root):
+    for start in ([root + "/node.exe", "x.mjs"],
+                  [sys.executable, root + "/x.mjs"]):
+        line = doctor.suite_line(a_suite(start), tmp_path, False)
+        assert (line.level, line.detail) == (doctor.WARN, (
+            start[0] if root in start[0] else start[1])
+            + " is on a network share: a run starts it, doctor does not look"
+            " for it")
+    assert asked == []

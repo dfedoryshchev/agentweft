@@ -19,6 +19,7 @@ import re
 from agentweft.flow.spec import ON_STOP as CHOICES
 from agentweft.guardrails import redorder, snapshot, testlog
 from agentweft.guardrails.gates.redfirst_gate import RedFirstGate
+from agentweft.guardrails.shellwrite import other_share
 
 KEEP, REVERT = CHOICES
 KEY = "on_stop"
@@ -56,6 +57,8 @@ def named_in(start, text):
     out = []
     for i in NAMED.findall(text or ""):
         path = i.partition("::")[0]
+        if other_share(path, start.place):
+            continue
         try:
             rel = (start.place / path).resolve().relative_to(
                 start.root.resolve()).as_posix()

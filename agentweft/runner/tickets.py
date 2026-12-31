@@ -12,6 +12,7 @@ import hashlib
 import re
 from pathlib import Path
 
+from agentweft.guardrails.shellwrite import other_share
 from agentweft.guardrails.snapshot import is_test
 from agentweft.orchestrate import facts
 
@@ -37,6 +38,8 @@ def line_at(root, cite):
     """-> the text of `cite`, `<file>:<line>`, in the tree as it is, "" when
     there is no such line."""
     rel, _, n = cite.rpartition(":")
+    if other_share(rel, root):
+        return ""
     try:
         lines = (Path(root) / rel).read_text(encoding="utf-8").split("\n")
     except (OSError, ValueError):

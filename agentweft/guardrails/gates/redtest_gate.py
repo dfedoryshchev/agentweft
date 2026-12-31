@@ -4,6 +4,7 @@ import subprocess
 from pathlib import Path, PurePosixPath
 
 from agentweft.guardrails import suitegates, testread, worktree
+from agentweft.guardrails.shellwrite import other_share
 from agentweft.guardrails.snapshot import changed
 
 from .base import Gate, captured, fresh_python, not_found, register
@@ -449,18 +450,6 @@ def start_said(s):
             + ", ".join(loose[:NAMED_MOST])
             + (" and " + str(more) + " more" if more > 0 else "")
             + "; without the product code written since" + s.stood_in_said())
-
-
-def other_share(path, place):
-    """whether `path` names a share `place`, as it is written or as it
-    resolves (a mapped drive), is not on. judged before the path is resolved,
-    since windows asks the host it names as soon as it is
-    (`shellwrite.share_of`)."""
-    from agentweft.guardrails.shellwrite import share_of
-
-    share = share_of(path)
-    return bool(share) and share not in (
-        share_of(str(place)), share_of(str(Path(place).resolve())))
 
 
 def truth(value):
