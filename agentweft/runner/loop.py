@@ -499,7 +499,10 @@ def go(leg):
                               police=police.handoff_lines(
                                   run.policing, hits, seen, told, unseen),
                               sized=sized_said,
-                              unwired=unwired_lines(run),
+                              unwired=unwired_lines(run) + (observed_or_why(
+                                  lambda: briefing.let_pass(
+                                      run.briefed, briefing.digest(
+                                          run.workdir)))[0] or []),
                               goal=getattr(run, "goal", None),
                               stale=getattr(run, "stale", None) or (),
                               part=part, lost=list(seen_lost) + [

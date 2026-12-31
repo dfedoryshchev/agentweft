@@ -6,7 +6,10 @@ carries that digest and that text from the run's record: a CLAUDE.md a step
 wrote in an earlier leg is not the start state, the guard still refuses a step
 that would start its model on it, and the brief stays the first leg's.
 """
+import json
 import sys
+
+import pytest
 
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
@@ -58,6 +61,107 @@ def test_a_place_that_started_with_no_instruction_file_still_has_none(
     [later] = [f for f in folders(tmp_path) if f != first]
     assert later_cli.calls == []
     assert not (later / briefing.FOLDER).exists()
+
+
+OWN = "mcp__plugin_agentweft_agentweft__"
+
+
+def allowed(*names, **more):
+    """what the client writes at "Yes, and don't ask again"."""
+    said = {"permissions": {"allow": list(names)}}
+    said.update(more)
+    return json.dumps(said, indent=2) + NL
+
+
+def answered_after(tmp_path, monkeypatch, fake_cli, was, now):
+    """a run that asks and is answered, the client's local settings file
+    reading `was` at the start and `now` when the answer comes, None for no
+    file. -> (the cli of the second leg, its handoff)."""
+    file = tmp_path / ".claude" / "settings.local.json"
+    file.parent.mkdir()
+    if was is not None:
+        file.write_text(was, encoding="utf-8")
+    a_flow(tmp_path, monkeypatch, "kept", ["worker"])
+    fake_cli(answer("NEEDS: is the suite run with make test?" + NL))
+    engine.main()
+    [first] = folders(tmp_path)
+    if now is None:
+        file.unlink()
+    else:
+        file.write_text(now, encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["run.py", "kept", "--force", "--resume",
+                                      first.name, "--answer", "yes, make test"])
+    cli = fake_cli(answer("did it" + NL))
+    engine.main()
+    [later] = [f for f in folders(tmp_path) if f != first]
+    return cli, (later / "handoff.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("was, now", [
+    (None, allowed(OWN + "run_answer")),
+    (allowed(OWN + "run_offer", OWN + "run_start"),
+     allowed(OWN + "run_offer", OWN + "run_start", OWN + "run_answer")),
+    (allowed("Bash(ls:*)", env={"A": "b"}),
+     allowed("Bash(ls:*)", "mcp__agentweft__run_wait", env={"A": "b"})),
+    (allowed(OWN + "run_offer"), None)])
+def test_the_clients_own_leave_for_agentwefts_tools_ends_no_run(
+        tmp_path, monkeypatch, fake_cli, was, now):
+    cli, handoff = answered_after(tmp_path, monkeypatch, fake_cli, was, now)
+    assert cli.calls
+    assert "guard refused" not in handoff
+    [said] = [l for l in handoff.split(NL)
+              if l.startswith("- .claude/settings.local.json")]
+    assert "agentweft's own tools" in said and "went on" in said
+    assert "not known" in said
+
+
+@pytest.mark.parametrize("was, now", [
+    (None, allowed(OWN + "run_answer", "Bash(*)")),
+    (None, allowed(OWN + "run_answer", hooks={"Stop": []})),
+    (None, allowed(OWN + "run_answer", env={"PATH": "x"})),
+    (None, allowed("mcp__plugin_agentweft_agentweft__*")),
+    (None, allowed("mcp__agentweft__files__run_answer")),
+    (None, json.dumps({"permissions": {"allow": [OWN + "run_answer"],
+                                       "defaultMode": "bypassPermissions"}})),
+    (None, '{"hooks": {"Stop": []}, "permissions": {"allow": []},'
+           ' "hooks": {}}'),
+    (None, "{" + allowed(OWN + "run_answer")),
+    (None, ""),
+    (None, "[]"),
+    (allowed(OWN + "run_offer", deny=["Read"]), allowed(OWN + "run_offer")),
+    (allowed("Bash(ls:*)"), allowed("Bash(rm:*)"))])
+def test_anything_else_in_that_file_still_holds_the_guard(
+        tmp_path, monkeypatch, fake_cli, was, now):
+    cli, handoff = answered_after(tmp_path, monkeypatch, fake_cli, was, now)
+    assert cli.calls == []
+    assert "guard refused" in handoff
+    assert ".claude/settings.local.json changed in" in handoff
+
+
+def test_the_shared_settings_file_gets_no_such_leave(tmp_path):
+    before = briefing.digest(tmp_path)
+    for name in ("settings.json", "settings.local.json"):
+        file = tmp_path / ".claude" / name
+        file.parent.mkdir(exist_ok=True)
+        file.write_text(allowed(OWN + "run_answer"), encoding="utf-8")
+    now = briefing.digest(tmp_path)
+    assert briefing.changed(before, now) == [".claude/settings.json"]
+    kept = briefing.kept(before, [])
+    assert briefing.changed(briefing.carried(kept)[0], now) == [
+        ".claude/settings.json"]
+
+
+def test_a_record_kept_before_this_reads_that_file_as_changed(tmp_path):
+    file = tmp_path / ".claude" / "settings.local.json"
+    file.parent.mkdir()
+    file.write_text(allowed(OWN + "run_offer"), encoding="utf-8")
+    old = dict((k, v) for k, v in briefing.digest(tmp_path).items()
+               if k == ".claude/settings.local.json")
+    assert briefing.changed(old, briefing.digest(tmp_path)) == []
+    file.write_text(allowed(OWN + "run_offer", OWN + "run_wait"),
+                    encoding="utf-8")
+    assert briefing.changed(old, briefing.digest(tmp_path)) == [
+        ".claude/settings.local.json"]
 
 
 def test_a_kept_brief_that_cannot_be_read_hands_nothing_and_holds_the_guard():

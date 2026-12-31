@@ -23,6 +23,7 @@ and that text (`kept`), and a leg that picks the run up takes them from there
 (`carried`), never from the place as it is then.
 """
 import hashlib
+import json
 import os
 import posixpath
 import re
@@ -340,9 +341,71 @@ def reached(where, briefed):
     return out
 
 
+# the file the client writes the person's "don't ask again" to, and the key
+# its other half is kept under in a digest (`other_half`)
+CLIENTS = ".claude/settings.local.json"
+OTHER_HALF = "#beside agentweft's own tools"
+
+
+def is_clients(rel):
+    return rel == CLIENTS or rel.endswith("/" + CLIENTS)
+
+
+def once(pairs):
+    out = dict(pairs)
+    if len(out) != len(pairs):
+        raise ValueError("a key stands twice")
+    return out
+
+
+def other_half(raw):
+    """-> sha256 of what the client's settings `raw` say beside the leave to
+    use agentweft's own tools, each named whole in `permissions.allow`; None
+    for text that does not read as settings, a key given twice included. a
+    file that says nothing else reads as no file does."""
+    from agentweft.clients.claude_code import guard
+
+    own = [name + tool for name in guard.OWN for tool in guard.TOOLS]
+    try:
+        said = json.loads(raw.decode("utf-8"), object_pairs_hook=once)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(said, dict):
+        return None
+    leave = said.get("permissions")
+    if isinstance(leave, dict) and isinstance(leave.get("allow"), list):
+        leave["allow"] = [a for a in leave["allow"] if a not in own]
+        if not leave["allow"]:
+            del leave["allow"]
+        if not leave:
+            del said["permissions"]
+    return hashlib.sha256(json.dumps(said, sort_keys=True).encode(
+        "utf-8")).hexdigest()
+
+
+def leave_only(rel, before, after):
+    """whether the file `rel`, not the same in the two digests, is the
+    client's own and differs by the leave to use agentweft's tools alone."""
+    halves = [d.get(rel + OTHER_HALF) if rel in d else other_half(b"{}")
+              for d in (before, after)]
+    return is_clients(rel) and None not in halves and halves[0] == halves[1]
+
+
+def let_pass(before, after):
+    """-> a line for the handoff on each file `leave_only` let pass."""
+    return ["- " + rel + " changed while the run was going, by the leave to"
+            " use agentweft's own tools alone, so the run went on: a client"
+            " writes that when its operator picks \"don't ask again\". no"
+            " `claude` step loads that file; who wrote it is not known"
+            for rel in sorted(set(before) | set(after))
+            if is_clients(rel) and before.get(rel) != after.get(rel)
+            and leave_only(rel, before, after)]
+
+
 def digest(where):
     """-> {path relative to the place: sha256 of what is in it}, the files
-    the handed ones import (`reached`) included."""
+    the handed ones import (`reached`) included, and beside the client's
+    settings file what else it says (`other_half`)."""
     root = Path(where)
     out = {}
     for top, dirs, files in os.walk(root):
@@ -355,7 +418,11 @@ def digest(where):
             out[rel] = "unreadable"
             try:
                 if p.is_file():
-                    out[rel] = hashlib.sha256(p.read_bytes()).hexdigest()
+                    raw = p.read_bytes()
+                    out[rel] = hashlib.sha256(raw).hexdigest()
+                    other = other_half(raw) if is_clients(rel) else None
+                    if other:
+                        out[rel + OTHER_HALF] = other
             except OSError:
                 pass
     for rel, sha, _, _ in reached(root, out):
@@ -368,9 +435,13 @@ def changed(before, after):
     """-> the instruction files (`watched`) written, edited or removed
     between the two, sorted. a file that is in the digest only because one
     of them imports it may be a step's to edit, a README for one, and what
-    every step is handed of it is the start's either way."""
+    every step is handed of it is the start's either way. the client's own
+    settings file counts for anything but the leave to use agentweft's tools
+    (`leave_only`)."""
     return sorted(p for p in set(before) | set(after)
-                  if watched(p) and before.get(p) != after.get(p))
+                  if watched(p) and not p.endswith(OTHER_HALF)
+                  and before.get(p) != after.get(p)
+                  and not leave_only(p, before, after))
 
 
 def handed(where, briefed):

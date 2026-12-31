@@ -1313,6 +1313,16 @@ edited or removed in between and the step does not start: the run stops with
 its why, a `REFUSED` line in the index, and the files named on stdout. `guardrails/briefing.py` is the
 list.
 
+one change passes. Claude Code answers "yes, and don't ask again" by writing
+`.claude/settings.local.json` into the project, while the run works in it. so
+that file may gain or lose the leave to use agentweft's own tools
+(`mcp__plugin_agentweft_agentweft__run_answer` and the rest, each named whole
+in `permissions.allow`) and nothing else: a hook, an `env`, any other key, any
+other tool, a wildcard or text that does not read as settings stops the run as
+before. it is told by what the file says, not by who wrote it, which the run
+cannot know; the handoff names the file under "changed". no `claude` step
+loads it, and none has those tools. `.claude/settings.json` gets no such pass.
+
 what was there at the start is what the run was pointed at, and it is not
 questioned. a step on the `api` or `fake` provider sends text and reads
 nothing in the place, so it is never refused for this. the digest and the
