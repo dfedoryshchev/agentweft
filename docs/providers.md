@@ -1446,8 +1446,8 @@ rulings before the rest, and the nearest first among those.
   together at its room, `--room`: 3000 characters, headers in, for a step
   whose grant has `write` or `edit` or that has no grant, 1000 for any other,
   and for a `--room` that is missing or no number. a live fact that is the
-  operator's or per the operator may go 600 past it, and one there is still no
-  room for is named to the step by its id. a step that carries its own
+  operator's or per the operator may go 600 past it, and one that is still not
+  handed is named to the step by its id, one line a file, whatever the room. a step that carries its own
   session on (`continue: resume`) goes on with what the sessions before it in
   the run took and were handed (`--after <session>,...`); a task of a fanned
   step has its own.
@@ -1455,8 +1455,8 @@ rulings before the rest, and the nearest first among those.
 each lookup is a line in `facts-read.jsonl` (session, file, ids, `chars` for
 the characters handed), and the ids handed join the brief's on the step's
 `facts_attached`. the room taken is counted from those lines, one call at a
-time, so when a line does not read nothing more is handed and the lookup's own
-line has `room: unread`. a shell call opens the files its
+time, so when a line does not read no fact more is handed, only that line
+naming the rulings, and the lookup's own line has `room: unread`. a shell call opens the files its
 readers read, by the same shapes the shell-write check matches (above), so a
 `cat -n pkg/a.py` hands what a Read of `pkg/a.py` would, and a file read by
 the shell and then by Read is handed once; a redirect target is written,

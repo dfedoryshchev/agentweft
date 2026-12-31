@@ -3,6 +3,7 @@ claim can write; and a live ruling of the operator's is not lost to the room
 the reads before it took."""
 import datetime
 import errno
+import json
 import sys
 import time
 
@@ -62,9 +63,46 @@ def test_the_rulings_past_the_room_stop_too_and_the_step_is_told_which(
     text = handed(tmp_path, index, log, LAST)
     cut = logged(log)[-1]["cut"]
     assert ids_in(text) and cut
-    assert text.split(NL)[-1] == factsread.CUT_RULINGS.format(
-        path=LAST, ids=", ".join(cut))
-    assert taken(log) <= 1000 + factsread.OVER
+    told = text.split(NL)[-1]
+    assert told == factsread.CUT_RULINGS.format(path=LAST, ids=", ".join(cut))
+    assert taken(log) - len(told) - 1 <= 1000 + factsread.OVER
+
+
+@pytest.mark.parametrize("room", [3000, 1000])
+def test_every_ruling_there_is_no_room_for_is_named_however_many_were(
+        tmp_path, monkeypatch, fake_cli, room):
+    rels = files(tmp_path, 12)
+    for n, rel in enumerate(rels):
+        put(tmp_path, "facts/" + rel + ".md", NL.join(
+            [note("F-%04d" % (100 + n), rel, "r" * 150, kind="decision",
+                  more=BY_HAND)]
+            + [note("F-%04d" % (200 + 10 * n + k), rel, "c" * 200)
+               for k in range(3 if n < 6 else 0)]))
+    index, log = index_of(tmp_path, monkeypatch, fake_cli)
+    texts = [handed(tmp_path, index, log, rel, "--room", str(room))
+             for rel in rels]
+    assert ["F-%04d" % (100 + n) in t for n, t in enumerate(texts)] \
+        == [True] * 12
+    assert taken(log) == sum(len(t) + 1 for t in texts)
+    named = [l for t in texts for l in t.split(NL) if l.startswith("no room")]
+    assert named and taken(log) - sum(
+        len(l) + 1 for l in named) <= room + factsread.OVER
+
+
+def test_a_log_that_does_not_read_holds_no_ruling_back_in_silence(
+        tmp_path, monkeypatch, fake_cli):
+    index, log = filled(tmp_path, monkeypatch, fake_cli,
+                        ruling("F-0010", "never"), note("F-0011", LAST, "c"),
+                        ruling("F-0012", "s", "stale"))
+    with open(log, "a", encoding="utf-8") as f:
+        f.write('{"session": "s-9", "pa' + NL)
+    text = handed(tmp_path, index, log, LAST)
+    assert text == factsread.CUT_RULINGS.format(path=LAST, ids="F-0010")
+    last = json.loads(log.read_text(encoding="utf-8").split(NL)[-2])
+    assert last["room"] == "unread" and last["facts"] == []
+    assert last["cut"] == ["F-0010", "F-0011", "F-0012"]
+    assert last["chars"] == len(text) + 1
+    assert handed(tmp_path, index, log, LAST) == ""
 
 
 def test_a_ruling_too_long_for_any_room_left_is_named(tmp_path, monkeypatch,

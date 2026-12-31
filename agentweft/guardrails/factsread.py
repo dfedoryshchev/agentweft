@@ -21,11 +21,11 @@ a file of the place the step can open, which is said once a step. a claim is
 handed whole or not at all. the lines of one file stop at CAP characters, and
 all a step's reads together at its room (`--room`): WRITES for a step that may
 write a file, LOOKS for one that may not and for a room that does not read. a
-live ruling of the operator's may go OVER past it, and one there is still no
-room for is named to the step.
+live ruling of the operator's may go OVER past it, and one that is still not
+handed is named to the step, on a line held to no room.
 the room taken is counted from the log, so a session carried on goes on with
 what the ones before it took (`--after`), one call counts at a time (`alone`),
-and a log that cannot be read hands nothing more (`room: unread`).
+and a log that cannot be read hands no fact more (`room: unread`).
 
 a step may also read a file through the shell, so the hook stands on Bash
 and PowerShell too: the files a call's readers read (`cat`, `head`, `sed`,
@@ -449,20 +449,18 @@ def looked_up(place, index_path, log, tool, session, rels, sessions, handed,
     for rel in rels:
         found, marked = refreshed(place, holding(index, rel, skip, rules),
                                   rules)
-        if found and used is None:
-            note(log, session, rel, tool, [], {
-                "room": UNREAD, "cut": [e["id"] for e in found]})
-            continue
         head = (HEAD if not any(line_of(e) for e in found) else
                 MORE if skip else FIRST).format(path=rel)
-        entries, cut = capped(found, room - (used or 0) - len(head) - 1)
+        entries, cut = ([], found) if used is None else capped(
+            found, room - used - len(head) - 1)
         lines_ = [head] + [shown(e) for e in entries] if entries else []
-        took = sum(len(line) + 1 for line in lines_)
         ruled = [e["id"] for e in cut if live_ruling(e)]
-        told = CUT_RULINGS.format(path=rel, ids=", ".join(ruled))
-        if ruled and (used or 0) + took + len(told) + 1 <= room + OVER:
-            lines_, took = lines_ + [told], took + len(told) + 1
-        more = {"chars": took} if took else {}
+        if ruled:
+            lines_.append(CUT_RULINGS.format(path=rel, ids=", ".join(ruled)))
+        took = sum(len(line) + 1 for line in lines_)
+        more = {"room": UNREAD} if found and used is None else {}
+        if took:
+            more["chars"] = took
         if cut:
             more["cut"] = [e["id"] for e in cut]
         changed = [e["id"] for e in entries if e["id"] in marked]
