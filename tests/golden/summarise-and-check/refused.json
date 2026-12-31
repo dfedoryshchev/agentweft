@@ -314,7 +314,7 @@
       "started retro.md",
       "retro: <tmp>/runs/summarise-and-check-<run>/retro.md",
       "# summarise-and-check summarise-and-check-<run>: refused (spec cited) at worker.md - REFUSED: notes.md:2 \"the rent is due on the 1st\" is money, not notes",
-      "summarise-and-check ran worker.md in <secs>s, cost not known.",
+      "summarise-and-check ran worker.md in <secs>s, under $0.01 priced, some calls unpriced.",
       "suite: no gates ran; red first: not proven by a gate.",
       "changed: not a git checkout, so what changed is not recorded here.",
       "## the one decision",

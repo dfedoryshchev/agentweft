@@ -308,7 +308,7 @@
     "started retro.md",
     "retro: <tmp>/runs/weekly-digest-<run>/retro.md",
     "# weekly-digest weekly-digest-<run>: refused (spec cited) at planner.md - REFUSED: notes.md:2 \"the rent is due on the 1st\" is money, not notes",
-    "weekly-digest ran planner.md in <secs>s, cost not known.",
+    "weekly-digest ran planner.md in <secs>s, under $0.01 priced, some calls unpriced.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",

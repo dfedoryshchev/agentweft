@@ -440,7 +440,7 @@
     "deleted: nothing, every line was backed",
     "started retro.md",
     "retro: <tmp>/runs/summarise-and-check-<run>/retro.md",
-    "# summarise-and-check summarise-and-check-<run>: done - <secs>s, cost not known",
+    "# summarise-and-check summarise-and-check-<run>: done - <secs>s, under $0.01 priced, some calls unpriced",
     "summarise-and-check ran worker.md -> reviewer.md.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",

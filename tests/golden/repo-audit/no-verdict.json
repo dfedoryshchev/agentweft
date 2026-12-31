@@ -703,7 +703,7 @@
     "started retro.md",
     "retro: <tmp>/runs/repo-audit-<run>/retro.md",
     "# repo-audit repo-audit-<run>: stopped: gate failed at reviewer.md - step reviewer.md was asked for a verdict and its answer has no verdict line",
-    "repo-audit ran planner.md -> worker.md -> merge.md -> reviewer.md in <secs>s, cost not known.",
+    "repo-audit ran planner.md -> worker.md -> merge.md -> reviewer.md in <secs>s, under $0.01 priced, some calls unpriced.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",

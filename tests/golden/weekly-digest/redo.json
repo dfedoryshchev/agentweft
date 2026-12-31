@@ -1116,7 +1116,7 @@
     "  - garden.md: order seeds in march",
     "started retro.md",
     "retro: <tmp>/runs/weekly-digest-<run>/retro.md",
-    "# weekly-digest weekly-digest-<run>: done - <secs>s, cost not known",
+    "# weekly-digest weekly-digest-<run>: done - <secs>s, under $0.01 priced, some calls unpriced",
     "weekly-digest ran planner.md -> worker.md -> merge.md -> reviewer.md (sent back) -> worker.md -> merge.md -> reviewer.md.",
     "suite: 6 of 6 gates passed; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",

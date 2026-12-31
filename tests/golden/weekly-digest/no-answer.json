@@ -314,7 +314,7 @@
     "started retro.md",
     "retro: <tmp>/runs/weekly-digest-<run>/retro.md",
     "# weekly-digest weekly-digest-<run>: stopped: tool fault at planner.md - nothing came out of planner.md in 3 goes; the provider said: an empty answer",
-    "weekly-digest ran planner.md in <secs>s, cost not known.",
+    "weekly-digest ran planner.md in <secs>s, under $0.01 priced, some calls unpriced.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",

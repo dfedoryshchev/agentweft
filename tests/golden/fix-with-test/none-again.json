@@ -804,7 +804,7 @@
       "started retro.md",
       "retro: <tmp>/runs/fix-with-test-<run>/retro.md",
       "# fix-with-test fix-with-test-<run>: stopped: nothing to change after the answer at worker.md - the operator answered \"close it: add already adds on this code\"; worker.md said none again (FAILS: none; TEST: none written); only `close: the request already holds` ends the run with no change, and an `override:` makes the red-test gate judge the step",
-      "fix-with-test picked up 2 earlier passes and ran worker.md in <secs>s, cost not known on: add(1, 2) returns -1.",
+      "fix-with-test picked up 2 earlier passes and ran worker.md in <secs>s, under $0.01 priced, some calls unpriced on: add(1, 2) returns -1.",
       "suite: no gates ran; red first: not proven by a gate.",
       "changed: not a git checkout, so what changed is not recorded here.",
       "off by the flow: verify.md (verify: off), so it did not run.",

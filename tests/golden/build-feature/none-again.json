@@ -825,7 +825,7 @@
       "started retro.md",
       "retro: <tmp>/runs/build-feature-<run>/retro.md",
       "# build-feature build-feature-<run>: stopped: nothing to change after the answer at tester.md - the operator answered \"the request does not hold yet; write a red test for mul(2, 3)\"; tester.md said none again (FAILS: none; TEST: none written); only `close: the request already holds` ends the run with no change, and an `override:` makes the red-test gate judge the step",
-      "build-feature picked up 2 earlier passes and ran tester.md in <secs>s, cost not known on: calc gets mul(a, b), which multiplies.",
+      "build-feature picked up 2 earlier passes and ran tester.md in <secs>s, under $0.01 priced, some calls unpriced on: calc gets mul(a, b), which multiplies.",
       "suite: no gates ran; red first: not proven by a gate.",
       "changed: not a git checkout, so what changed is not recorded here.",
       "## the one decision",

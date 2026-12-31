@@ -344,7 +344,7 @@
     "started retro.md",
     "retro: <tmp>/runs/fix-with-test-<run>/retro.md",
     "# fix-with-test fix-with-test-<run>: refused (spec cited) at worker.md - REFUSED: TASK.md:3 \"add(a, b) returns a minus b\" is what the report calls the bug",
-    "fix-with-test ran worker.md in <secs>s, cost not known on: add(1, 2) returns -1.",
+    "fix-with-test ran worker.md in <secs>s, under $0.01 priced, some calls unpriced on: add(1, 2) returns -1.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "off by the flow: verify.md (verify: off), so it did not run.",

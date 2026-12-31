@@ -805,7 +805,7 @@
       "- [high] app.log: ERROR nightly-export failed: disk full",
       "started retro.md",
       "retro: <tmp>/runs/ops-check-<run>/retro.md",
-      "# ops-check ops-check-<run>: done - <secs>s, cost not known",
+      "# ops-check ops-check-<run>: done - <secs>s, under $0.01 priced, some calls unpriced",
       "ops-check picked up 1 earlier pass and ran planner.md -> worker.md -> reviewer.md.",
       "suite: no gates ran; red first: not proven by a gate.",
       "changed: not a git checkout, so what changed is not recorded here.",

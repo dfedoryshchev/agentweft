@@ -906,7 +906,7 @@
       "  - garden.md: order seeds in march",
       "started retro.md",
       "retro: <tmp>/runs/weekly-digest-<run>/retro.md",
-      "# weekly-digest weekly-digest-<run>: done - <secs>s, cost not known",
+      "# weekly-digest weekly-digest-<run>: done - <secs>s, under $0.01 priced, some calls unpriced",
       "weekly-digest picked up 2 earlier passes and ran worker.md -> merge.md -> reviewer.md.",
       "suite: 3 of 3 gates passed; red first: not proven by a gate.",
       "changed: not a git checkout, so what changed is not recorded here.",

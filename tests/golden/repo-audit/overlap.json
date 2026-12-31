@@ -459,7 +459,7 @@
     "started retro.md",
     "retro: <tmp>/runs/repo-audit-<run>/retro.md",
     "# repo-audit repo-audit-<run>: stopped: tasks overlap at worker.md - task 1 wrote stray.md, which it did not name",
-    "repo-audit ran planner.md -> worker.md in <secs>s, cost not known.",
+    "repo-audit ran planner.md -> worker.md in <secs>s, under $0.01 priced, some calls unpriced.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",

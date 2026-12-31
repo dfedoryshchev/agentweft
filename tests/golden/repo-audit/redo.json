@@ -1071,7 +1071,7 @@
     "config.py loads settings.yml and has no defaults, which is the risk.",
     "started retro.md",
     "retro: <tmp>/runs/repo-audit-<run>/retro.md",
-    "# repo-audit repo-audit-<run>: done - <secs>s, cost not known",
+    "# repo-audit repo-audit-<run>: done - <secs>s, under $0.01 priced, some calls unpriced",
     "repo-audit ran planner.md -> worker.md -> merge.md -> reviewer.md (sent back) -> worker.md -> merge.md -> reviewer.md.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",

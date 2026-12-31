@@ -305,7 +305,7 @@
     "started retro.md",
     "retro: <tmp>/runs/code-review-<run>/retro.md",
     "# code-review code-review-<run>: refused (spec cited) at worker.md - REFUSED: notes.md:2 \"the rent is due on the 1st\" is money, not notes",
-    "code-review ran worker.md in <secs>s, cost not known on: --- a/app.py.",
+    "code-review ran worker.md in <secs>s, under $0.01 priced, some calls unpriced on: --- a/app.py.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",

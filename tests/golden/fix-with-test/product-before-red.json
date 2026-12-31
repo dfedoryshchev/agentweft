@@ -536,7 +536,7 @@
     "started retro.md",
     "retro: <tmp>/runs/fix-with-test-<run>/retro.md",
     "# fix-with-test fix-with-test-<run>: stopped: gate failed at worker.md - writes: worker.md writes tests only and changed product code: calc.py. put each back as the run found it; worker.md was sent back 1 time already (send_backs: 1)",
-    "fix-with-test ran worker.md -> worker.md in <secs>s, cost not known on: add(1, 2) returns -1.",
+    "fix-with-test ran worker.md -> worker.md in <secs>s, under $0.01 priced, some calls unpriced on: add(1, 2) returns -1.",
     "suite: 2 of 4 gates passed; red first: not held: the red-test gate on worker.md went red (red, exit 1, python -m pytest -q test_calc.py), but the run holds no red proof.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "off by the flow: verify.md (verify: off), so it did not run.",

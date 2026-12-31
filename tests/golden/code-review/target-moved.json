@@ -414,7 +414,7 @@
     "started retro.md",
     "retro: <tmp>/runs/code-review-<run>/retro.md",
     "# code-review code-review-<run>: stopped: target moved at reviewer.md - main moved to <sha> since the run started, and the change conflicts with it in app.py. rebase onto main (<sha>) and settle app.py, then carry on",
-    "code-review ran worker.md -> reviewer.md in <secs>s, cost not known, nothing staged, 0 commits on: --- a/app.py.",
+    "code-review ran worker.md -> reviewer.md in <secs>s, under $0.01 priced, some calls unpriced, nothing staged, 0 commits on: --- a/app.py.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: 1 file (app.py), 0 commits (from git, below).",
     "## the one decision",

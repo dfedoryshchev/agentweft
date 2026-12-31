@@ -667,7 +667,7 @@
     "  PASS acceptance - did not run: the run kept no start commit to run the checks on",
     "started retro.md",
     "retro: <tmp>/runs/fix-with-test-<run>/retro.md",
-    "# fix-with-test fix-with-test-<run>: done - add(1, 2) returns -1. <secs>s, cost not known",
+    "# fix-with-test fix-with-test-<run>: done - add(1, 2) returns -1. <secs>s, under $0.01 priced, some calls unpriced",
     "fix-with-test ran worker.md -> patcher.md.",
     "suite: 4 of 5 gates passed, 1 counted nothing (acceptance: the run kept no start commit to run the checks on); red first: gate-proven on worker.md (red, exit 1, python -m pytest -q test_calc.py).",
     "changed: not a git checkout, so what changed is not recorded here.",

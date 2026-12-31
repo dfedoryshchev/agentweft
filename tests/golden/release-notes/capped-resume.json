@@ -662,7 +662,7 @@
       "- the export no longer drops the last row",
       "started retro.md",
       "retro: <tmp>/runs/release-notes-<run>/retro.md",
-      "# release-notes release-notes-<run>: done - <secs>s, cost not known",
+      "# release-notes release-notes-<run>: done - <secs>s, under $0.01 priced, some calls unpriced",
       "release-notes picked up 2 earlier passes and ran reviewer.md.",
       "suite: no gates ran; red first: not proven by a gate.",
       "changed: not a git checkout, so what changed is not recorded here.",

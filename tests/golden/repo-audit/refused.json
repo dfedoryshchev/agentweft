@@ -309,7 +309,7 @@
     "started retro.md",
     "retro: <tmp>/runs/repo-audit-<run>/retro.md",
     "# repo-audit repo-audit-<run>: refused (spec cited) at planner.md - REFUSED: notes.md:2 \"the rent is due on the 1st\" is money, not notes",
-    "repo-audit ran planner.md in <secs>s, cost not known.",
+    "repo-audit ran planner.md in <secs>s, under $0.01 priced, some calls unpriced.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",

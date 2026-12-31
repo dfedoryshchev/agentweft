@@ -887,7 +887,7 @@
     "started retro.md",
     "retro: <tmp>/runs/weekly-digest-<run>/retro.md",
     "# weekly-digest weekly-digest-<run>: stopped: gate failed at reviewer.md - regex: matched here is|as an ai|i hope this and should not have; reviewer.md was sent back 1 time already (send_backs: 1)",
-    "weekly-digest ran planner.md -> worker.md -> merge.md -> reviewer.md -> reviewer.md in <secs>s, cost not known.",
+    "weekly-digest ran planner.md -> worker.md -> merge.md -> reviewer.md -> reviewer.md in <secs>s, under $0.01 priced, some calls unpriced.",
     "suite: 4 of 6 gates passed; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",

@@ -438,7 +438,7 @@
     "- [high] app.py:12 the loop reads one past the end of items",
     "started retro.md",
     "retro: <tmp>/runs/code-review-<run>/retro.md",
-    "# code-review code-review-<run>: done - --- a/app.py. <secs>s, cost not known",
+    "# code-review code-review-<run>: done - --- a/app.py. <secs>s, under $0.01 priced, some calls unpriced",
     "code-review ran worker.md -> reviewer.md.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",

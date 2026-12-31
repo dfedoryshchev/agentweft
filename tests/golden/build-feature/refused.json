@@ -343,7 +343,7 @@
     "started retro.md",
     "retro: <tmp>/runs/build-feature-<run>/retro.md",
     "# build-feature build-feature-<run>: refused (spec cited) at planner.md - REFUSED: TASK.md:3 \"calc only adds; it has no other operation\" rules the feature out",
-    "build-feature ran planner.md in <secs>s, cost not known on: calc gets mul(a, b), which multiplies.",
+    "build-feature ran planner.md in <secs>s, under $0.01 priced, some calls unpriced on: calc gets mul(a, b), which multiplies.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",

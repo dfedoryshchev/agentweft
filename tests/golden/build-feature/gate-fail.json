@@ -653,7 +653,7 @@
     "started retro.md",
     "retro: <tmp>/runs/build-feature-<run>/retro.md",
     "# build-feature build-feature-<run>: stopped: gate failed at tester.md - red-test: no FAILS: line, so the test never failed; tester.md was sent back 1 time already (send_backs: 1)",
-    "build-feature ran planner.md -> tester.md -> tester.md in <secs>s, cost not known on: calc gets mul(a, b), which multiplies.",
+    "build-feature ran planner.md -> tester.md -> tester.md in <secs>s, under $0.01 priced, some calls unpriced on: calc gets mul(a, b), which multiplies.",
     "suite: 0 of 2 gates passed; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",
