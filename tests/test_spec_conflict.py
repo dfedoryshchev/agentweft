@@ -827,6 +827,13 @@ def test_every_line_but_the_ruled_one_stays_closed(
     assert step + " changed " + cites + ", and" in end(tmp_path).why
 
 
+def test_a_bare_return_in_the_ruled_line_is_refused(tmp_path, monkeypatch):
+    _, code = late_ruled(tmp_path, monkeypatch, {"patcher.md": [
+        FEES.replace(FREE, FREE_NOW + "\r- total is free.")]})
+    assert code == stops.exit_code(stops.GATE)
+    assert "patcher.md changed SPEC.md:4 (added), and" in end(tmp_path).why
+
+
 def test_a_ruled_line_changed_by_the_product_step_alone_goes_in(
         tmp_path, monkeypatch):
     _, code = late_ruled(tmp_path, monkeypatch, {"patcher.md": [FOUR]})

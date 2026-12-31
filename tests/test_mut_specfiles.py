@@ -21,6 +21,20 @@ def test_the_lines_a_spec_file_gained(was, now, n):
     assert specfiles.added(was, now) == n
 
 
+@pytest.mark.parametrize("sign", ["\r", "\v", "\f", "\x1c", "\x85", "\u2028",
+                                  "\u2029"])
+def test_a_line_break_of_any_kind_inside_a_rewritten_line_adds_one(sign):
+    def closed(was, now):
+        return specfiles.closed("SPEC.md", was, now, {("SPEC.md", 2)})
+    was = "# a\n- b\n- c\n"
+    now = was.replace("- b", "- new" + sign + "- more")
+    assert closed(was, now) == ["SPEC.md:2 (added)"]
+    assert specfiles.added(was, now) == 1
+    assert closed(was, was.replace("- b", "- new" + sign)) == []
+    held = was.replace("- b", "- b" + sign + "- as it was")
+    assert closed(held, held.replace("- b", "- new")) == []
+
+
 def test_each_new_line_stands_in_for_the_line_it_rewrote_or_none():
     assert specfiles.became("a\nb\nc", "a\nB\nc\n\nd") == {2: "b", 5: None}
 

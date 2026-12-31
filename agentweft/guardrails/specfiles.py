@@ -81,21 +81,19 @@ def lost(was, now):
 
 def added(was, now):
     """-> how many lines `now` has that `was` did not, blank ones left out."""
-    old = [l.rstrip() for l in was.split("\n")]
-    new = [l.rstrip() for l in now.split("\n")]
-    match = difflib.SequenceMatcher(None, old, new, autojunk=False)
-    count = 0
-    for op, i1, i2, j1, j2 in match.get_opcodes():
-        if op in ("insert", "replace"):
-            taken = len([l for l in old[i1:i2] if l.strip()])
-            count += max(0, len([l for l in new[j1:j2] if l.strip()]) - taken)
-    return count
+    return len(new_lines(was, now))
+
+
+# what an editor or a page shows as the end of a line and git and `split("\n")`
+# do not
+BREAK = re.compile("[\r\v\f\x1c-\x1e\x85\u2028\u2029]")
 
 
 def new_lines(was, now):
     """-> [(its line number now, the line)] for each line of `now` that
-    `was` did not have and that does not stand in for one `lost` names.
-    blank lines and trailing spaces do not count."""
+    `was` did not have and that does not stand in for one `lost` names, or
+    that has a BREAK more inside it than the one it stands in for, so another
+    line. blank lines and trailing spaces do not count."""
     old = [l.rstrip() for l in was.split("\n")]
     new = [l.rstrip() for l in now.split("\n")]
     out = []
@@ -103,13 +101,12 @@ def new_lines(was, now):
     for op, i1, i2, j1, j2 in match.get_opcodes():
         if op not in ("insert", "replace"):
             continue
-        took = len([l for l in old[i1:i2] if l.strip()]) \
-            if op == "replace" else 0
+        took = [l for l in old[i1:i2] if l.strip()] if op == "replace" else []
         for k in range(j1, j2):
             if not new[k].strip():
                 continue
-            if took:
-                took -= 1
+            if took and len(BREAK.findall(took.pop(0))) \
+                    >= len(BREAK.findall(new[k])):
                 continue
             out.append((k + 1, new[k]))
     return out

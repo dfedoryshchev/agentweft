@@ -544,8 +544,8 @@ after every step the runner reads them against how the run found them:
   the operator's word is: a `tests` or a `product` step may change exactly
   the lines an `override:` given with `--answer` in this run rules, the ones
   the question it answers cites and every line of a spec file it names to
-  change. any other line, an added one too, fails the step with the place
-  named (`SPEC.md:5`, `SPEC.md:6 (added)`), and the ruled lines stay as the
+  change. any other line, an added one too (a line break of another kind
+  inside a ruled line adds one), fails the step with the place named (`SPEC.md:5`, `SPEC.md:6 (added)`), and the ruled lines stay as the
   step left them. an entry of an earlier run or one written by hand, a
   lead's decision and what is picked under `you decide` open nothing. the
   handoff lists each line changed with its words before and now and the
