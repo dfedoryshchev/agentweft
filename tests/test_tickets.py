@@ -226,7 +226,7 @@ def test_the_retro_may_not_write_it_again(place, kind, source, refused):
 
 @pytest.mark.parametrize("value, said", [
     ("a place", '"a place"'), ("p&q", '"p&q"'), ("$HOME/p", "'$HOME/p'"),
-    ("up\\a b\\p", '"up/a b/p"'), ("sub/p", "sub/p"),
+    ("C:\\a b\\p", '"C:/a b/p"'), ("sub/p", "sub/p"),
     (chr(0xE9) + "t", '"' + chr(0xE9) + 't"')])
 def test_the_command_quotes_a_path_for_the_shell_it_is_typed_in(value, said):
     assert tickets.command("F-0001", "fix-with-test", [

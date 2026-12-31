@@ -35,6 +35,8 @@ def patch_in(monkeypatch, tmp_path):
 
 
 def checkout(monkeypatch, tmp_path):
+    # the branch takes the folder's name, which a posix Path reads as all of it
+    monkeypatch.setattr(worktrees, "Path", PureWindowsPath)
     [line] = [l for l in worktrees.lines({"path": PLACE, "base": "a" * 40})
               if "switch -c" in l]
     return line
