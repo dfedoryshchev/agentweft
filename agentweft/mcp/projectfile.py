@@ -6,6 +6,8 @@ its form dialog does."""
 import json
 import subprocess
 
+from agentweft.runner.typed import quoted
+
 ASK = "project-file"
 YES, NO = "yes", "no"
 # a file agreed to for a place, for as long as this server lives: one session
@@ -117,8 +119,8 @@ def refusal(held, place, flow, why):
             + OUTSIDE + ", and only the operator's own yes in this client's"
             " dialog lets it in, but " + why + ". the operator can start the"
             " run at their own terminal: agentweft " + str(flow)
-            + " --workdir \"" + plain(str(place)) + "\" --project \""
-            + plain(str(held.path)) + "\" --task-file <file>")
+            + " --workdir " + quoted(plain(str(place))) + " --project "
+            + quoted(plain(str(held.path))) + " --task-file <file>")
 
 
 NO_DIALOG = "this client has none"

@@ -16,6 +16,7 @@ from agentweft.guardrails.snapshot import is_test
 from agentweft.orchestrate import facts
 
 from . import besides
+from .typed import quoted
 
 REACH = 6
 BIGGEST = 200000
@@ -225,18 +226,6 @@ def taken(text, root):
     raise ValueError(fid + (" is " + had[0].status + ": " + flat(
         had[0].get(had[0].status)) if had else " is no ticket of this place"
         " (facts/INDEX.md lists them)"))
-
-
-def quoted(value):
-    """-> the path `value` as a shell takes it: as `init.quoted` writes it, in
-    single quotes when it holds what bash or powershell reads inside double
-    ones."""
-    from .init import quoted as in_double
-
-    value = value.replace("\\", "/")
-    if any(c in value for c in "$`!"):
-        return "'" + value + "'"
-    return in_double(value)
 
 
 def command(fid, flow, flags):

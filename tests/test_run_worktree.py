@@ -9,7 +9,8 @@ import pytest
 sys.path.insert(0, ".")
 from agentweft.providers import fake_provider
 from agentweft.providers.base import Reply
-from agentweft.runner import cli, engine, prompts, resume, state, worktrees
+from agentweft.runner import (cli, engine, prompts, resume, state, typed,
+                              worktrees)
 
 REPLY = "VERDICT: ok\n\n- made.txt | added | the step's work\n"
 
@@ -128,7 +129,7 @@ def test_the_handoff_names_the_worktree_and_how_to_bring_it_back(
         encoding="utf-8")
     assert "## worktree" in handoff
     assert tree in handoff
-    assert "git -C " + tree + " switch -c " in handoff
+    assert "git -C " + typed.quoted(tree) + " switch -c " in handoff
     assert "agentweft worktree remove " in handoff
     assert tree in capsys.readouterr().out
 

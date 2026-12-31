@@ -1532,6 +1532,9 @@ def shown(command, test, nt=os.name == "nt"):
             continue
         out.append(w)
     quoted = subprocess.list2cmdline([test]) if nt else shlex.quote(test)
+    if nt and quoted == test and re.search(r"['\\]", test):
+        # cmd.exe needs no quotes there, and bash does
+        quoted = '"' + test + '"'
     return " ".join(quoted if w == "{test}" else w for w in out)
 
 

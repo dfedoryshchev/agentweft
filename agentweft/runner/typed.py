@@ -13,9 +13,12 @@ READ = re.compile("[\"$`!%\r\n]")
 
 def quoted(path):
     """-> `path` as a command line takes it in bash, cmd and powershell
-    alike: forward slashes, in double quotes unless it is plain. a
+    alike: forward slashes, in double quotes unless it is plain, in single
+    ones when it holds what bash or powershell reads inside double ones. a
     backslash outside quotes is eaten by bash."""
     path = path.replace("\\", "/")
+    if any(c in path for c in "$`!") and "'" not in path:
+        return "'" + path + "'"
     return path if PLAIN.match(path) and not path.startswith("/") \
         and ":" not in path else '"' + path + '"'
 

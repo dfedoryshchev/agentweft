@@ -24,6 +24,7 @@ from agentweft.guardrails import worktree
 
 from . import state
 from .config import where
+from .typed import quoted
 
 FLAG = "--worktree"
 FOLDER = "worktrees"
@@ -115,13 +116,13 @@ def lines(made, branch=None, patch=False):
         out += ["- its commits are on " + branch + " there. to bring them"
                 " back, merge that branch where you work:",
                 "  git merge " + branch,
-                "- anything after its last commit: git -C " + path
+                "- anything after its last commit: git -C " + quoted(path)
                 + " status"]
     else:
         branch = "agentweft/" + run_id
         out += ["- to bring it back on a branch: start one there, commit what"
                 " you want of the change, and merge it where you work:",
-                "  git -C " + path + " switch -c " + branch,
+                "  git -C " + quoted(path) + " switch -c " + branch,
                 "  git merge " + branch]
     return out + [
         "- to remove it: agentweft worktree remove " + run_id

@@ -18,6 +18,7 @@ from . import stops
 from . import summary
 from . import trace
 from .state import load_state, save_state
+from .typed import quoted
 
 SEV = ("high", "med", "low")
 
@@ -122,7 +123,8 @@ def resume_command(flow, run_id, caps=None, raise_cap=None):
     """
     out = ["agentweft", flow, "--resume", run_id]
     if "--flows" in sys.argv:
-        out = out + ["--flows", sys.argv[sys.argv.index("--flows") + 1]]
+        out = out + ["--flows",
+                     quoted(sys.argv[sys.argv.index("--flows") + 1])]
     for flag, key in CAPS:
         if key == raise_cap:
             out = out + [flag, "<n>"]
