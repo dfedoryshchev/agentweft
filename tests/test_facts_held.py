@@ -6,10 +6,15 @@ check, and a why or decision with no anchor, check or stamp, is still
 written and counted as unheld."""
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft.guardrails import factsguard
-from agentweft.runner import brief, upkeep
-from test_retro_maintains import CODE, block, put
+from agentweft.orchestrate import facts
+from agentweft.runner import brief, engine, upkeep
+from test_facts_attached import a_run, put
+from test_retro_maintains import CODE, block
+from test_stops import answer
 
 NL = chr(10)
 STAMP = "2026-11-30 11:52"
@@ -149,6 +154,34 @@ def test_a_fact_on_a_file_the_run_left_alone_is_a_would_refuse_line(
     assert ("- would refuse " + written[1] + ": the run did not touch or"
             " discuss tests/test_report.py") in (folders()[-1] / "retro.md").read_text(
         encoding="utf-8")
+
+
+@pytest.mark.parametrize("scope", ["{away}/b.py", "{away}/", "../b.py",
+                                   "/b.py"])
+@pytest.mark.parametrize("kind", ["convention", "nice-to-do"])
+def test_a_fact_a_person_scoped_outside_the_place_ends_no_run(
+        tmp_path, monkeypatch, fake_cli, scope, kind):
+    away = tmp_path / "away"
+    put(away, "b.py", "x = 1" + NL)
+    place = tmp_path / "place"
+    place.mkdir()
+    put(place, "pkg/a.py", CODE)
+    put(place, "facts/_project.md", NL.join([
+        "## F-0001 live", "scope: " + scope.format(away=away.as_posix()),
+        "kind: " + kind, "claim: x is one", "why: a person says so",
+        "source: by hand", "check: grep -n -F \"x\" pkg/a.py exits 0", ""]))
+    a_run(place, monkeypatch, fake_cli, ["planner"], answer("done" + NL),
+          task="look at pkg/a.py")
+    assert engine.main() == 0
+
+
+def test_a_scope_that_names_a_file_of_the_place_whole_is_still_watched(
+        tmp_path):
+    path = put(tmp_path, "pkg/a.py", CODE)
+    was = facts.scope_digest(tmp_path, [path.as_posix()])
+    assert was != facts.scope_digest(tmp_path, [])
+    put(tmp_path, "pkg/a.py", CODE + "x = 1" + NL)
+    assert facts.scope_digest(tmp_path, [path.as_posix()]) != was
 
 
 def test_a_merge_tickets_unchecked_line_is_still_handed(tmp_path):

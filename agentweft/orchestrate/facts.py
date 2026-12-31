@@ -847,14 +847,26 @@ def check_paths(text):
     return check.paths if check is not None else []
 
 
+def within(root, scope):
+    """whether `scope` names a path of the place, by its words alone."""
+    try:
+        return bool(rel_of(root, Path(root) / scope))
+    except ValueError:
+        return False
+
+
 def scope_digest(root, scopes, own=None):
-    """-> one sha256 of every file the scopes hold now, by content."""
+    """-> one sha256 of every file the scopes hold now, by content. a scope
+    that names no path of the place, as an entry a person wrote may, holds
+    none."""
     root = Path(root)
     parts = []
     for scope in scopes:
         scope = norm(scope)
         if scope == PROJECT or is_glob(scope):
             found = walk(root, root, own)
+        elif not within(root, scope):
+            continue
         elif scope.endswith("/"):
             found = walk(root, root / scope, own) \
                 if (root / scope).is_dir() else []
