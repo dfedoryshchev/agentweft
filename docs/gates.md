@@ -230,7 +230,11 @@ file the runner kept (a file it kept covers only a change of the whole
 file), and each marked line as the run found it (a mark citing no line, a
 line that cannot be read or an unread line beside the marks keeps
 nothing). the entry says so: "this authorises changing <the set>, and
-nothing else". a change to any other spec line or start test parks again,
+nothing else". in a flow with `spec_files: read-only` neither a hand-back nor
+the lead's pick opens a spec line, and the entry and the step's prompt say
+that in its place: "the flow's lead decided it, and no spec line is open for
+it: a change to <the lines> is refused". a change to any other spec line or
+start test parks again,
 a line with the same words in another spec file included.
 an `override:` to a park on marked spec lines lets the same lines change,
 each in the file its cite names, read from the same record: the next leg's

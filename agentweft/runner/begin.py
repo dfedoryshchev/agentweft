@@ -1424,13 +1424,15 @@ def set_up(unrecorded):
                                        run.spec_paths()) \
             if kind == ruling.OVERRIDE and not picking and ruling.asked_lines(
                 found.data.get("stopped")) else {}
-        handed = ruling.handed_scope(found.data.get("stopped"), lead_of(fm)) \
-            if ruling.handed_back(answer) else ""
+        shut = fm.get("spec_files") == "read-only" and bool(
+            picking or ruling.handed_back(answer))
+        handed = ruling.handed_scope(found.data.get("stopped"), lead_of(fm),
+                                     shut) if ruling.handed_back(answer) else ""
         by = ruling.picked_by(run.lead, ruling.who()) if picking \
             else ruling.who()
         run.rule(ruling.decided(asker, answer),
                  ruling.why(asker, pick_up, question, answer, by, kind, files,
-                            also=handed), by="answer")
+                            also=handed, shut=shut), by="answer")
         page = state.RUNS / pick_up / asker
         stood = asking.stopped_decided(run, asker, page.read_text(
             encoding="utf-8"), pick_up) if kind is None \
@@ -1446,7 +1448,7 @@ def set_up(unrecorded):
                   " to its end")
         else:
             run.tell(start, stood + ruling.told(
-                question, answer, kind, files, lead=leads, step=start,
+                question, answer, kind, files, lead=leads, step=start, shut=shut,
                 also=handed, change=not picking and run.writes_for(start) in (
                     "tests", "product") and bool(run.spec_opened())))
             print("ruled: " + start + " runs again with the answer")

@@ -1993,7 +1993,7 @@ def answer_part(lines):
     first, last = marks[-1] + 2, ends[-1] - 2
     if last - first >= 2 and not lines[last - 2] and (
             lines[last - 1] == scope("", REQUEST)
-            or lines[last - 1].startswith("this authorises changing ")):
+            or lines[last - 1].startswith(LETS)):
         last -= 2
     return (first, last) if first <= last else None
 
@@ -2505,14 +2505,22 @@ def handed_asked(stopped, lead):
     return tests, (), tests
 
 
-def handed_scope(stopped, lead):
+LETS = ("this authorises changing ", "the flow's lead decided it, and no spec"
+        " line is open for it: a change to ")
+
+
+def lets(cites, shut, named=""):
+    """-> what an answer lets change, or, `shut`, that it opens no line of a
+    read-only spec (`opened`)."""
+    return LETS[shut] + ", ".join(cites) + (
+        " is refused." if shut else named + ", and nothing else.")
+
+
+def handed_scope(stopped, lead, shut=False):
     """-> the sentence saying what a hand-back to the leg's park lets
     change (`handed_asked`), or ""."""
-    cites = handed_asked(stopped, lead)[2]
-    if not cites:
-        return ""
-    return ("this authorises changing " + ", ".join(cites)
-            + ", and nothing else.")
+    tests, _, cites = handed_asked(stopped, lead)
+    return lets(cites, shut and not tests) if cites else ""
 
 
 def hands_back_to(d, asked):
@@ -2802,27 +2810,27 @@ def listed(names):
         ", ".join(names[:-1]) + " and " + names[-1]
 
 
-def scope(question, kind, files=()):
+def scope(question, kind, files=(), shut=False):
     """-> the sentence saying what a conflict's answer lets change, or ""
     for any other answer. `files` are the spec files the request or the
     answer names to change (`files_to_change`), which an override lets
-    change line by line too."""
+    change line by line too, and `shut` is as `lets` takes it."""
     if kind == OVERRIDE and authorised(question):
         named = (", and every line of " + listed(files) + ", which the request"
                  " or the answer names to change") if files else ""
-        return ("this authorises changing " + ", ".join(authorised(question))
-                + named + ", and nothing else.")
+        return lets(authorised(question), shut, named)
     if kind == REQUEST:
         return ("the spec holds. the request is amended with these words, and"
                 " the run starts again from its first step that reads it.")
     return ""
 
 
-def why(step, run_id, question, answer, by, kind=None, files=(), also=""):
+def why(step, run_id, question, answer, by, kind=None, files=(), also="",
+        shut=False):
     """-> the decisions.md body of an answer given with --answer. `also`
     is what a hand-back lets change (`handed_scope`), said where an
     override's scope is."""
-    said = scope(question, kind, files) or also
+    said = scope(question, kind, files, shut) or also
     return ("asked by " + step + " in " + run_id + ":\n\n" + question
             + ANSWERED + answer + ("\n\n" + said if said else "")
             + ANSWERED_BY + by + ANSWERED_END)
@@ -2890,7 +2898,7 @@ CHANGE_THEM = (" change those lines so that they say what was ruled, and no"
 
 
 def told(question, answer, kind=None, files=(), lead=None, step=None,
-         also="", change=False):
+         also="", change=False, shut=False):
     """-> the end of the step's prompt on the run that carries on: last, so
     the answer is the final thing the step reads. `step` is the step that
     runs again and `lead` the step the flow names as its lead, if any.
@@ -2898,7 +2906,7 @@ def told(question, answer, kind=None, files=(), lead=None, step=None,
     whether the step may make the change to a read-only spec itself."""
     from .lead import LAST_ASKED
 
-    may = scope(question, kind, files)
+    may = scope(question, kind, files, shut)
     if may and change:
         may += CHANGE_IT if ONE_LINE.fullmatch(may) else CHANGE_THEM
     said = [s for s in (may or also, took(question),

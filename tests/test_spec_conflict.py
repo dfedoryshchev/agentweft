@@ -897,6 +897,35 @@ def test_a_pick_under_you_decide_opens_no_read_only_line(tmp_path,
     assert code == stops.exit_code(stops.GATE)
     assert AS_READ in "".join(spec_gates(tmp_path))
     assert not any("change that line so that" in p for _, p in sent)
+    [d] = decisions.read(tmp_path / "project")
+    told = next(p for s, p in sent if s == "worker.md")
+    for said in (d.why, told):
+        assert "this authorises changing" not in said
+        assert NOT_OPEN in said
+    # the runner's sentence is no part of the answer
+    from agentweft.runner import summary
+    lines = ("## " + d.decided + NL + NL + d.why).split(NL)
+    first, last = ruling.answer_part(lines)
+    assert lines[first - 1:last] == ["override: the rule is old"]
+    given = summary.answers_given([d], [], ruling.settled(d)[0])
+    assert [a for _, a, _ in given] == ["override: the rule is old"]
+
+
+NOT_OPEN = ("the flow's lead decided it, and no spec line is open for it: a"
+            " change to SPEC.md:4 is refused.")
+
+
+@pytest.mark.parametrize("shut", [False, True])
+def test_a_hand_back_on_marked_lines_says_only_what_it_opens(shut):
+    asked = {"step": "a.md", "cause": stops.PARKED, "runner": {
+        "id": ruling.SPEC_MARKS, "lines": [FREE], "cites": ["SPEC.md:4"]}}
+    assert ruling.handed_scope(asked, "a.md", shut) == (
+        NOT_OPEN if shut else
+        "this authorises changing SPEC.md:4, and nothing else.")
+    # a test it names is open whatever the flow says of its spec
+    tests = dict(asked, runner=ruling.edits_asked([TEN_ID]))
+    assert ruling.handed_scope(tests, "a.md", shut) == (
+        "this authorises changing " + TEN_ID + ", and nothing else.")
 
 
 def test_what_opens_a_line_is_the_runner_s_record_of_its_question():

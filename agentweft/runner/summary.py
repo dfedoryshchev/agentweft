@@ -4845,7 +4845,7 @@ def answers_given(decided, passes, run_id):
             continue
         asked = next((l for l in found[1].split("\n") if l.strip()), "")
         said = answer.rstrip().split("\n")
-        if len(said) > 1 and (said[-1].startswith("this authorises changing ")
+        if len(said) > 1 and (said[-1].startswith(ruling.LETS)
                               or said[-1] == ruling.scope("", ruling.REQUEST)):
             said = said[:-1]
         out.append((stops.flat(asked), stops.flat("\n".join(said)),
