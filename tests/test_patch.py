@@ -279,6 +279,65 @@ def test_what_was_loose_before_the_run_is_not_in_it(web):
     assert "+two" in text and "+one" not in text and "\n one" in text
 
 
+NEEDS_LOOSE = "refuses the whole patch: "
+
+
+def test_a_file_uncommitted_before_that_a_tree_without_it_refuses_is_named(
+        web):
+    """each of the four alone has git refuse it; one whose loose lines stand
+    away from the run's does not."""
+    put(web.place, "notes.txt", "mine\n")
+    put(web.place, "half.ts", "one\n")
+    put(web.place, "src/old.ts", "gone soon, mine\n")
+    put(web.place, "src/logo.png", PIXELS + b"\1")
+    mine = APP.replace("line 1\n", "mine\n")
+    put(web.place, "src/app.ts", mine)
+    run = web.run({"half.ts": "one\ntwo\n", "src/new.ts": "x\n",
+                   "src/logo.png": PIXELS + b"\2",
+                   "src/app.ts": mine.replace("line 30\n", "theirs\n")},
+                  gone=["notes.txt", "src/old.ts"])
+    before = held(web.home)
+    code, said = web.land(run)
+    assert code != 0 and held(web.home) == before
+    [told] = [l for l in said.split(NL) if NEEDS_LOOSE in l]
+    assert told.split(NEEDS_LOOSE)[1].split(", ") == [
+        "half.ts", "notes.txt", "src/logo.png", "src/old.ts"]
+
+
+@pytest.mark.parametrize("before, change, gone", [
+    ({}, {"src/new.ts": "x\n", "src/app.ts": APP + "more\n"}, ["src/old.ts"]),
+    ({"src/app.ts": APP.replace("line 1\n", "mine\n"), "notes.txt": "mine\n"},
+     {"src/app.ts": APP.replace("line 1\n", "mine\n") + "more\n"}, [])],
+    ids=["none was", "one the patch does not need"])
+def test_no_file_is_named_that_no_tree_needs(web, before, change, gone):
+    for rel, data in before.items():
+        put(web.place, rel, data)
+    run = web.run(change, gone=gone)
+    code, said = web.land(run)
+    assert code == 0 and NEEDS_LOOSE not in said, said
+
+
+def test_the_tree_is_said_to_be_its_top_folder_since_git_says_nothing(web):
+    run = web.run({"src/new.ts": "x\n", "top.ts": "t\n"})
+    top, web.home = web.home, web.home / "src"
+    code, said = web.land(run)
+    assert code == 0 and not (top / "top.ts").exists()
+    assert "the top folder of that tree, the one that holds .git, put for" \
+        " <tree>" in said
+
+
+@pytest.mark.parametrize("flag", ["--skip-worktree", "--assume-unchanged"])
+def test_a_file_git_is_told_not_to_look_at_is_named_once_it_is_written(
+        web, flag):
+    git(web.place, "update-index", flag, "src/app.ts", "src/old.ts")
+    run = web.run({"src/new.ts": "x\n"},
+                  also=lambda: put(web.place, "src/app.ts", "changed\n"))
+    code, said = web.say("patch", run)
+    [left] = [l for l in said.split(NL) if "told not to look" in l]
+    assert left.startswith("left out") and left.endswith(": src/app.ts")
+    assert "A src/new.ts" in said
+
+
 def test_a_change_beside_a_loose_one_is_the_runs_lines_alone(web):
     mine = APP.replace("line 1\n", "mine\n")
     put(web.place, "src/app.ts", mine)

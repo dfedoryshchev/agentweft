@@ -175,6 +175,33 @@ def ignored(shot, began):
     return out
 
 
+def unlooked(shot, began):
+    """-> the files git is told not to look at (`git update-index
+    --skip-worktree` or `--assume-unchanged`) that were written after
+    `began`: git shows no change of theirs."""
+    out = []
+    for said in split(git(shot.place, "ls-files", "-v", "-z", "--full-name",
+                          "--", ".")):
+        tag, name = said.split(" ", 1)
+        if tag == "S" or tag.islower():
+            try:
+                if (shot.root / name).lstat().st_mtime > began:
+                    out.append(name)
+            except OSError:
+                continue
+    return out
+
+
+def needs_loose(shot, made):
+    """-> the paths of `made` that git takes only into a tree that has them as
+    they were before the run, uncommitted: one the start commit does not
+    hold, and one that is not in the patch by its lines around the run's."""
+    found = [c for c in made if c.path in shot.loose]
+    was = committed(shot) if found else {}
+    return [c.path for c in found
+            if c.path not in was or c.how != "M" or c.added is None]
+
+
 def sorted_out(shot, record, notes, began):
     """-> ([the files the patch takes], [(why, [path])], [those of the first
     that moved since the run])."""
@@ -202,7 +229,9 @@ def sorted_out(shot, record, notes, began):
         ("renamed by letter case alone, which git does not see on this disk,"
          " so rename it by hand", recased(shot, was)),
         ("git ignores it, and it was written since the run started",
-         ignored(shot, began))) if names], late
+         ignored(shot, began)),
+        ("git is told not to look at it, and it was written since the run"
+         " started", unlooked(shot, began))) if names], late
 
 
 def trees(shot, names, tmp):
@@ -404,6 +433,10 @@ def patched(run, said, notes):
         "left out (" + why + "): " + ", ".join(names) for why, names in left
         ] + ["in the patch as it stands, since hidden it would not apply, is"
              " what may be a secret: " + ", ".join(secret)] * bool(secret)
+    loose = needs_loose(shot, made)
+    beside += ["uncommitted when the run started, so a tree without them as"
+               " they were then refuses the whole patch: "
+               + ", ".join(loose)] * bool(loose)
     if not made:
         return [run + so_far + " changed nothing in " + place.as_posix()
                 + " that a patch can hold"] + beside, None
@@ -419,7 +452,8 @@ def patched(run, said, notes):
             else "  +%d -%d" % (c.added, c.gone)) + (
                 "  mode " + c.now if c.was and c.now and c.was != c.now
                 else "") for c in made] + beside + [
-        "to take it into another tree, the tree's folder put for <tree>:",
+        "to take it into another tree, the top folder of that tree, the one"
+        " that holds .git, put for <tree>:",
         way_in(file)] + [
         "with the patch's path above, quoted by hand for the shell, put for "
         + BY_HAND + "."] * way_in(file).endswith(BY_HAND) + [

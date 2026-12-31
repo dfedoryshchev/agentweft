@@ -129,6 +129,8 @@ each file is listed. what does not come over is named with why:
 - a file that may hold a secret and was uncommitted at the start: its text then
   was not kept, so there is nothing to compare with.
 - a repo inside the place.
+- a file git is told not to look at (`git update-index --skip-worktree` or
+  `--assume-unchanged`), when it was written since the run started.
 - a rename by letter case alone, on a disk that is blind to case: git sees no
   change there. the text of the file comes over under its old name.
 
@@ -142,7 +144,9 @@ line, so read those before the patch goes anywhere but another tree on the same
 machine.
 
 git takes the patch into another tree. the command prints the line, the path of
-the patch in it, with `<tree>` for that tree's folder:
+the patch in it, with `<tree>` for the top folder of that tree, the one that
+holds .git. for a folder inside it git takes only the files under that folder,
+leaves the others out, says nothing and exits 0:
 
 ```
 git -C <tree> apply "<the patch file>"
@@ -153,7 +157,9 @@ ones, or single ones round a `$` or a backtick. a path that neither pair
 carries is left as `<file>`, to be quoted by hand.
 
 it goes in hunk by hunk, over a file edited since too, stages nothing, and
-changes nothing when a hunk does not fit. take it in once: over a tree that has
+changes nothing when a hunk does not fit. a file that was uncommitted when the
+run started and that the run changed or removed is named where git needs it: a
+tree without it as it was then refuses the whole patch. take it in once: over a tree that has
 the change and was edited after, git can lay an added block in a second time.
 close editors, dev servers and test watchers there first: git on windows
 deletes every file of the patch before it writes the first, so one that another
