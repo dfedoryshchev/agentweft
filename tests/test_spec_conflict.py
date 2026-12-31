@@ -621,3 +621,271 @@ def test_every_step_that_reads_the_request_is_told_the_conflict_answer():
                        ("fix-with-test", "patcher.md")):
         text = (FLOWS / flow / step).read_text(encoding="utf-8")
         assert "CONFLICT:" in text, flow + "/" + step
+
+
+# the fix flow keeps its spec read-only, but for the lines an answer of the
+# operator's in the same run rules
+
+FREE = "- An invoice up to 14 days late carries no late fee."
+FROM = "- From day 15 the late fee is 2% of the amount."
+TOTAL = "- total(lines) adds up quantity times price for every line."
+FEES = NL.join(["# billing", "", TOTAL, FREE, FROM, ""])
+FREE_NOW = "- An invoice that is not late carries no late fee."
+FOUR = FEES.replace(FREE, FREE_NOW)
+BOTH = FOUR.replace(FROM, "- From day 1 the late fee is 2% of the amount.")
+LATE = ("def late_fee(amount, days_late):" + NL + "    if days_late <= 14:" + NL
+        + "        return 0.0" + NL + "    return round(amount * 0.02, 2)" + NL)
+MONTH = ("from billing import late_fee" + NL + NL + NL
+         + "def test_late_fee_after_a_month():" + NL
+         + "    assert late_fee(200, 30) == 4.0" + NL)
+TEN_ID = "tests/test_ten.py::test_late_fee_ten_days_late"
+LATE_ASK = "late_fee(200, 10) returns 0.0. it should return 4.0."
+LATE_CONFLICT = ('CONFLICT: SPEC.md:4 "' + FREE + '"' + NL + "request: "
+                 + LATE_ASK + NL)
+TOO = ("override: the 14 day rule is old, the fee applies from the first day"
+       " late. change that spec line too.")
+LATE_RED = "FAILS: assert 0.0 == 4.0" + NL + "TEST: " + TEN_ID + NL
+MAY_FIVE = (LATE_RED + "NEEDS: SPEC.md:5 says the 2% fee starts from day 15,"
+            " which contradicts the ruling that the fee applies from the first"
+            " day late, but the ruling authorises changing SPEC.md:4 only. May"
+            " SPEC.md:5 change too?" + NL + "OPTIONS:" + NL
+            + "- yes, 2% from day 1" + NL + "- no, leave line 5" + NL
+            + "RECOMMEND: yes, 2% from day 1" + NL + "SIZE: one line" + NL)
+THAT_LINE = ("this authorises changing SPEC.md:4, and nothing else. change that"
+             " line so that it says what was ruled, and no other.")
+AS_READ = ("patcher.md changed SPEC.md, and this flow keeps the spec files"
+           " read-only. put each back as the run found it")
+
+
+def late_leg(tmp_path, monkeypatch, said, specs, *args):
+    """one leg of the fix flow on the late fee. `specs` is {step: the text
+    each of its goes leaves SPEC.md with}. -> (prompts sent, by step, exit
+    code)."""
+    place = tmp_path / "project"
+
+    def edits(step, n):
+        texts = specs.get(step)
+        if texts:
+            (place / "SPEC.md").write_text(texts[min(n, len(texts) - 1)],
+                                           encoding="utf-8")
+        if step == "worker.md" and said.get(step) != [LATE_CONFLICT]:
+            (place / "tests" / "test_ten.py").write_text(
+                MONTH.replace("after_a_month", "ten_days_late").replace(
+                    "30", "10"), encoding="utf-8")
+        if step == "patcher.md":
+            (place / "billing.py").write_text(LATE.replace("14", "0"),
+                                              encoding="utf-8")
+
+    asked, sent, code = go(
+        tmp_path, monkeypatch, "fix-with-test", plain(dict({
+            "worker.md": [LATE_RED],
+            "patcher.md": ["TEST: " + TEN_ID + NL + NL
+                           + "- billing.py: the fee from day 1" + NL],
+            "architect.md": ["ESCALATE: only the operator changes the spec"
+                             + NL]}, **said)), edits, *args)
+    return list(zip(asked, sent)), code
+
+
+def late_place(tmp_path, **more):
+    a_place(tmp_path / "project", dict({
+        "SPEC.md": FEES, "billing.py": LATE, "conftest.py": "",
+        "tests/test_billing.py": MONTH}, **more))
+
+
+def late_ruled(tmp_path, monkeypatch, specs, said=(), answer=TOO):
+    """the late fee's run up to its conflict on line 4 answered."""
+    late_place(tmp_path)
+    late_leg(tmp_path, monkeypatch, {"worker.md": [LATE_CONFLICT]}, {},
+             "--task", LATE_ASK)
+    assert end(tmp_path).cause == "conflict"
+    return late_leg(tmp_path, monkeypatch, dict(said), specs, "--resume",
+                    folders(tmp_path)[-1].name, "--answer", answer)
+
+
+def fees(tmp_path):
+    return (tmp_path / "project" / "SPEC.md").read_text(encoding="utf-8")
+
+
+def spec_gates(tmp_path):
+    return [l for l in (folders(tmp_path)[-1] / "gates.md").read_text(
+        encoding="utf-8").split(NL) if "spec-files" in l or "writes" in l]
+
+
+def on_head(tmp_path):
+    head = (folders(tmp_path)[-1] / "handoff.md").read_text(encoding="utf-8")
+    return head.split("## full record")[0]
+
+
+def test_the_line_an_answer_rules_goes_into_a_read_only_spec(tmp_path,
+                                                             monkeypatch):
+    sent, code = late_ruled(tmp_path, monkeypatch, {"worker.md": [FOUR]},
+                            {"worker.md": [MAY_FIVE]})
+    assert THAT_LINE in sent[0][1]
+    assert [s for s, _ in sent] == ["worker.md", "architect.md"]
+    assert (code, end(tmp_path).cause) == (stops.exit_code(stops.PARKED),
+                                           "parked")
+    changed = ('- SPEC.md:4 changed by the operator\'s answer of ')
+    now = ': was "' + FREE + '", now "' + FREE_NOW + '"'
+    assert changed in on_head(tmp_path) and now in on_head(tmp_path)
+
+    sent, code = late_leg(tmp_path, monkeypatch, {},
+                          {"patcher.md": [BOTH, FOUR]}, "--resume",
+                          folders(tmp_path)[-1].name, "--answer",
+                          "yes, 2% from day 1")
+    assert [s for s, _ in sent if s in ("worker.md", "patcher.md")] == [
+        "worker.md", "patcher.md", "patcher.md"]
+    assert code == stops.EXIT_OK
+    assert fees(tmp_path) == FOUR
+    [first] = [l for l in spec_gates(tmp_path) if "patcher.md changed" in l]
+    assert "patcher.md changed SPEC.md:5, and" in first
+    assert "SPEC.md:4 (ruling " in spec_gates(tmp_path)[-1]
+    head = on_head(tmp_path)
+    assert changed in head and now in head
+    assert ('- SPEC.md:5 still says otherwise than what was ruled, as'
+            ' patcher.md read it (its change was refused: no answer in this'
+            ' run lets that line change): "' + FROM + '"') in head
+    assert "UNRULED" not in head
+    assert git(tmp_path / "project", "diff", "--cached", "--name-only") == ""
+
+
+def test_a_line_a_step_asked_about_after_the_ruling_is_said_as_it_stands(
+        tmp_path, monkeypatch):
+    late_ruled(tmp_path, monkeypatch, {"worker.md": [FOUR]},
+               {"worker.md": [MAY_FIVE]})
+    _, code = late_leg(tmp_path, monkeypatch, {}, {}, "--resume",
+                       folders(tmp_path)[-1].name, "--answer",
+                       "yes, 2% from day 1")
+    assert (code, fees(tmp_path)) == (stops.EXIT_OK, FOUR)
+    assert ('- SPEC.md:5, asked about by worker.md, was not changed, and no'
+            ' answer in this run lets it change: "' + FROM + '"') in on_head(
+                tmp_path)
+
+
+def test_an_answer_naming_the_spec_file_opens_its_lines_and_no_added_one(
+        tmp_path, monkeypatch):
+    sent, code = late_ruled(tmp_path, monkeypatch, {"patcher.md": [BOTH]},
+                            answer="override: from day 1, so update SPEC.md")
+    assert ("and every line of SPEC.md, which the request or the answer names"
+            " to change, and nothing else. change those lines so that they say"
+            " what was ruled, and no other.") in " ".join(sent[0][1].split())
+    assert (code, fees(tmp_path)) == (stops.EXIT_OK, BOTH)
+    head = on_head(tmp_path)
+    assert "- SPEC.md:4 changed by" in head and "- SPEC.md:5 changed by" in head
+    # a line nobody was asked to change by its number is not said as left
+    assert "SPEC.md:3" not in head
+
+
+def test_the_answer_to_a_flow_that_adds_to_its_spec_is_told_as_before():
+    question = 'NEEDS: x' + NL + "CITES:" + NL + '- SPEC.md:3-4 - "a b"'
+    said = ruling.told(question, "override: x", ruling.OVERRIDE)
+    assert "nothing else." in said and "what was ruled" not in said
+    more = ruling.told(question, "override: x", ruling.OVERRIDE, change=True)
+    assert ("this authorises changing SPEC.md:3-4, and nothing else. change"
+            " those lines so that they say what was ruled, and no other."
+            ) in more
+
+
+@pytest.mark.parametrize("step", ["worker.md", "patcher.md"])
+@pytest.mark.parametrize("text, cites", [
+    (FOUR.replace(TOTAL, "- total(lines) adds up."), "SPEC.md:3"),
+    (FOUR + "- A fee is never above 100." + NL, "SPEC.md:6 (added)"),
+    (BOTH.replace(TOTAL + NL, ""), "SPEC.md:3, SPEC.md:5"),
+    (FEES + "- A fee is never above 100." + NL, "SPEC.md:6 (added)")],
+    ids=["another line", "a line added", "two more", "an unruled one alone"])
+def test_every_line_but_the_ruled_one_stays_closed(
+        tmp_path, monkeypatch, step, text, cites):
+    _, code = late_ruled(tmp_path, monkeypatch, {step: [text]})
+    assert code == stops.exit_code(stops.GATE)
+    assert step + " changed " + cites + ", and" in end(tmp_path).why
+
+
+def test_a_ruled_line_changed_by_the_product_step_alone_goes_in(
+        tmp_path, monkeypatch):
+    _, code = late_ruled(tmp_path, monkeypatch, {"patcher.md": [FOUR]})
+    assert (code, fees(tmp_path)) == (stops.EXIT_OK, FOUR)
+
+
+def test_a_ruled_line_nobody_changed_is_said_and_changes_no_outcome(
+        tmp_path, monkeypatch):
+    _, code = late_ruled(tmp_path, monkeypatch, {})
+    assert (code, fees(tmp_path)) == (stops.EXIT_OK, FEES)
+    kept = json.loads((folders(tmp_path)[-1] / "manifest.json").read_text(
+        encoding="utf-8"))
+    assert kept["outcome"] == "done"
+    head = on_head(tmp_path)
+    assert "- SPEC.md:4 was not changed, though the operator's answer of " \
+        in head
+    assert ' lets it change. it still says "' + FREE + '"' in head
+
+
+def test_the_same_words_on_a_line_the_ruling_does_not_cite_stay_closed(
+        tmp_path, monkeypatch):
+    late_place(tmp_path, **{"docs/spec-old.md": FREE + NL})
+    late_leg(tmp_path, monkeypatch, {"worker.md": [LATE_CONFLICT]}, {},
+             "--task", LATE_ASK)
+    place = tmp_path / "project"
+
+    def patch(step, n):
+        if step == "worker.md":
+            (place / "docs" / "spec-old.md").write_text(FREE_NOW + NL,
+                                                        encoding="utf-8")
+    _, _, code = go(tmp_path, monkeypatch, "fix-with-test",
+                    plain({"worker.md": [LATE_RED]}), patch, "--resume",
+                    folders(tmp_path)[-1].name, "--answer", TOO)
+    assert code == stops.exit_code(stops.GATE)
+    assert "worker.md changed docs/spec-old.md:1, and" in "".join(
+        spec_gates(tmp_path))
+
+
+def test_an_earlier_entry_of_decisions_md_opens_no_read_only_line(
+        tmp_path, monkeypatch):
+    late_place(tmp_path)
+    place = tmp_path / "project"
+    decisions.record(place, "the fee changes", '"' + FREE + '" goes')
+    decisions.record(place, ruling.decided("worker.md", TOO), ruling.why(
+        "worker.md", "fix-with-test-2026-01-01-000000",
+        'NEEDS: x' + NL + "CITES:" + NL + '- SPEC.md:4 - "' + FREE + '"', TOO,
+        "someone", ruling.OVERRIDE))
+    _, code = late_leg(tmp_path, monkeypatch, {}, {"patcher.md": [FOUR]},
+                       "--task", LATE_ASK)
+    assert code == stops.exit_code(stops.GATE)
+    assert AS_READ in "".join(spec_gates(tmp_path))
+
+
+def test_a_pick_under_you_decide_opens_no_read_only_line(tmp_path,
+                                                         monkeypatch):
+    sent, code = late_ruled(
+        tmp_path, monkeypatch, {"patcher.md": [FOUR]},
+        {"architect.md": ["DECIDED: the request holds" + NL + "why: the rule"
+                          " is old" + NL]}, answer="you decide")
+    assert "patcher.md" in [s for s, _ in sent]
+    assert code == stops.exit_code(stops.GATE)
+    assert AS_READ in "".join(spec_gates(tmp_path))
+    assert not any("change that line so that" in p for _, p in sent)
+
+
+def test_what_opens_a_line_is_the_runner_s_record_of_its_question():
+    def entry(answer, by="someone"):
+        import datetime
+        return decisions.Decision(
+            ruling.decided("worker.md", answer), ruling.why(
+                "worker.md", "fix-1", 'NEEDS: x' + NL + "CITES:" + NL
+                + '- docs\\spec\\fee.md:2-3 - "a b"', answer, by),
+            datetime.datetime(2026, 1, 1))
+
+    asked = {"fix-1": ("a", "b")}
+    cites, files = ruling.opened(entry("override: x"), asked, {}, "", ())
+    assert files == {}
+    assert [ruling.cited_at(cites, "docs/spec/fee.md", n)
+            for n in (1, 2, 3, 4)] == [False, True, True, False]
+    assert not ruling.cited_at(cites, "fee.md", 2)
+    for d, kept in ((entry("override: x"), {}),
+                    (entry("override: x"), {"fix-1": ()}),
+                    (entry("override: x"), {"fix-2": ("a",)}),
+                    (entry("request: x"), asked), (entry("yes"), asked),
+                    (entry("you decide"), asked),
+                    (entry("override: x", ruling.picked_by("a.md", "op")),
+                     asked),
+                    (decisions.Decision("override: x", "", None), asked)):
+        assert ruling.opened(d, kept, {}, "", ()) == ((), {})
+    assert not ruling.cited_at(["tests/test_a.py::test_b", ""], "SPEC.md", 1)

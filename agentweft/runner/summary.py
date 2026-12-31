@@ -3277,7 +3277,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           origin=None, unproved=(), proof_gone=(), proof_idle=(),
           project_file="", unseen=(), beside_lines=None, beyond=(),
           found_ends=None, own_defect=False, named=((), ()), changed_red=(),
-          empty="", home=False):
+          empty="", home=False, spec_ruled=()):
     """-> the lines of handoff.md, titled with the run's id: `origin`, the
     id its first leg took, for a leg that carries a run on, else `run_id`.
 
@@ -3316,7 +3316,9 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     `project_file` is the line on a project file named with --project
     (`project.Held.said`), "" for the place's own.
     `signed` is what the sign-off said of the change (`signoff.Signed`).
-    `spec_files` is the flow's rule for the spec files.
+    `spec_files` is the flow's rule for the spec files, and `spec_ruled` what
+    became of the lines an answer opened under `read-only`, under the product
+    gaps (`ruledspec.on_head`).
     `clock` is {"wall", "gates"}, the seconds of this run and of its gates,
     None for no wall line.
     `held` is False when the flow orders tests before product code and the
@@ -3634,7 +3636,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
            + [entry[:6] for entry in asks_decided]]
     view = front.view(out, found, why, not_done,
                       front.gaps(found, changes.get("spec_changed", []),
-                                 lead=not stop), stop=stop,
+                                 lead=not stop) + list(spec_ruled), stop=stop,
                       led=led,
                       fates=mark_fates(already_broken(every) + found_beside(
                           blocks, [(p.get("facts") or {}).get("found")

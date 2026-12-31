@@ -741,7 +741,8 @@ class Run(object):
         what the run's record keeps of the question) when a line the run
         started with is removed or rewritten and no ruling covers it, else
         None). a `read-only` flow fails the step on
-        any change; an `additions` flow is only read once the step's other
+        any change but of the lines `spec_opened` gives; an `additions` flow
+        is only read once the step's other
         gates passed, since one that failed sends the step back anyway."""
         mode = self.fm.get("spec_files")
         if not mode:
@@ -750,7 +751,15 @@ class Run(object):
         if not found:
             return None, None
         if mode == specfiles.READ_ONLY:
-            return specfiles.read_only(step, found), None
+            may = self.spec_opened()
+            left = [at for rel, was, now in found
+                    for at in specfiles.closed(rel, was, now, may)]
+            if not may or left:
+                return specfiles.read_only(step, found, may and left), None
+            return specfiles.passed(found, [
+                (rel, n, summary.stamp(may[(rel, n)][0]))
+                for rel, was, now in found
+                for n, _, _ in specfiles.lost(was, now)]), None
         if not ok:
             return None, None
         decided = self.spec_rulings()
@@ -782,6 +791,27 @@ class Run(object):
         return line, ("needs a ruling: " + line.detail,
                       ruling.question_of_spec_lines(step, left),
                       ruling.lines_asked(was for _, _, was, _ in left))
+
+    def spec_opened(self):
+        """-> {(spec file, line number at the start): (the `override:` of the
+        operator's, given in this run, that lets the line change, whether the
+        question it answers cites it, else its file was named to change)}
+        (`ruling.opened`); {} in a flow that is not `read-only`."""
+        out = {}
+        if self.fm.get("spec_files") != specfiles.READ_ONLY:
+            return out
+        asked, handed = self.runner_asked(ruling.asked_lines), \
+            self.handed_over()
+        for d in self.spec_rulings():
+            cites, files = ruling.opened(d, asked, handed, self.request(),
+                                         self.spec_paths())
+            for rel, text in specfiles.texts_at_start(self.start) \
+                    if cites or files else ():
+                for n, line in enumerate(text.split("\n"), 1):
+                    cited = ruling.cited_at(cites, rel, n)
+                    if line.strip() and (cited or rel in files):
+                        out.setdefault((rel, n), (d, cited))
+        return out
 
     def runner_asked(self, read):
         """-> {run id: what `read` finds in that leg's record of the question

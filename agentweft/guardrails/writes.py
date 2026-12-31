@@ -8,6 +8,8 @@ code (every other file, the test runner's own left out of all three).
 - `product`: product code and tests. the spec files too when the flow's
   `spec_files: additions` lets a step add to them, which that check holds,
   or when a ruling in decisions.md quotes every spec line that moved.
+- both, in a `spec_files: read-only` run where an answer of the operator's
+  opened a spec line: the spec files, which that check holds line by line.
 - `spec`: the spec files only, created or changed.
 - `none`: nothing.
 
@@ -38,9 +40,10 @@ def declared(fm):
 
 def may(writes, spec_ok=False):
     """-> what a `writes:` value may change, of KINDS. `spec_ok` is a
-    product step let into the spec files by the flow or a ruling."""
+    product step let into the spec files by the flow or a ruling, or a tests
+    step let into them by an answer of the operator's."""
     out = MAY[writes]
-    if writes == "product" and spec_ok:
+    if writes in ("product", "tests") and spec_ok:
         out = out + ("spec files",)
     return out
 

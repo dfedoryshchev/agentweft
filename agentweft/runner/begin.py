@@ -1447,7 +1447,8 @@ def set_up(unrecorded):
         else:
             run.tell(start, stood + ruling.told(
                 question, answer, kind, files, lead=leads, step=start,
-                also=handed))
+                also=handed, change=not picking and run.writes_for(start) in (
+                    "tests", "product") and bool(run.spec_opened())))
             print("ruled: " + start + " runs again with the answer")
     if pick_up and start not in run.ruled:
         # the go the last answer was handed to may have been cut off

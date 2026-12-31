@@ -2633,6 +2633,30 @@ def spec_line_ruled(decided, line, asked=None, rel=None, request="",
     return None
 
 
+def opened(d, asked, handed, request, specs):
+    """-> (the cites, {spec file: who named it to change}) `d` lets change in
+    a read-only spec: what an `override:` of the operator's own, given with
+    --answer to a question a leg of this run stopped on, rules. `asked` and
+    `handed` are as `spec_line_ruled` reads them. ((), {}) for any other
+    entry, the lead's pick (`picked`) and a hand-back too."""
+    found = settled(d)
+    if not found or picked(d) or kind_of(answered(d)) != OVERRIDE:
+        return (), {}
+    cites = authorised(found[1]) if (asked or {}).get(found[0]) else list(
+        ((handed or {}).get(found[0]) or ((), (), ()))[2])
+    return tuple(cites), files_named(d, asked, request, specs)
+
+
+def cited_at(cites, rel, n):
+    """whether one of `cites`, `<file>:<line>` or `<file>:<a>-<b>`, names
+    line `n` of `rel`."""
+    for m in filter(None, map(MARKED.pattern.fullmatch, cites)):
+        if path_of(m.group(1)).casefold() == path_of(rel).casefold() and \
+                line_no(m.group(2)) <= n <= line_no(m.group(3) or m.group(2)):
+            return True
+    return False
+
+
 PIECES = re.compile(r"\w+|\W+")
 RENAME = re.compile(r"`(\w+)`\s+to\s+`(\w+)`")
 
@@ -2858,15 +2882,26 @@ def earlier(told):
                                 " asked:").rstrip("\n") for t in told) + "\n")
 
 
+ONE_LINE = re.compile(r"this authorises changing \S+:\d+, and nothing else\.")
+CHANGE_IT = (" change that line so that it says what was ruled, and no"
+             " other.")
+CHANGE_THEM = (" change those lines so that they say what was ruled, and no"
+               " other.")
+
+
 def told(question, answer, kind=None, files=(), lead=None, step=None,
-         also=""):
+         also="", change=False):
     """-> the end of the step's prompt on the run that carries on: last, so
     the answer is the final thing the step reads. `step` is the step that
     runs again and `lead` the step the flow names as its lead, if any.
-    `also` is what a hand-back lets change (`handed_scope`)."""
+    `also` is what a hand-back lets change (`handed_scope`). `change` is
+    whether the step may make the change to a read-only spec itself."""
     from .lead import LAST_ASKED
 
-    said = [s for s in (scope(question, kind, files) or also, took(question),
+    may = scope(question, kind, files)
+    if may and change:
+        may += CHANGE_IT if ONE_LINE.fullmatch(may) else CHANGE_THEM
+    said = [s for s in (may or also, took(question),
                         handing_back(answer, lead, step)) if s]
     return ("\n\nRULING. " + LAST_ASKED + "\n\n" + question
             + "\n\nthe answer, which decides it:\n\n" + answer

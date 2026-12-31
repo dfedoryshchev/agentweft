@@ -1153,7 +1153,9 @@ step start, and it only counts tests the run wrote.) the proof is kept as
   check, which is a gate like the others: a `tests` step that changes
   product code or a spec file, a `product` step that changes a spec file
   (unless `spec_files: additions`, or a ruling quotes every spec line that
-  moved), a `spec` step that changes a test or
+  moved; under `read-only`, once an `override:` of this run opened a spec
+  line, the spec-files check holds both steps to the opened lines instead,
+  `guardrails.md`), a `spec` step that changes a test or
   product code, a `none` step that changes anything. the step is sent back
   once with the files named, and the run stops `gate` if they are still
   changed. the tests, spec files and product files are hashed before the

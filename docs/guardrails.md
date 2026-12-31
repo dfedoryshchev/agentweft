@@ -541,6 +541,17 @@ after every step the runner reads them against how the run found them:
   goes again once with that at the end of its prompt, and the run stops
   `gate failed` if the file is still changed. a fix is checked against the
   spec, so the spec is not the fix's to move.
+  the operator's word is: a `tests` or a `product` step may change exactly
+  the lines an `override:` given with `--answer` in this run rules, the ones
+  the question it answers cites and every line of a spec file it names to
+  change. any other line, an added one too, fails the step with the place
+  named (`SPEC.md:5`, `SPEC.md:6 (added)`), and the ruled lines stay as the
+  step left them. an entry of an earlier run or one written by hand, a
+  lead's decision and what is picked under `you decide` open nothing. the
+  handoff lists each line changed with its words before and now and the
+  answer that let it change; a run that got through also says a ruled line
+  nobody changed, and a line no answer opens that a step tried to change or
+  asked about. none of that changes how the run ends.
 - `additions` (build-feature): a new line passes, and `gates.md` says how
   many were added. a line the run started with that is removed or rewritten
   parks the run for a ruling, cause `parked`, outcome `needs the operator: ruling`,

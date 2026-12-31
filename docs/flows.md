@@ -540,7 +540,9 @@ neither a role nor a step earlier in the same flow is refused by the checker.
 - `tests`: test files only.
 - `product`: product code and tests. the spec files too under
   `spec_files: additions`, which then holds what it adds, or when a ruling
-  in `decisions.md` quotes every spec line that moved.
+  in `decisions.md` quotes every spec line that moved. under `spec_files:
+  read-only` both may change the spec lines an `override:` of the same run
+  rules, and no other (`guardrails.md`, "the spec files").
 - `spec`: the spec files only, created or changed: `TASK.md`, `SPEC*.md`
   and `docs/spec*` from the top of the place, or the project's `spec:` list
   in `orchestrate/project.yml`, or the `spec_globs` setting (`gates.md`).

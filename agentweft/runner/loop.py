@@ -15,7 +15,7 @@ from agentweft.orchestrate import decisions, park
 from .handoff import EMPTY, Handoff
 from . import investigate
 from . import (besides, chain, commits, consult, fate, lead, leftred, manifest,
-               prompts, resume, retro, ruling, sentback, tickets,
+               prompts, resume, retro, ruledspec, ruling, sentback, tickets,
                upkeep, warm)
 from . import ending
 from .config import config
@@ -428,6 +428,12 @@ def go(leg):
                 "could not compute the files changed beyond the plan: "
                 + why_past, front.NOT_READ))
         every = list(earlier) + ran
+        spec_ruled, why_spec = observed_or_why(
+            lambda: ruledspec.on_head(run, every, stopped))
+        if why_spec:
+            unread.append(front.Observed(
+                "could not compute what became of the spec lines an answer"
+                " lets change: " + why_spec, front.NOT_READ))
         end = summary.End(every, left, None if why else set(
             (t["id"], t["as"]) for t in touched), run.decided(),
             stopped=stopped)
@@ -508,7 +514,8 @@ def go(leg):
                               changed_red=observed_or_why(
                                   run.order.not_counted)[0],
                               found_ends=lambda every, end: ends,
-                              own_defect=run.own_defect, named=named)
+                              own_defect=run.own_defect, named=named,
+                              spec_ruled=spec_ruled)
         summary.under(lines, "tests and checks", acceptance.on_record(judged))
         path = summary.write(state.RUNS / run_id, lines)
         if retro.on(fm):

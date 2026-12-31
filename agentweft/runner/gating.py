@@ -409,7 +409,8 @@ def check_step(run, route, step, out, run_dir=None):
         began = time.monotonic()
         unruled = getattr(run, "spec_unruled", None)
         moved = order.after(step, run.writes_for(step),
-                            ruled=(lambda: not unruled()) if unruled else None)
+                            ruled=(lambda: not unruled()) if unruled else None,
+                            opened=getattr(run, "spec_opened", None))
         if moved:
             results.insert(0, timed(Result(bounds.NAME, False, moved), began))
     workdir, start = getattr(run, "workdir", "."), getattr(run, "start", None)

@@ -1379,7 +1379,10 @@ it answers, in order:
   found broken or could not run (`a fact's check broken at the end of the
   run:`, `docs/guardrails.md`, "a fact's check").
 - **product gaps**, when there are any: each spec line an open question turns
-  on, and each spec file the run changed.
+  on, and each spec file the run changed. in a flow with `spec_files:
+  read-only`, each line an `override:` of this run let change, with its words
+  before and now and when the answer was given, or that nobody changed it,
+  and each line still as it was that a step tried to change or asked about.
 
 then `## full record`, which names `runs/<run-id>/steps/` and
 `steps.jsonl`, and every section in the runner's order: what it needs from
@@ -2087,8 +2090,8 @@ now (`TASK.md:3 - was "...", now "..."` or `now removed`); the leg's
 never a line a step's own question quoted, and the step runs again to read
 the ruling; any other answer is told to the step, which has to
 put the lines back or park again. in a `read-only` flow the same edit is a
-failed gate instead: the step goes again once, then the run stops `gate
-failed`.
+failed gate instead, but for a line an `override:` of this run rules: the
+step goes again once, then the run stops `gate failed`.
 
 ## when the request contradicts the spec
 
@@ -2164,7 +2167,9 @@ only in a flow that names a lead:
 
 - `override:` lets the request win. the step that stopped runs again, with
   the answer at the end of its prompt and the line `this authorises changing
-  TASK.md:3, and nothing else`. a spec file the request or the answer names
+  TASK.md:3, and nothing else`. in a flow with `spec_files: read-only` a
+  `tests` or a `product` step is told one sentence more: `change that line so
+  that it says what was ruled, and no other`. a spec file the request or the answer names
   to change, by its exact path in a sentence that asks for it (`update
   docs/api.md and rules/api-shape.md to say so`, never a folder, a glob or a
   sentence with a no or a not), is added to that line. a list of names stops

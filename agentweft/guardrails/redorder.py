@@ -271,16 +271,21 @@ class Order(object):
         if step not in self.watching:
             self.watching[step] = self.start.hashes()
 
-    def after(self, step, writes, ruled=None):
+    def after(self, step, writes, ruled=None, opened=None):
         """why a step fails for what it changed against its `writes:`, or
         "". `ruled` says whether a ruling quotes every spec line that moved
-        since the run started, asked only of a product step."""
+        since the run started, asked only of a product step. `opened` says
+        whether an answer opened a line of a read-only spec
+        (`Run.spec_opened`): the spec-files check then holds a tests or a
+        product step to those lines."""
         if not self.holds(writes):
             return ""
         if step not in self.watching:
             return bounds.unseen(step, writes)
         spec_ok = writes == "product" and (
-            self.additions or (ruled is not None and ruled()))
+            self.additions or (ruled is not None and ruled())) \
+            or writes in ("tests", "product") and opened is not None \
+            and bool(opened())
         return bounds.held(step, writes, self.watching[step],
                            self.start.hashes(), self.start.from_place,
                            spec_ok)

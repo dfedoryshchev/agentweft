@@ -7,7 +7,8 @@
 - `read-only`: nothing. a step that changes a spec file fails like a gate,
   goes back once with the file named, and the run stops if it is still
   changed after that. a fix has no business moving the line it is fixed
-  against.
+  against. the lines an answer of the operator's in this run rules
+  (`Run.spec_opened`) may change, and no other.
 - `additions`: a step may add lines. a line the run started with that is
   removed or rewritten stops the run for a ruling, each line quoted as it
   was and as it is now, unless a ruling in decisions.md quotes that line,
@@ -161,16 +162,22 @@ NO_START = "(no start snapshot was taken, so the spec as the run found it" \
     " is not known)"
 
 
+def texts_at_start(start):
+    """-> [(path from the place, its text)] of every spec file as the run
+    found it."""
+    return [(start.from_place(rel), _was(start, rel))
+            for rel in sorted(start.specs)] \
+        if start is not None and start.hashed else []
+
+
 def at_start(start):
     """-> every spec file as the run found it, each under its path from the
     place, read from the start commit or the snapshot and never from the
     work tree."""
     if start is None or not start.hashed:
         return NO_START
-    out = []
-    for rel in sorted(start.specs):
-        out.append("--- " + start.from_place(rel) + "\n"
-                   + _was(start, rel).rstrip("\n"))
+    out = ["--- " + rel + "\n" + text.rstrip("\n")
+           for rel, text in texts_at_start(start)]
     if not out:
         return "(the place had no spec file when the run started)"
     return "\n\n".join(out)
@@ -207,8 +214,28 @@ def unruled_redo(left):
             " ask for a ruling quoting each line")
 
 
-def read_only(step, found):
-    """-> the failed gate for a step that changed a read-only spec file."""
+ADDED = " (added)"
+
+
+def closed(rel, was, now, opened):
+    """-> each place of the change of the spec file `rel` from `was` to `now`
+    that is not a line of `opened`, {(file, its line number at the start)}:
+    the file itself when no line of it moved."""
+    gone, new = lost(was, now), new_lines(was, now)
+    return [rel + ":" + str(n) for n, _, _ in gone if (rel, n) not in opened] \
+        + [rel + ":" + str(n) + ADDED for n, _ in new] \
+        + ([] if gone or new else [rel])
+
+
+def read_only(step, found, left=()):
+    """-> the failed gate for a step that changed a read-only spec file.
+    `left` names what it may not change (`closed`) in a run where an answer
+    lets some lines change."""
+    if left:
+        return Result(NAME, False, step + " changed " + ", ".join(left)
+                      + ", and this flow keeps the spec files read-only but"
+                      " for the lines the operator's answer lets change. put"
+                      " back what is named here and nothing else")
     return Result(NAME, False, step + " changed " + ", ".join(
         rel for rel, _, _ in found) + ", and this flow keeps the spec files"
         " read-only. put each back as the run found it")
