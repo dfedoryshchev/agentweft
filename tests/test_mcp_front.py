@@ -589,6 +589,65 @@ def test_claude_code_gets_a_park_inside_the_start_s_wait_as_a_picker(home):
     assert answered["data"]["by"] == "relayed:claude-code"
 
 
+def opened_older(c, version="2.1.354", **info):
+    """the older handshake, which carries the client's name and nothing
+    after it does. -> what the server told the session."""
+    return c.ok("initialize", {
+        "protocolVersion": "2025-11-25", "capabilities": {},
+        "clientInfo": dict({"name": c.name, "version": version}, **info)},
+        meta=False)["instructions"]
+
+
+def test_claude_code_gets_its_picker_over_the_older_handshake_too(home):
+    tmp_path, said, open_ = home
+    said.write_text("NEEDS: is it red? Options are yes, no" + NL,
+                    encoding="utf-8")
+    c = open_(name="claude-code")
+    opened_older(c)
+
+    def call(name, **args):
+        return c.ok("tools/call", {"name": name, "arguments": args},
+                    meta=False)
+    got = call("run_start", flow="f", task="paint it",
+               place=str(tmp_path / "place"))
+    view = data(got)
+    assert [o["label"] for o in view["ask"]["picker"]["options"]] == [
+        "yes", "no"], got
+    said.write_text("done b" + NL, encoding="utf-8")
+    assert not call("run_answer", run=view["run"], question=view["question"],
+                    picked="yes")["isError"]
+    assert data(call("run_wait", run=view["run"]))["status"] == "completed"
+    seen = events_of(tmp_path, view["run"])
+    assert seen[0]["data"]["task_by"] == "agent:claude-code"
+    [answered] = [e for e in seen if e["type"] == "question.answered"]
+    assert answered["data"]["by"] == "relayed:claude-code"
+
+
+def test_a_client_that_opens_the_older_way_is_told_the_way_out(home):
+    tmp_path, _, open_ = home
+    file = tmp_path / "claude-config" / "state" / "mcp-discover-verdicts.json"
+    said = opened_older(open_(name="claude-code"))
+    assert "tell the operator this once" in said
+    assert "close the session and open it again" in said
+    assert "delete" not in said
+    file.parent.mkdir(parents=True)
+    file.write_text("{}", encoding="utf-8")
+    said = opened_older(open_(name="claude-code"))
+    assert 'delete "' + file.as_posix() + '"' in said
+    for name, version in (("claude-code", "2.1.200"), ("other", "1")):
+        assert "older way" not in opened_older(open_(name=name), version)
+    new = open_(name="claude-code").ok("server/discover")["instructions"]
+    assert "older way" not in new
+
+
+@pytest.mark.parametrize("info", [None, "x", {"name": 3}, {"name": "a:b"}])
+def test_an_older_handshake_with_no_readable_name_still_opens(home, info):
+    c = home[2]()
+    got = c.ok("initialize", {"clientInfo": info}, meta=False)
+    assert "older way" not in got["instructions"]
+    assert c.ok("tools/list", meta=False)["tools"]
+
+
 def test_claude_code_asks_every_part_and_sends_their_answers_as_one(home):
     tmp_path, said, open_ = home
     said.write_text("NEEDS: is it red? Options are yes, no" + NL + NL

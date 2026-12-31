@@ -1,7 +1,8 @@
 """doctor's lines for Claude Code: the program a session drives runs from
-(its version against what MCP tasks and their dialogs need), and whether an
-Elicitation hook could answer a run's dialog with no person. each line is
-(level, what, detail)."""
+(its version against what MCP tasks and their dialogs need), whether an
+Elicitation hook could answer a run's dialog with no person, and the MCP
+servers it remembers as older ones. each line is (level, what, detail)."""
+import json
 import os
 import re
 import sys
@@ -104,5 +105,62 @@ def dialogs():
             " not read)")
 
 
+VERDICTS = ("state", "mcp-discover-verdicts.json")
+
+
+def config_home():
+    from agentweft.providers import cli_provider
+
+    return cli_provider.config_home()
+
+
+def older_file():
+    """-> the file Claude Code keeps which MCP servers speak the newer
+    protocol in, quoted to be typed. agentweft reads it and never writes
+    it."""
+    from agentweft.runner.typed import quoted
+
+    file = config_home().joinpath(*VERDICTS)
+    return file, quoted(str(file))
+
+
+def older(version):
+    """-> what the operator is told when Claude Code `version` opened
+    agentweft's server with the older handshake, "" for one too old for the
+    newer (`front_door` says to update it)."""
+    m = VERSION.search(version or "")
+    if m and tuple(int(n) for n in m.groups()) < FLOOR:
+        return ""
+    file, typed = older_file()
+    return ("Claude Code opened agentweft's server the older way, as it goes"
+            " on doing once a start of the server failed or was slow. runs"
+            " and their questions work, but this session waits while a run"
+            " works. to end that, close the session"
+            + (", delete " + typed if file.is_file() else "")
+            + " and open it again")
+
+
+def remembered():
+    """-> the line for the MCP servers Claude Code remembers as older ones,
+    none when it remembers none: an entry that names no newer protocol. an
+    entry's key is a hash, so whose it is cannot be read."""
+    file, typed = older_file()
+    try:
+        held = json.loads(file.read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return []
+    many = sum(1 for v in held.values() if isinstance(v, dict)
+               and not v.get("modernProtocolVersion")) \
+        if isinstance(held, dict) else 0
+    if not many:
+        return []
+    return [(WARN, "older servers", str(many) + " MCP server"
+             + ("" if many == 1 else "s") + " remembered by Claude Code as"
+             " speaking the older protocol, as it does after one start that"
+             " failed; which is not said there. if a session says it opened"
+             " agentweft's server the older way, close it, delete " + typed
+             + " and open it again")]
+
+
 def lines():
-    return [front_door(), dialogs()]
+    return [front_door(), dialogs()] + remembered()

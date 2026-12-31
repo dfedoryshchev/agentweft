@@ -1645,10 +1645,33 @@ INSTRUCTIONS = ("agentweft runs a flow on a task in a folder. run_start"
 
 class Server(object):
     """one per process. the only thing it holds is whether the client
-    opened with the older handshake, which then holds for the process."""
+    opened with the older handshake, which then holds for the process, and
+    the client's name, which that handshake says once and no request
+    after it."""
 
     def __init__(self):
-        self.legacy = False
+        self.legacy, self.client = False, None
+
+    def opened(self, params):
+        """-> the older handshake's answer."""
+        self.legacy, asked = True, params.get("protocolVersion")
+        said = params.get("clientInfo")
+        self.client = said if isinstance(said, dict) else {}
+        older = client_adapter(self.named({})).older(
+            str(self.client.get("version") or ""))
+        return {"protocolVersion": asked if asked in LEGACY else LEGACY[0],
+                "serverInfo": info(),
+                "capabilities": {"resources": {"subscribe": False},
+                                 "tools": {}},
+                "instructions": instructions() + (
+                    " tell the operator this once, as it is: " + older + "."
+                    if older else "")}
+
+    def named(self, params):
+        """`params` of a request after the older handshake, with the name
+        the client gave there where a newer request carries it."""
+        return dict(params, _meta=dict({META_CLIENT: self.client},
+                                       **meta_of(params)))
 
     def handle(self, msg):
         door.reap()
@@ -1659,17 +1682,12 @@ class Server(object):
         if method is not None and not isinstance(method, str):
             raise Refused(INVALID_REQUEST, "method is a string")
         if method == "initialize":
-            self.legacy = True
-            asked = params.get("protocolVersion")
-            return {"protocolVersion": asked if asked in LEGACY
-                    else LEGACY[0],
-                    "serverInfo": info(),
-                    "capabilities": {"resources": {"subscribe": False},
-                                     "tools": {}},
-                    "instructions": instructions()}
+            return self.opened(params)
         if method is not None and method.startswith("notifications/"):
             return None
-        if not self.legacy:
+        if self.legacy:
+            params = self.named(params)
+        else:
             self.modern(params)
         out = self.answer(method, params)
         if out is None or self.legacy:

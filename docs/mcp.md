@@ -268,7 +268,18 @@ result for a park inside the wait, and the retry carrying its answer (and
 the `requestState` echoed back) answers the question and waits again, as
 long; any other client gets the question objects to relay with
 `run_answer`. a client that opens with `initialize` (2025-11-25
-and older) is served the same tools, a park coming back as data. a call that
+and older) is served the same tools, a park coming back as data, through the
+adapter of the name it gave there: `claude-code` keeps its picker. Claude Code
+opens every later session that way once one start of the server failed or was
+slow, and keeps that in `state/mcp-discover-verdicts.json` under its config
+folder. runs and their questions work, but a call holds the session while the
+run works, so the server tells the session to say it once, with the way out:
+close the session, delete that file and open it again. agentweft reads the
+file and never writes it, and `agentweft doctor` warns when it holds a server
+remembered so (an entry's key is a hash, so not which). a server that cannot
+start says why on stderr in one line, `agentweft's MCP server stopped: ...`;
+one the system ends, or never gives the memory to start, can say nothing. a
+call that
 waits is answered on a thread of its own, so every other request (a cancel
 included) is answered meanwhile, and a `notifications/cancelled` for it ends
 the wait with no reply; the run goes on.

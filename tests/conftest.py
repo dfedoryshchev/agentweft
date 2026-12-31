@@ -165,6 +165,9 @@ def no_real_provider():
         mp.setattr(launcher, "search", found)
         # nor the machine's own Claude Code, which `doctor` asks its version
         mp.setattr(client_doctor, "claude_cmd", no_claude)
+        # nor which servers it remembers as older ones
+        mp.setattr(client_doctor, "config_home",
+                   lambda: Path("no-such-claude-folder"))
         yield
 
 

@@ -235,9 +235,21 @@ def cmd_mcp():
         print("       agentweft mcp starting  the plugin's notice before"
               " run_start")
         return 1
-    from agentweft.mcp import server
+    try:
+        from agentweft.mcp import server
 
-    return server.serve()
+        return server.serve()
+    except Exception as e:
+        # the client keeps a server's stderr and shows no line of it, so the
+        # one that says why has to stand alone
+        said = " ".join(str(e).split())
+        short = isinstance(e, MemoryError) or "paging file" in said
+        sys.stderr.write("agentweft's MCP server stopped: "
+                         + type(e).__name__ + (": " + said if said else "")
+                         + (": the machine is short of memory. close a program"
+                            " and open the session again" if short else "")
+                         + "\n")
+        return 1
 
 
 HOOKS = ("guard", "ready", "hello", "starting")

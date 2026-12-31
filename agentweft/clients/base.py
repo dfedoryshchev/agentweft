@@ -114,3 +114,9 @@ class Client(object):
         """-> the doctor's lines for this client, (level, name, text)
         each."""
         return []
+
+    def older(self, version):
+        """-> what the operator is told when this client, at `version`,
+        opened the server with the older handshake though it speaks the
+        newer: what is lost and the way out; "" for nothing to say."""
+        return ""

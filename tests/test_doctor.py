@@ -341,6 +341,50 @@ def test_an_elicitation_hook_in_the_user_settings_is_a_warning(monkeypatch):
     assert "managed settings are not read" in line.detail
 
 
+MODERN = {"observedAt": 1, "modernProtocolVersion": "2026-07-28"}
+
+
+@pytest.mark.parametrize("held, many", [
+    (None, 0), ({}, 0), ({"stdio:a": MODERN}, 0),
+    ({"stdio:a": MODERN, "stdio:b": {"observedAt": 2}}, 1),
+    ({"stdio:a": {"observedAt": 1}, "stdio:b": {"observedAt": 2}}, 2),
+    ("[1]", 0), ("{", 0)])
+def test_a_server_the_client_remembers_as_an_older_one_is_said(
+        tmp_path, monkeypatch, held, many):
+    home = tmp_path / "o'neil dir"
+    file = home / "state" / "mcp-discover-verdicts.json"
+    file.parent.mkdir(parents=True)
+    if held is not None:
+        file.write_text(held if isinstance(held, str) else json.dumps(held),
+                        encoding="utf-8")
+    monkeypatch.setattr(client_doctor, "config_home", lambda: home)
+    lines = [doctor.Line(*l) for l in client_doctor.lines()
+             if l[1] == "older servers"]
+    assert len(lines) == bool(many)
+    for line in lines:
+        assert line.level == "warn"
+        assert line.detail.startswith(str(many) + " MCP server")
+        assert 'delete "' + file.as_posix() + '"' in line.detail
+
+
+@pytest.mark.parametrize("raised, said", [
+    (MemoryError(), "MemoryError: the machine is short of memory"),
+    (OSError("the paging file is too small"), "is short of memory"),
+    (ImportError("no module\nnamed x"), "ImportError: no module named x"),
+    (RuntimeError("can't start new thread"), "can't start new thread")])
+def test_a_server_that_cannot_start_says_why_on_one_line(
+        monkeypatch, capsys, raised, said):
+    from agentweft.mcp import server
+
+    def fails():
+        raise raised
+    monkeypatch.setattr(server, "serve", fails)
+    assert agentweft(monkeypatch, "mcp") == 1
+    out, err = capsys.readouterr()
+    assert out == "" and err.count("\n") == 1
+    assert err.startswith("agentweft's MCP server stopped: ") and said in err
+
+
 def test_init_ends_by_checking_the_setup(bare, monkeypatch, capsys):
     monkeypatch.setattr(settings, "OPERATOR_HOME", [bare.parent / "op"])
     assert agentweft(monkeypatch, "init", "--yes") == 0

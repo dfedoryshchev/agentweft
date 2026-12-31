@@ -73,6 +73,11 @@ class ClaudeCode(Client):
 
         return doctor.lines()
 
+    def older(self, version):
+        from . import doctor
+
+        return doctor.older(version)
+
     def call_of(self, raw):
         return guard.call_of(raw)
 
