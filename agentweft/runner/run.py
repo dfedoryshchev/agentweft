@@ -23,6 +23,7 @@ from agentweft.guardrails import writes as bounds
 from agentweft.guardrails.gates.base import Result
 from agentweft.guardrails.gates.redtest_gate import named_test, truth
 from agentweft.guardrails import factsguard, factsread
+from agentweft.guardrails.shellwrite import other_share
 from agentweft.orchestrate import decisions, facts, project, synthesise
 from agentweft.guardrails.budget import Budget
 from agentweft.guardrails import police, sacrifice
@@ -2263,7 +2264,8 @@ class Run(object):
         if store is not None and not store.off:
             try:
                 files = [f for f in self.files_handed(step, task, extra)
-                         if (Path(store.root) / f).is_file()]
+                         if not other_share(f, store.root)
+                         and (Path(store.root) / f).is_file()]
                 lines.extend(retroedits.named(
                     store.root, files,
                     own=store.own, docs=retroedits.DOCS_HANDED,

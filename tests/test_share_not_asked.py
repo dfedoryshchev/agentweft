@@ -16,8 +16,14 @@ from agentweft.guardrails import factsguard, suites
 from agentweft.guardrails.gates import redfirst_gate
 from agentweft.guardrails.gates.redtest_gate import RedTestGate
 from agentweft.orchestrate import facts
-from agentweft.runner import (asking, commits, doctor, handoff, leftred,
-                              summary, testmap, tickets, wrongtest)
+from agentweft.runner import (asking, brief, commits, doctor, engine, handoff,
+                              leftred, summary, testmap, tickets, wrongtest)
+from agentweft.runner.run import Run
+
+from test_docs_handed import a_place
+from test_facts_attached import a_run
+from test_facts_attached import asked as prompts_of
+from test_stops import answer
 
 NL = chr(10)
 SHARES = ["//badhost/s/test_a.py", "\\\\badhost\\s\\test_a.py",
@@ -249,6 +255,45 @@ def test_a_url_or_a_share_in_a_task_names_no_file_and_asks_no_host(
         tmp_path, asked, task):
     (tmp_path / "b.py").write_text("x = 1" + NL, encoding="utf-8")
     assert testmap.named(tmp_path, [task + " and b.py"]) == ["b.py"]
+    assert asked == []
+
+
+def docs_for(place, task="", **lines):
+    (place / "b.py").write_text("x = 1" + NL, encoding="utf-8")
+    (place / "README.md").write_text("b.py holds x." + NL, encoding="utf-8")
+    notes = brief.Brief(place, ["planner.md", "worker.md"])
+    notes.add("planner.md", None, "planner", dict(lines, state="present"))
+    run = SimpleNamespace(
+        task_text=task, workdir=str(place), brief=notes,
+        facts=SimpleNamespace(off=False, root=place, own=None),
+        read_first=lambda step: ("", []))
+    for name in ("files_named", "files_handed"):
+        setattr(run, name, getattr(Run, name).__get__(run))
+    return Run.docs_handed(run, "worker.md")[1]
+
+
+@ON_WINDOWS
+@pytest.mark.parametrize("named", [
+    "https://host.invalid/docs/setup.html", "//host.invalid/s/a.py",
+    "\\\\host.invalid\\s\\a.py"])
+@pytest.mark.parametrize("line", ["task", "must_not_miss", "did", "read"])
+def test_a_link_or_a_share_a_step_is_handed_is_no_file_and_asks_no_host(
+        tmp_path, asked, named, line):
+    said = "b.py, as " + named + " says"
+    assert docs_for(tmp_path, **{
+        line: said if line == "task" else [said]}) == ["README.md"]
+    assert asked == []
+
+
+@ON_WINDOWS
+def test_a_run_whose_task_holds_a_link_asks_its_host_nothing(
+        tmp_path, monkeypatch, fake_cli, asked):
+    a_place(tmp_path)
+    fake = a_run(tmp_path, monkeypatch, fake_cli, ["planner"],
+                 answer("done" + NL), task="make pkg/parse.py do as"
+                 " https://host.invalid/docs/setup.html says")
+    assert engine.main() == 0
+    assert "docs/arch.md:3: pkg/parse.py splits" in prompts_of(fake)[0]
     assert asked == []
 
 
