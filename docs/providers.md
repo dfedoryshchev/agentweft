@@ -1287,7 +1287,8 @@ see, so any such checkout is refused). a `cd` before git is not followed, an
 alias already in the place's git config is not read, and git run by `eval`,
 `iex` or a script file is not read. the reason names the edit tool. git whose
 work tree is outside the place passes; with no place named, every such call
-is refused.
+is refused. the hook looks at the paths a command names, one on a network share
+among them, before the command runs.
 
 a write into the system's temp folder is outside the place like any other
 and is refused with a reason that names the run's own `runs/<run-id>/tmp/`

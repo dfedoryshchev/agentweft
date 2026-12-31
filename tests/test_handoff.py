@@ -728,7 +728,7 @@ def test_an_excerpt_the_shorter_copy_did_not_print_stays_unbacked(tmp_path):
     assert "does not show 5 passed" in item["why"]
 
 
-CHECKED = [("sh check.sh","== since [x]\r\nerror: invalid time: x\r\nexit 2\n"
+CHECKED = [("sh check.sh", "== since [x]\r\nerror: invalid time: x\r\nexit 2\n"
                            "== until [y]\r\nexit 0\n"),
            ("sh other.sh", "rate a / b\n")]
 

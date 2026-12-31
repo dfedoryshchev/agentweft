@@ -742,7 +742,7 @@ def main(argv, valued=None, fake=None):
                   " works, so it wrote no handoff of its end")
     if not found:
         print("no handoff.md of a run that ended at or under "
-              + ", ".join(folders) +": nothing to score")
+              + ", ".join(folders) + ": nothing to score")
         return 1
     print(table([score_run(f, known.get(Path(f).name)) for f in found]))
     return 0

@@ -573,7 +573,7 @@ def locked(tmp_path):
 @windows
 def test_a_lock_whose_git_is_gone_is_not_waited_for(tmp_path, monkeypatch):
     kept, lock = locked(tmp_path)
-    monkeypatch.setattr(tree, "pids_of",lambda name: [], raising=False)
+    monkeypatch.setattr(tree, "pids_of", lambda name: [], raising=False)
     monkeypatch.setattr(commits, "INDEX_WAIT", 60)
     begun = time.monotonic()
     with pytest.raises(ValueError) as refused:
@@ -605,7 +605,7 @@ def test_a_git_started_after_the_lock_was_written_is_not_the_one_that_holds_it(
 @windows
 def test_a_lock_another_program_has_open_is_waited_for(tmp_path, monkeypatch):
     kept, lock = locked(tmp_path)
-    monkeypatch.setattr(tree, "pids_of",lambda name: [], raising=False)
+    monkeypatch.setattr(tree, "pids_of", lambda name: [], raising=False)
     monkeypatch.setattr(commits, "INDEX_WAIT", 60)
     held = open(lock, "rb")
 

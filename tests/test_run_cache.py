@@ -260,7 +260,7 @@ def test_the_api_provider_with_no_key_is_not_retried(monkeypatch):
     assert ApiProvider().ask("p").retryable is False
 
 
-@pytest.mark.parametrize("raised,again", [
+@pytest.mark.parametrize("raised, again", [
     (httpx.UnsupportedProtocol("missing an 'http://' or 'https://'"), False),
     (httpx.RemoteProtocolError("server disconnected"), True),
     (httpx.ConnectError("connection refused"), True),

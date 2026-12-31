@@ -1317,7 +1317,9 @@ its why, a `REFUSED` line in the index, and the files named on stdout. `guardrai
 list. a link in the place of `.claude`, or of a folder in it, counts as well:
 one made, removed or pointed elsewhere stops the run, named as `.claude/`. a
 symbolic link that stood there at the start is a floor: what it leads to is
-not read, so a step that writes in that folder is not seen.
+not read, so a step that writes in that folder is not seen. a link to a folder
+by any other name is a floor as well: neither the link nor a `CLAUDE.md` in the
+folder it leads to is in the digest.
 
 one change passes. Claude Code answers "yes, and don't ask again" by writing
 `.claude/settings.local.json` into the project, while the run works in it. so
