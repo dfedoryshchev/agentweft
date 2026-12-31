@@ -37,7 +37,10 @@ ASKED = ("task.md", "goal.md")
 # the start of a test's id, which a later leg finds the test by: a space stands
 # in it only inside the brackets of its values
 IN_ID = re.compile(r"\.\w+::[^\s\"]*\Z|\.\w+::[^\s\"\[]*\[[^\]\n\"]*\Z")
-URL_PASSWORD = re.compile(r"\b(\w+://[^/\s:@]*:)([^/\s@]*)(?=@)")
+# a port before a query or a fragment that holds an `@` is no password; one that
+# only holds a `?` or a `#` is
+URL_PASSWORD = re.compile(
+    r"\b(\w+://[^/\s:@]*:)(?!\d{1,5}[?#])([^/\s@]*)(?=@)")
 # fewer than 20 letters alone, with the dots that may end a sentence, are a word
 # (`bearer authentication`). a provider key hidden in it already may carry its
 # number

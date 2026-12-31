@@ -361,6 +361,17 @@ def test_a_steps_words_and_a_tests_output_hide_what_they_carry_by_one_rule(
         "<hidden 2>", "<hidden>")
 
 
+@pytest.mark.parametrize("text, left", [
+    ("http://localhost:3000?mail=a@b.c", None),
+    ("http://localhost:80#a@b.c", None),
+    ("https://app:pa?ss@db.invalid", "https://app:<hidden>@db.invalid"),
+    ("https://app:pa#ss@db.invalid", "https://app:<hidden>@db.invalid"),
+    ("https://app:3000@db.invalid", "https://app:<hidden>@db.invalid")])
+def test_a_port_is_no_password_and_a_password_may_hold_what_ends_a_port(
+        text, left):
+    assert redact.redact(text) == testlog.hidden(text) == (left or text)
+
+
 def test_what_a_test_printed_keeps_its_numbers_in_a_page():
     said = testlog.hidden("Bearer aaaaaaaa1, Bearer bbbbbbbb2,"
                           " https://u:one@h, https://u:two@h")
