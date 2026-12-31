@@ -1314,7 +1314,10 @@ whose model is started in the place it takes another. anything written,
 edited or removed in between and the step does not start: the run stops with
 `failed at <step>` and the cause `refused` in the journal, the files named in
 its why, a `REFUSED` line in the index, and the files named on stdout. `guardrails/briefing.py` is the
-list.
+list. a link in the place of `.claude`, or of a folder in it, counts as well:
+one made, removed or pointed elsewhere stops the run, named as `.claude/`. a
+symbolic link that stood there at the start is a floor: what it leads to is
+not read, so a step that writes in that folder is not seen.
 
 one change passes. Claude Code answers "yes, and don't ask again" by writing
 `.claude/settings.local.json` into the project, while the run works in it. so

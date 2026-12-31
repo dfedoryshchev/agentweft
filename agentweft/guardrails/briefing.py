@@ -411,11 +411,22 @@ def digest(where):
     """-> {path relative to the place: sha256 of what is in it}, the files
     the handed ones import (`reached`) included. the client's settings file
     has a space and its `other_half` after its own sha, when it reads as
-    settings and is no link, whose file can change with no change here."""
+    settings and is no link, whose file can change with no change here. a link
+    to a folder is held by where it points, under its path and a `/`."""
     root = Path(where)
     out = {}
     for top, dirs, files in os.walk(root):
         dirs[:] = [d for d in dirs if d != ".git"]
+        for name in dirs:
+            p = Path(top) / name
+            rel = p.relative_to(root).as_posix() + "/"
+            # `os.walk` goes into no link, so nothing in it is hashed below
+            if watched(rel) and os.path.islink(p):
+                try:
+                    out[rel] = hashlib.sha256(os.fsencode(
+                        os.readlink(p))).hexdigest()
+                except OSError:
+                    out[rel] = "unreadable"
         for name in files:
             p = Path(top) / name
             rel = p.relative_to(root).as_posix()

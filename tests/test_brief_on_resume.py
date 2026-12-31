@@ -240,6 +240,80 @@ def test_the_clients_folder_is_watched_in_any_case(tmp_path):
     assert briefing.changed({}, briefing.digest(place)) == []
 
 
+@pytest.fixture(params=["a link", "a stand-in"])
+def linked(request, monkeypatch):
+    """-> the call that makes `at` a link to the folder `to`. a machine that
+    makes no link takes a folder for one: `os.walk` asks `os.path.islink`
+    alone before it goes in."""
+    ends = {}
+
+    def stand_in(at, to):
+        at.mkdir(parents=True, exist_ok=True)
+        ends[at.as_posix()] = str(to)
+
+    def link(at, to):
+        at.parent.mkdir(parents=True, exist_ok=True)
+        if at.is_symlink():
+            at.unlink()
+        try:
+            os.symlink(to, at, target_is_directory=True)
+        except OSError:
+            pytest.skip("no link can be made here")
+
+    if request.param == "a link":
+        return link
+    islink, readlink = os.path.islink, os.readlink
+    monkeypatch.setattr(os.path, "islink", lambda p: Path(p).as_posix()
+                        in ends or islink(p))
+    monkeypatch.setattr(os, "readlink", lambda p: ends.get(
+        Path(p).as_posix()) or readlink(p))
+    return stand_in
+
+
+@pytest.mark.parametrize("at", [".claude", "sub/.claude", ".claude/skills",
+                                ".claude/rules/a.md"])
+def test_a_link_for_the_clients_folder_is_a_change(tmp_path, linked, at):
+    write(tmp_path, "conf/settings.json", HOOK)
+    write(tmp_path, "more/settings.json", HOOK)
+    before = briefing.digest(tmp_path)
+    linked(tmp_path / at, tmp_path / "conf")
+    first = briefing.digest(tmp_path)
+    assert briefing.changed(before, first) == [at + "/"]
+    assert briefing.changed(first, before) == [at + "/"]
+    assert briefing.changed(first, briefing.digest(tmp_path)) == []
+    assert briefing.let_pass(before, first) == []
+    assert briefing.handed(tmp_path, first) == []
+    linked(tmp_path / at, tmp_path / "more")
+    assert briefing.changed(first, briefing.digest(tmp_path)) == [at + "/"]
+
+
+def test_a_write_in_what_a_link_of_the_start_leads_to_is_not_seen(
+        tmp_path, linked):
+    write(tmp_path, "conf/settings.json", {})
+    linked(tmp_path / ".claude", tmp_path / "conf")
+    before = briefing.digest(tmp_path)
+    write(tmp_path, "conf/settings.json", HOOK)
+    assert briefing.changed(before, briefing.digest(tmp_path)) == []
+
+
+def test_a_link_for_the_clients_folder_holds_the_guard(
+        tmp_path, monkeypatch, fake_cli, linked):
+    a_flow(tmp_path, monkeypatch, "kept", ["worker"])
+    fake_cli(answer("NEEDS: is the suite run with make test?" + NL))
+    engine.main()
+    [first] = folders(tmp_path)
+    write(tmp_path, "conf/settings.json", HOOK)
+    linked(tmp_path / ".claude", tmp_path / "conf")
+    monkeypatch.setattr(sys, "argv", ["run.py", "kept", "--force", "--resume",
+                                      first.name, "--answer", "yes, make test"])
+    cli = fake_cli(answer("did it" + NL))
+    assert engine.main() != 0
+    [later] = [f for f in folders(tmp_path) if f != first]
+    assert cli.calls == []
+    assert ".claude/ changed in" in (later / "handoff.md").read_text(
+        encoding="utf-8")
+
+
 def test_a_kept_brief_that_cannot_be_read_hands_nothing_and_holds_the_guard():
     digest, files, why = briefing.carried({"digest": {"CLAUDE.md": 3},
                                            "files": []})
