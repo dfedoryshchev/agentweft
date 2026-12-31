@@ -407,7 +407,8 @@ def go(leg):
             "steps": round(sum(p["seconds"] or 0 for p in ran), 1),
             "gates": round(trail.gate_seconds, 1), "phases": phases}
         record.save(run.budget)
-        timed = {"wall": whole, "gates": trail.gate_seconds, "runner": phases,
+        timed = {"wall": record.data["runner"]["wall"],
+                 "gates": trail.gate_seconds, "runner": phases,
                  "before": summary.wall_before(manifest.legs(
                      state.RUNS / pick_up)) if pick_up else 0}
         touched, why = observed_or_why(lambda: touched_cites(
@@ -693,7 +694,8 @@ def go(leg):
             ending.journal(fm["name"], stops.status(cause, at), started,
                            run=run_id, cause=cause,
                            spend=run.budget.summary(), why=why, origin=origin,
-                           handoff=run_id + "/" + summary.FILE, ticks=ticks)
+                           handoff=run_id + "/" + summary.FILE, ticks=ticks,
+                           record=record)
         show(note)
         return stops.exit_code(cause)
 

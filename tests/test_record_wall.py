@@ -11,8 +11,8 @@ import pytest
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
 from agentweft.providers import cli_provider, fake_provider
-from agentweft.runner import engine, prompts, resume, retro, run, settings
-from agentweft.runner import state, summary
+from agentweft.runner import (ending, engine, loop, prompts, resume, retro,
+                              run, settings, state, stops, summary)
 
 from test_host_fault import ADD, FIXED, NL, TESTER, a_place, worker
 
@@ -81,6 +81,25 @@ def test_the_console_ends_on_the_head_the_handoff_holds(tmp_path, monkeypatch,
     [title] = [l for l in capsys.readouterr().out.split(NL)
                if l.startswith("# build ")]
     assert title == held.split(NL)[0]
+
+
+@pytest.mark.parametrize("wall, said", [(22.6, 23), (22.4, 22)])
+def test_the_journal_says_the_seconds_the_head_says(tmp_path, monkeypatch,
+                                                    wall, said):
+    """both round the record's figure; the journal line is written later,
+    under a clock that has gone on."""
+    late = types.SimpleNamespace(**dict(
+        vars(time), monotonic=lambda: time.monotonic() + 500))
+    monkeypatch.setattr(ending, "time", late)
+    monkeypatch.setattr(loop, "round", lambda n, d=None: wall
+                        if d == 1 else round(n), raising=False)
+    _, record = ran(tmp_path, monkeypatch)
+    title = (state.RUNS / record["run"] / "handoff.md").read_text(
+        encoding="utf-8").split(NL)[0]
+    line = (tmp_path / "runs" / "journal.md").read_text(
+        encoding="utf-8").strip().split(NL)[-1]
+    assert stops.read(line).secs == str(said) + "s"
+    assert " " + str(said) + "s, " in title
 
 
 def test_a_flow_with_no_retro_writes_no_wall_with_retro(tmp_path,

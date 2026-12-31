@@ -1160,6 +1160,14 @@ COST = re.compile(
     r"(?: \(\d+ changed before the run\))?, \d+ commits?)?(?:\.?$| on: ))")
 
 
+def wall_of(data):
+    """-> the seconds a leg's record says it took, its retro in them, None
+    where it says none."""
+    held = data.get("runner") or {}
+    secs = held.get("wall_with_retro", held.get("wall"))
+    return secs if isinstance(secs, (int, float)) else None
+
+
 def wall_before(legs):
     """-> the seconds the records of `legs` (`manifest.legs`) hold of the legs
     before this one, None when a leg is gone or its record holds none."""
@@ -1167,9 +1175,8 @@ def wall_before(legs):
     out = 0.0
     for folder in folders:
         kept = manifest.load(folder)
-        held = (kept.data.get("runner") if kept else None) or {}
-        secs = held.get("wall_with_retro", held.get("wall"))
-        if gone or not isinstance(secs, (int, float)):
+        secs = wall_of(kept.data) if kept else None
+        if gone or secs is None:
             return None
         out += secs
     return out

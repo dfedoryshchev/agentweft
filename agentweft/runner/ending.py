@@ -48,17 +48,23 @@ def items(text):
 
 
 def journal(flow_name, status, started, run=None, cause=None, spend=None,
-            why=None, saved=None, origin=None, handoff=None, ticks=None):
+            why=None, saved=None, origin=None, handoff=None, ticks=None,
+            record=None):
     """the only place a journal line gets written. there were three, and the
     failure one had drifted into a different column order. the shapes are in
     `stops`, which is also what reads them back.
 
     `ticks` is `time.monotonic()` at the run's start; the seconds are read
     from it, as a wall clock set back while the run went would print them
-    below zero. `started` stays the line's stamp."""
+    below zero. `started` stays the line's stamp. a leg whose `record` holds
+    its seconds (`summary.wall_of`) is said to have taken those, rounded as
+    its handoff's head rounds them."""
     from .manifest import add, after_cut
 
-    if ticks is None:
+    wall = summary.wall_of(record.data) if record is not None else None
+    if wall is not None:
+        secs = round(wall)
+    elif ticks is None:
         secs = int((datetime.datetime.now() - started).total_seconds())
     else:
         secs = int(time.monotonic() - ticks)
@@ -333,6 +339,7 @@ def finish(flow, fm, run, out, started, run_id, pick_up, leave, record=None,
             status = status + ", " + stops.PART
         journal(fm["name"], status, started, run=run_id, saved=path.name,
                 spend=run.budget.summary(), origin=origin,
-                handoff=run_id + "/" + summary.FILE, ticks=ticks)
+                handoff=run_id + "/" + summary.FILE, ticks=ticks,
+                record=record)
     show(note)
     return stops.EXIT_PART if part else stops.EXIT_OK
