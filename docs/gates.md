@@ -554,7 +554,10 @@ hidden as they are written, never in what the runner compares:
 - the password in a url and the token after `Bearer` on its line, by the same
   rule and with no number: eight characters or more with a digit or a sign in
   them, or 20 or more of any kind, so a shorter word of letters alone stays
-  (`bearer authentication`), and so would a token that is one
+  (`bearer authentication`), and so would a token that is one. one to five
+  digits before a `?` or a `#` are a port after `http`, `https`, `ws` or `wss`
+  (`http://localhost:3000?mail=a@b.c`), so a password there that opens so
+  stays too
 - a secret a name is set to (`DB_PASSWORD=...`, below), in the pages and in the
   words a json file holds
 - a value that a file git does not have as the run starts sets such a name to,

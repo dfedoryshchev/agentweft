@@ -366,7 +366,12 @@ def test_a_steps_words_and_a_tests_output_hide_what_they_carry_by_one_rule(
     ("http://localhost:80#a@b.c", None),
     ("https://app:pa?ss@db.invalid", "https://app:<hidden>@db.invalid"),
     ("https://app:pa#ss@db.invalid", "https://app:<hidden>@db.invalid"),
-    ("https://app:3000@db.invalid", "https://app:<hidden>@db.invalid")])
+    ("https://app:3000@db.invalid", "https://app:<hidden>@db.invalid"),
+    ("WSS://h:80?to=a@b.c", None),
+    ("postgres://app:12345#Zq81kd02@db.invalid/x",
+     "postgres://app:<hidden>@db.invalid/x"),
+    ("redis://app:1?Zq81kd02@db.invalid", "redis://app:<hidden>@db.invalid"),
+    ("shttp://app:1?Zq81kd02@db.invalid", "shttp://app:<hidden>@db.invalid")])
 def test_a_port_is_no_password_and_a_password_may_hold_what_ends_a_port(
         text, left):
     assert redact.redact(text) == testlog.hidden(text) == (left or text)
