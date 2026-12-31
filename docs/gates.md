@@ -551,9 +551,10 @@ a later leg finds the test by it. in everything a run writes to its folder,
 in what the runner writes of a step's words into the place (`facts/`,
 `decisions.md`) and in what it prints to anything but a terminal, these are
 hidden as they are written, never in what the runner compares:
-- the password in a url and the word after `Bearer` on its line, of eight
-  characters or more, by the same rule and with no number. the rule cannot tell
-  a token from a word, so `bearer authentication` reads `bearer <hidden>`
+- the password in a url and the token after `Bearer` on its line, by the same
+  rule and with no number: eight characters or more with a digit or a sign in
+  them, or 20 or more of any kind, so a shorter word of letters alone stays
+  (`bearer authentication`), and so would a token that is one
 - a secret a name is set to (`DB_PASSWORD=...`, below), in the pages and in the
   words a json file holds
 - a value that a file git does not have as the run starts sets such a name to,

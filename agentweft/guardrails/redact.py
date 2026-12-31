@@ -38,8 +38,11 @@ ASKED = ("task.md", "goal.md")
 # in it only inside the brackets of its values
 IN_ID = re.compile(r"\.\w+::[^\s\"]*\Z|\.\w+::[^\s\"\[]*\[[^\]\n\"]*\Z")
 URL_PASSWORD = re.compile(r"\b(\w+://[^/\s:@]*:)([^/\s@]*)(?=@)")
-# a provider key hidden in it already may carry its number
-BEARER = re.compile(r"(\bbearer\s+)([A-Za-z0-9._~+/=-]{8,}(?:<\d+>)?)", re.I)
+# fewer than 20 letters alone, with the dots that may end a sentence, are a word
+# (`bearer authentication`). a provider key hidden in it already may carry its
+# number
+BEARER = re.compile(r"(\bbearer\s+)(?![A-Za-z]{1,19}\.*(?![A-Za-z0-9._~+/=-]))"
+                    r"([A-Za-z0-9._~+/=-]{8,}(?:<\d+>)?)", re.I)
 lock = threading.Lock()
 
 
@@ -132,8 +135,8 @@ def redact(text):
 
     if not isinstance(text, str):
         return text
-    # line by line: after a line that ends on the word bearer, the head of a
-    # page's next section would be taken for the token
+    # line by line: after a line that ends on the word bearer, the path the
+    # next one opens with would be taken for the token
     out = "\n".join(carried(
         line, lambda value, ahead: value if IN_ID.search(ahead) else HIDDEN)
         for line in unwritten(keys(text)).split("\n"))

@@ -368,8 +368,25 @@ def test_what_a_test_printed_keeps_its_numbers_in_a_page():
 
 
 def test_a_page_keeps_the_head_of_the_line_after_the_word_bearer():
-    page = "DOUBTS:" + NL + "- it takes no bearer" + NL + "ADJACENT: none"
+    page = "DOUBTS:" + NL + "- it takes no bearer" + NL + "src/calc.py: read"
     assert redact.redact(page) == page
+
+
+@pytest.mark.parametrize("word", [
+    "authentication", "authentication.", "authorization, then", "credential)",
+    "token is missing", "undefined", "a" * 19])
+def test_a_short_word_of_letters_alone_after_bearer_is_no_token(word):
+    said = "the api wants bearer " + word
+    assert redact.redact(said) == testlog.hidden(said) == said
+
+
+@pytest.mark.parametrize("token", [
+    "abcdefg1", "abcd-efgh", "abcdefgh=", "abcdefgh.ijkl", "a" * 20,
+    "aBcDeFgHiJ" * 4])
+def test_one_with_a_digit_or_a_sign_or_of_twenty_letters_is_a_token(token):
+    said = "the api wants bearer {}, and says so"
+    assert redact.redact(said.format(token)) == testlog.hidden(
+        said.format(token)) == said.format("<hidden>")
 
 
 @pytest.mark.parametrize("id_", [

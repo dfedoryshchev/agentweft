@@ -183,7 +183,7 @@ def test_a_title_that_holds_one_is_hidden_there_and_still_asked_after():
 
 
 ALIKE = [("rejects Bearer aaaaaaaa1", "rejects Bearer bbbbbbbb2"),
-         ("sends a bearer authorization", "sends a bearer credential")]
+         ("sends a bearer " + "a" * 20, "sends a bearer " + "b" * 20)]
 RAN, FAILED, OFF = [1, 0, 0], [0, 1, 0], [0, 0, 1]
 
 
@@ -358,7 +358,7 @@ def equality(a, b):
 
 @pytest.mark.parametrize("a, b, said", [
     ("Bearer undefined", "Bearer abcdefgh-right",
-     equality("Bearer <hidden>", "Bearer <hidden 2>")),
+     equality("Bearer undefined", "Bearer <hidden>")),
     ("postgres://app:one@db", "postgres://app:two@db",
      equality("postgres://app:<hidden>@db", "postgres://app:<hidden 2>@db")),
     ("Bearer abcdefgh1", "Bearer abcdefgh1",
@@ -397,9 +397,9 @@ def test_a_value_beside_one_hidden_before_never_reads_as_it():
         "sent Bearer <hidden> for Bearer <hidden 2>, then Bearer <hidden 3>")
 
 
-def test_a_url_after_the_word_bearer_is_hidden_as_one():
+def test_a_url_after_the_word_bearer_hides_its_password_alone():
     assert testlog.hidden("bearer postgresql://app:one@db") \
-        == "bearer <hidden>://app:<hidden 2>@db"
+        == "bearer postgresql://app:<hidden>@db"
 
 
 def test_the_number_of_a_hidden_value_moves_no_reading_of_a_red():
