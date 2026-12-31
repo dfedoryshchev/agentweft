@@ -1304,8 +1304,9 @@ it answers, in order:
   green with the change on the red-first gate on worker.md, pass 3 of the
   run`, or on the runner's already-broken check); an id nobody handed on, a
   test not held green by either record and a line in no such
-  form are listed under `answers the runner did not take:` and the item
-  stays open. then each
+  form are `answers the runner did not take:`, listed in the full record under
+  `## not verified`, and on the head where they fit, and the item stays open.
+  then each
   defect a step found and left (`on the request's own path, and not fixed:`
   before anything else not done, then `not settled, may lie on the request's
   own path:`, and further down `found beside the request, not changed:`;

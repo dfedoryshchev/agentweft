@@ -155,7 +155,9 @@ def test_the_head_prints_a_typed_answer_as_answered_and_a_refused_one(
     note = (folder / "handoff.md").read_text(encoding="utf-8")
     assert "worker: " + ITEM + " - answered by reviewer.md" in note
     assert "ANSWERS worker.n1 by " + TEST in note
-    assert summary.NOT_TAKEN in note
-    assert "ANSWERS: worker.n4 by " + TEST in note
+    head, record = note.split("## full record")
+    refused = "reviewer: ANSWERS: worker.n4 by " + TEST
+    assert "1 answer the runner did not take" in head or refused in head
+    assert "- " + summary.NOT_TAKEN + " " + refused in record
     opened = note.split("not verified:")
     assert len(opened) == 1 or ITEM not in opened[1].split("##")[0]

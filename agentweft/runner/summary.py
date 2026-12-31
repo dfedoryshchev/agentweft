@@ -3832,6 +3832,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
             for n, (role, b) in enumerate(blocks) if _present(b)
             for i in b["not_verified"]]
     said.extend("- " + step + " unproven: " + line for step, line in unsure)
+    said.extend("- " + NOT_TAKEN + " " + line for line in untaken)
     said.extend("- claims the record does not show: " + role + ": "
                 + i["claim"] + " (" + i["why"] + ")"
                 for role, b in blocks if _present(b) for i in b["verified"]
