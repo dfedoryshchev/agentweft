@@ -877,8 +877,8 @@ from that commit, one that may hold a secret by its sha256 alone (below;
 `agentweft/guardrails/snapshot.py`). after the step, a test
 file whose content is not what it was is one the run wrote or changed; it
 does not matter whether a step committed it. a test file is one under a test
-path (`tests/`, `test/`, `spec/`, `__tests__/`) or named like one
-(`test_x.py`, `x_test.py`, `x.test.ts`, `XTests.cs`), or the snapshot a js
+path (`tests/`, `test/`, `spec/`, `__tests__/`, or a .NET test project's own
+folder, `X.Tests/` or `X.Test/`) or named like one (`test_x.py`, `x_test.py`, `x.test.ts`, `XTests.cs`), or the snapshot a js
 test keeps beside it (`__snapshots__/x.test.ts.snap`), never one of the
 runner's own `.md` files under `facts/` (`facts/tests/test_x.py.md` is the
 store's, not a test). a python test in it is
@@ -1306,7 +1306,9 @@ test that it does not read says nothing. the line is one of
   taken out reads `has other code of its own`, above, any other line put in
   reads `... took lines that are no whole new test as worker.md left it:
   whether the proved one still asks what it asked is not known`, and this line
-  is left for a file whose text was not kept.
+  is left for a file whose text was not kept. of a suite known by its exit alone
+  any line put in, a whole test too, reads `... took lines since as worker.md left
+  it: its red was read by an exit, which does not say which test failed`.
 
 a proof kept before its file's text was kept with it says only that its own
 code or code it runs with moved, and a test moved between two legs reads

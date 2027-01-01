@@ -18,6 +18,9 @@ a suite lives in one folder, `in:`, where its runner starts, and every path
 in the file is from the top of the place. a test file is of the one suite
 whose `files:` name it. `guarding` says which suites guard a file.
 
+a suite with `run:` in place of a runner is only a command, all of it at once,
+and is known by its exit alone (`by_exit`).
+
 `outcome` reads what one test file did from the results file the runner wrote,
 for the gates (`suitegates.py`).
 """
@@ -35,7 +38,10 @@ from . import starttests, testlog, testread
 TEST, RESULTS = "{test}", "{results}"
 MARKS = (TEST, RESULTS, "{file}")
 KNOWN = ("name", "runner", "files", "start", "args", "suite_args", "control",
-         "timeout", "suite_timeout", "replay", "in", "guards", "when", "label")
+         "timeout", "suite_timeout", "replay", "in", "guards", "when", "label",
+         "run")
+# what only a runner that writes results takes
+RUNNERS = ("runner", "start", "args", "suite_args", "control", "timeout")
 STEP, END = "step", "end"
 READ_AS = "*, **, ?, [ab] and {a,b}"
 OFF = "off"
@@ -79,6 +85,8 @@ ADAPTERS = {
 # what one test file did in a run (`outcome`)
 RED, GREEN, LOAD, NONE, STRAY, BROKE, REFUSED = (
     "red", "green", "load", "none", "stray", "broke", "refused")
+# how a red known by the exit alone is kept, and is said
+EXIT, BY_EXIT = "exit", " (by exit code)"
 # `why` is what the failure itself said, "" for a state that has none, and
 # `cases` is {name: [passed, failed, neither]}, how many cases of the file by
 # that name did each, {} when the results hold none of it. `at` is the files the
@@ -92,7 +100,7 @@ STRAYS = "vitest unhandled errors"
 WITHIN = " > "
 LONGEST = 200
 PROLOG = re.compile(r"\s*(?:<\?.*?\?>\s*|<!--.*?-->\s*)*", re.S)
-SPOKE = re.compile(r"\s*[\w.]*(?:Error|Exception)\b")
+SPOKE = re.compile(r"\s*[\w.]*(?:Error|Exception)\b|.*\berror [A-Z]+\d+:")
 NO_FILE = "no results file"
 REFUSES = " is refused by vitest: "
 ELSEWHERE = "JUNIT report written to "
@@ -130,14 +138,16 @@ class Suite(object):
 
     def __init__(self, said):
         self.name = said["name"]
-        self.runner = said["runner"]
+        self.runner = said.get("runner") or ""
+        self.words = list(said.get("run") or [])
+        self.by_exit = bool(self.words)
         # the folder its runner starts in, from the place, "" for the top
         self.folder = _folder(said.get("in") or "")
         self.files = [_slashed(g) for g in said["files"]]
         self.guards = [_slashed(g) for g in said.get("guards") or []]
         self.when = said.get("when") or STEP
         self.label = said.get("label") or ""
-        self.start = list(said["start"])
+        self.start = list(said.get("start") or [])
         self.args = list(said.get("args") or [])
         self.suite_args = list(said.get("suite_args") or [])
         self.control = _slashed(said["control"]) if said.get("control") \
@@ -156,27 +166,32 @@ class Suite(object):
     def starts(self):
         """-> [(what is run, the Command)] for each way it is started, TEST
         where a file goes."""
-        return [("one file", self.command(True)),
-                ("every file", self.command(False))]
+        return ([] if self.by_exit else [("one file", self.command(True))]) \
+            + [("every file", self.command(False))]
 
     def command(self, one, results=False):
         """-> the Command for one file, or with `one` False for every file;
-        with `results` it writes the runner's junit too."""
+        with `results` it writes the runner's junit too. a suite that is only
+        a command has no words for one file, and gives all of it for one."""
+        if self.by_exit:
+            return Command(self.words, self, one)
         a = ADAPTERS[self.runner]
         return Command(
             self.start + (a.one if one else a.suite)
             + (a.results if results else []) + a.always + self.args
-            + ([] if one else self.suite_args), self)
+            + ([] if one else self.suite_args), self, one)
 
 
 class Command(list):
     """a gate's command that carries the suites it runs: its words are those
     of the first, `suite`, and `suites` is every one. `ceiling` is whether the
     gate's timeout is the project's and not the flow's, and `given` the one
-    the flow gives it."""
+    the flow gives it. `one` is whether it is asked for one test file, which
+    the words of a suite that is only a command do not show."""
 
-    def __init__(self, words=(), suite=None):
+    def __init__(self, words=(), suite=None, one=False):
         super().__init__(words)
+        self.one = one
         self.suite = suite
         self.suites = [suite]
         self.ceiling = False
@@ -261,8 +276,12 @@ def guarding(found, rel, sources=SOURCES):
 def line(suite, why=""):
     """-> how a suite is called where they are listed, with `why` on it."""
     return suite.name + (" (" + suite.label + ")" if suite.label else "") \
-        + " on " + suite.runner + (" in " + suite.folder if suite.folder
-                                   else "") + (", " + why if why else "")
+        + _read_by(suite) + (" in " + suite.folder if suite.folder
+                             else "") + (", " + why if why else "")
+
+
+def _read_by(suite):
+    return " by exit code" if suite.by_exit else " on " + suite.runner
 
 
 def said(found, start=None):
@@ -270,7 +289,8 @@ def said(found, start=None):
     python test files `start` found beside them, which nothing runs."""
     if not found:
         return ""
-    beside = starttests.modules(start) \
+    beside = [f for f in starttests.modules(start)
+              if not any(_matches(s.files, f) for s in found if s.by_exit)] \
         if start is not None and start.hashed else []
     return "tests: " + "; ".join(line(s) for s in found) \
         + "." + (" the " + str(len(beside)) + " python test file"
@@ -285,13 +305,15 @@ def told(found):
         return ""
     s = found[0]
     if len(found) == 1:
-        return ("\n\nTHIS PROJECT'S TESTS: " + s.runner + ". " + _one_runs(s)
+        return ("\n\nTHIS PROJECT'S TESTS: " + (
+            "a command read by its exit" if s.by_exit else s.runner)
+                + ". " + _one_runs(s)
                 + ON_LINE + (IN_PLACE if s.folder else "") + ". " + AS_PYTEST
                 + "this runner. " + _unloaded(s) + "\n" + SNAPSHOTS)
     return ("\n\nTHIS PROJECT'S TESTS: " + str(len(found)) + " suites, and a"
             " test file is of the one whose files it matches.\n"
             + "".join("- " + s.name + (" (" + s.label + ")" if s.label else "")
-                      + ", on " + s.runner + ": " + _one_runs(s) + _unloaded(s)
+                      + "," + _read_by(s) + ": " + _one_runs(s) + _unloaded(s)
                       + "\n" for s in found)
             + ON_LINE + IN_PLACE + ". " + AS_PYTEST
             + "the runner of that suite.\n" + SNAPSHOTS)
@@ -306,6 +328,12 @@ SNAPSHOTS = "do not test new behaviour by a snapshot: the first run stores" \
 
 
 def _one_runs(s):
+    if s.by_exit:
+        return ("a test file matches " + ", ".join(s.files) + ". all of them"
+                " run, " + ("in the folder " + s.folder + ", " if s.folder
+                            else "")
+                + "with `" + subprocess.list2cmdline(s.words) + "`, and one"
+                " alone does not. ")
     return ("a test file matches " + ", ".join(s.files) + ". one file runs "
             + ("in the folder " + s.folder + " " if s.folder else "")
             + "with `" + subprocess.list2cmdline(s.start) + " "
@@ -316,6 +344,12 @@ def _one_runs(s):
 
 
 def _unloaded(s):
+    if s.by_exit:
+        return "red is that command not ending in exit 0 once the tests are" \
+            " written and before any product code, so read in what it prints" \
+            " that the test written is what fails, for the behaviour that is" \
+            " missing. a file of tests changed after that is no longer shown" \
+            " red: later cases go in a file of their own."
     return "a file that imports a module not written yet does not load, and" \
         " here that is " + (
             "red when the change adds the module and leaves the test file as"
@@ -346,6 +380,18 @@ def unnamed(found, start):
         "no test file of the place is named by files: " + ", ".join(none)
         + (". a glob is from the top of the place, not from in:"
            if any(s.folder for s in found) else ""))
+
+
+def by_exit(exit, console=""):
+    """-> the Outcome of a run of a suite that is only a command: GREEN for
+    the exit 0 and RED for any other, whatever caused it. it holds no case,
+    so nothing says which test failed, or that one ran."""
+    if exit is None:
+        return Outcome(BROKE, "the run did not end by itself, so it has no"
+                              " exit to read")
+    said = "exit " + str(exit) + BY_EXIT
+    return Outcome(GREEN, said) if exit == 0 \
+        else Outcome(RED, said + _spoken(console), said + _spoken(console))
 
 
 def outcome(suite, file, exit, results, console=""):
@@ -912,7 +958,16 @@ def _entry(said, many):
     """-> the complaints on one suite, `many` whether another is beside it."""
     bad = []
     _name(bad, said)
-    _runner(bad, said)
+    if said.get("run") is None:
+        _runner(bad, said)
+    else:
+        if _words(bad, "run", said["run"], "is empty"):
+            _start(bad, said["run"], "run")
+        bad.extend(k + ": goes with a runner that writes results, and run: is"
+                   " a command read by its exit. " + (
+                       "write suite_timeout:, the seconds of the whole command"
+                       if k == "timeout" else "say one of them")
+                   for k in RUNNERS if said.get(k) is not None)
     if said.get("in") is not None and (
             not isinstance(said["in"], str)
             or _out_of_place(_folder(said["in"]))):
@@ -929,7 +984,7 @@ def _entry(said, many):
                    " here, as " + p + " would be, so a tests step would fail"
                    " for writing one. a test file's name ends in .test.ts or"
                    " .spec.ts (or .js, .tsx and so on), or a folder over it"
-                   " is test, tests or __tests__"
+                   " is test, tests or __tests__, or ends in .Tests"
                    for g in globs if not _out_of_place(g)
                    for p in _no_tests(g)[:1])
         bad.extend("files: " + g + " is not read here, so which suite a test"
@@ -950,9 +1005,12 @@ def _entry(said, many):
                    " ends), not " + str(said["when"]))
     if said.get("label") is not None and not _line(said["label"]):
         bad.append("label should be one line of text")
-    if said.get("start") is None:
-        bad.append("needs start, the words that start the runner, as in "
-                   + EXAMPLE)
+    if said.get("run") is not None:
+        said = {k: v for k, v in said.items() if k not in RUNNERS}
+    elif said.get("start") is None:
+        # with no runner: either, `run:` may be what is missing
+        bad.extend(["needs start, the words that start the runner, as in "
+                    + EXAMPLE] if said.get("runner") is not None else [])
     elif _words(bad, "start", said["start"], "is empty"):
         _start(bad, said["start"])
     for key in ("args", "suite_args"):
@@ -993,7 +1051,8 @@ def _runner(bad, said):
     named = said.get("runner")
     there = ", ".join(ADAPTERS)
     if named is None:
-        bad.append("needs a runner, one of: " + there)
+        bad.append("needs a runner, one of: " + there + ", or run:, a command"
+                   " that ends in exit 0 when its tests pass")
     elif named == "pytest":
         bad.append("pytest is what a flow's gates start already. leave"
                    " `tests:` out")
@@ -1021,12 +1080,12 @@ def _words(bad, key, value, empty):
     return not wrong and not marked and not blank
 
 
-def _start(bad, words):
+def _start(bad, words, key="start"):
     if not words:
         return
     name = PureWindowsPath(words[0]).name.lower()
     if name in SHIMS or name.endswith((".cmd", ".bat")):
-        bad.append("start: " + words[0] + " is a .cmd file on Windows, which"
+        bad.append(key + ": " + words[0] + " is a .cmd file on Windows, which"
                    " reads the arguments a second time. start the runner"
                    " itself, as in " + EXAMPLE)
 

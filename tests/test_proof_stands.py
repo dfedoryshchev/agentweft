@@ -457,7 +457,7 @@ def test_each_line_of_the_record_carries_its_kind(tmp_path, monkeypatch):
 
 def test_every_way_a_test_moves_has_its_words():
     ways = [HOW_FILE_GONE, HOW_GONE, HOW_CHANGED, HOW_SHOWN, HOW_BESIDE,
-            HOW_LOADED, HOW_MOVED, HOW_UNREAD, HOW_PUT_IN]
+            HOW_LOADED, HOW_MOVED, HOW_UNREAD, HOW_PUT_IN, HOW_UNNAMED]
     assert sorted(undone.HOW) == sorted(ways)
 
 
@@ -471,6 +471,7 @@ HOW_LOADED = "loaded"
 HOW_MOVED = "moved"
 HOW_UNREAD = "unread"
 HOW_PUT_IN = "put in"
+HOW_UNNAMED = "unnamed"
 PYTEST = ["python", "-m", "pytest", "-q", "{test}"]
 SAYS = "TEST: " + PROVED + NL
 RED = red_on(SAYS)

@@ -200,7 +200,8 @@ def unready(run, fm):
     if declared:
         return ("each check is written for pytest, and the project's tests"
                 " run on " + " and ".join(dict.fromkeys(
-                    s.runner for s in declared)))
+                    s.runner or "a command read by its exit"
+                    for s in declared)))
     start = getattr(run, "start", None)
     if start is None or not getattr(start, "start", None) \
             or getattr(start, "why", None):

@@ -86,6 +86,20 @@ def test_a_snapshot_kept_beside_a_test_is_a_test_file(rel, test):
     assert snapshot.is_spec(rel) is False
 
 
+@pytest.mark.parametrize("rel, test", [
+    ("api/Shop.Tests/Fixture.cs", True),
+    ("Shop.Api.Tests/Helpers/Build.cs", True),
+    ("api/Shop.Test/Shop.Test.csproj", True),
+    ("Shop.Tests/appsettings.json", True),
+    # the folder's name says it, and nothing else does
+    ("api/Shop/Shop.Tests.csproj", False), ("Shop.Tests.sln", False),
+    ("api/Shop.TestsData/a.cs", False), ("api/ShopTests/Fixture.cs", False),
+    ("api/.Tests/a.cs", False), ("src/sum.test/index.js", False),
+    ("src/sum.tests/helper.py", False)])
+def test_a_folder_named_as_a_dotnet_test_project_is_test_side(rel, test):
+    assert snapshot.is_test(rel) is test
+
+
 BESIDE = "src/__snapshots__/a.test.ts.snap"
 
 

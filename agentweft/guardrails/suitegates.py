@@ -4,8 +4,12 @@ a gate whose command carries suites hands over to here at its top, and each
 test file is run by the suite it is of (`of_file`), in its folder. each run
 of the runner is told to write its results to a path of its own, so a file
 an earlier run left is never read, and `suites.outcome` says what happened.
-an exit code alone shows nothing here: red is a test that failed, green is
-one that ran and passed.
+an exit code alone shows nothing of such a runner: red is a test that failed,
+green is one that ran and passed.
+
+a suite that is only a command (`Suite.by_exit`) has nothing but its exit, so
+its red is three readings of the whole of it: exit 0 as the run started, not 0
+once only test files moved, and 0 with the change and those files as they were.
 
 a declared suite has no replay: nothing of it runs in a checkout of the start
 commit, which holds no node_modules. while no product file has moved the
@@ -19,6 +23,7 @@ import re
 import secrets
 import subprocess
 import tempfile
+import time
 from collections import namedtuple
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -45,13 +50,14 @@ QUOTES = {"'": "&apos;", '"': "&quot;"}
 SNAPPED = re.compile(r"Snapshot `[^`]*` mismatched")
 CODE_FILE = re.compile(r"\.[cm]?[jt]sx?$")
 # what a run of the runner showed: `needs` is a program that did not start,
-# `late` whether its time ran out
-Ran = namedtuple("Ran", "outcome needs late", defaults=(None, False))
+# `late` whether its time ran out, `took` how many seconds it was
+Ran = namedtuple("Ran", "outcome needs late took", defaults=(None, False, 0))
 # what the whole suite showed as the run started: the test files it left out,
 # whether it was red and the run carries that, the files whose every test was
-# skipped, and how many tests were
-Began = namedtuple("Began", "left_out red idle skipped",
-                   defaults=(False, (), 0))
+# skipped, how many tests were, and {name: what it showed} of each suite that
+# is only a command
+Began = namedtuple("Began", "left_out red idle skipped exits",
+                   defaults=(False, (), 0, {}))
 
 
 def of(cmd):
@@ -132,6 +138,7 @@ def started(suite, place, seconds, read, file=None, keep=None, own=False):
     results)` keeps the run. with `own` the place is a checkout that is gone
     once this is said, so what is read names no path to it (`bare`)."""
     argv, at = suite.command(file is not None, results=True), suite.at(place)
+    began = time.monotonic()
     if file is not None:
         # the word is looked for anywhere in a path, and only a whole path
         # is in no other folder's
@@ -167,11 +174,15 @@ def started(suite, place, seconds, read, file=None, keep=None, own=False):
                 path.write_bytes(bare(path.read_bytes().decode(
                     "utf-8", "surrogateescape"), place).encode(
                         "utf-8", "surrogateescape"))
-        return Ran(read(r.returncode, path, console))
+        return Ran(read(r.returncode, path, console),
+                   took=round(time.monotonic() - began))
 
 
 def one(suite, file, place, seconds=None, keep=None, own=False):
-    """-> the Ran of the test file `file`, a path from `place`."""
+    """-> the Ran of the test file `file`, a path from `place`; of all of it
+    for a suite that is only a command."""
+    if suite.by_exit:
+        return suite_run(suite, place, seconds, (), keep=keep, own=own)
     return started(
         suite, place, seconds or suite.timeout or ONE_FILE,
         lambda exit, path, console: suites.outcome(suite, file, exit, path,
@@ -185,8 +196,9 @@ def suite_run(suite, place, seconds, files, left=None, keep=None, loose=(),
     `idle` the ones known to be skipped whole (`suites.whole`)."""
     return started(
         suite, place, seconds or suite.suite_timeout or EVERY_FILE,
-        lambda exit, path, console: suites.whole(suite, exit, path, console,
-                                                 files, left, loose, idle),
+        lambda exit, path, console: suites.by_exit(exit, console)
+        if suite.by_exit else suites.whole(suite, exit, path, console, files,
+                                           left, loose, idle),
         keep=keep, own=own)
 
 
@@ -196,11 +208,13 @@ def failed(gate, ran, said, suite=None):
     run out of time is sent back, since a test or code the step wrote can
     hang."""
     if ran.late:
+        whole = suite is not None and suite.by_exit
         return gate.could_not(False, said + ". a test or code that hangs does"
-                              " that; for a file that only needs longer, raise "
-                              + key("timeout", suite, gate.opts.get(
-                                  "command")), "could not finish: "
-                              + ran.outcome.said)
+                              " that; for a " + ("command" if whole else "file")
+                              + " that only needs longer, raise " + key(
+                                  "suite_timeout" if whole else "timeout",
+                                  suite, gate.opts.get("command")),
+                              "could not finish: " + ran.outcome.said)
     if ran.outcome.state != suites.BROKE:
         return gate.fail(said + stored(gate.start, ran.outcome, said))
     r = gate.broke(said)
@@ -233,7 +247,8 @@ def ready(fm, runs, place, resuming=False, carrying=False, own=False):
     control test, a file known to be green, is not. a broken install fails
     every test the way a missing module does, and only this tells the two
     apart. each whole suite has to be green then too, when a gate of the leg
-    runs it: a step would be sent back for each red that was there before it. `runs(step,
+    runs it, and one that is only a command always, for its red: a step would
+    be sent back for each red that was there before it. `runs(step,
     gate)` says whether the leg can start a gate; with none of them on a suite
     nothing is run. a resumed leg finds the place as a step left it, so there
     only a runner that cannot run refuses, a control that is not green is
@@ -251,34 +266,42 @@ def ready(fm, runs, place, resuming=False, carrying=False, own=False):
     if wrong:
         raise ValueError(REFUSED + "tests: " + wrong)
     timed = [] if resuming else [g for g in gates if g["gate"] == "command"]
+    whole = [s for s in found if timed or s.by_exit and not resuming]
     commands = ["`" + typed(s, s.control) + "`" + inside(s)
                 for s in found if s.control] \
-        + ["`" + typed(s) + "`" + inside(s) for s in found if timed]
+        + ["`" + typed(s) + "`" + inside(s) for s in whole]
     if commands:
         print("before any step, in " + str(place) + ": "
-              + " and then ".join(commands) + ". this runs the project's"
-              " own vitest config, setup files and tests, and whatever they"
-              " reach (a database, a service, what a .env names)", flush=True)
+              + " and then ".join(commands) + ". this runs the project's own "
+              + ("test commands" if any(s.by_exit for s in found) else
+                 "vitest config, setup files and tests") + ", and whatever"
+              " they reach (a database, a service, what a .env names)",
+              flush=True)
     for suite in found:
         control_green(fm, suite, runs, place, resuming, own, cmd)
-    if not timed:
+    if not whole:
         return None
-    began = [began_on(timed[0], s, place, carrying, own) for s in found]
+    began = [began_on((timed or gates)[0], s, place, carrying, own)
+             for s in whole]
+    exits = {k: v for b in began for k, v in b.exits.items()}
+    if not timed:
+        return Began(None, None, None, None, exits)
     return Began([f for b in began for f in b.left_out],
                  any(b.red for b in began),
                  tuple(f for b in began for f in b.idle),
-                 sum(b.skipped for b in began))
+                 sum(b.skipped for b in began), exits)
 
 
 def began_on(gate, suite, place, carrying, own):
-    """-> the Began of one whole suite, `gate` the first command gate as the
-    flow has it (`ready`)."""
+    """-> the Began of one whole suite, `gate` the first command gate of the
+    flow, or the first on a suite when none is one (`ready`)."""
     cmd = gate["command"]
     called = "the whole suite" + (
         " " + suite.name if len(every_of(cmd)) > 1 else "")
     files = files_of(suite, take(place))
-    ran = suite_run(suite, place, given_to(cmd, suite, gate.get("timeout"),
-                                           True), files, own=own)
+    ran = suite_run(suite, place, given_to(
+        cmd, suite, gate.get("timeout"), gate["gate"] == "command"), files,
+        own=own)
     o = ran.outcome
     red = carrying and o.state in (suites.RED, suites.LOAD)
     words = testlog.hidden(o.said)
@@ -289,7 +312,8 @@ def began_on(gate, suite, place, carrying, own):
             print("left out by the project, so no gate runs "
                   + ("it" if len(o.at) == 1 else "them") + ": "
                   + ", ".join(o.at))
-        return Began(list(o.at), red, o.idle, o.skipped)
+        return Began(list(o.at), red, o.idle, o.skipped,
+                     {suite.name: o.state} if suite.by_exit else {})
     if o.state == suites.NONE and not files and not o.at:
         print(called + " holds no test yet: " + words)
         return Began([])
@@ -301,7 +325,8 @@ def began_on(gate, suite, place, carrying, own):
                 ", or raise " + key("suite_timeout", suite, cmd) if ran.late
                 else ", or take out what fails")
             + ", then start it again"
-            + (CARRY if o.state in (suites.RED, suites.LOAD) else "")))
+            + (CARRY if o.state in (suites.RED, suites.LOAD)
+               and not suite.by_exit else "")))
 
 
 def unplaced(found, place, resuming=False):
@@ -347,7 +372,9 @@ def keep_start(start, began):
     leg reads it from."""
     if began is not None and start is not None:
         start.left_out, start.suite_red = began.left_out, began.red
-        start.idle, start.skipped = list(began.idle), began.skipped
+        start.idle, start.skipped = None if began.idle is None \
+            else list(began.idle), began.skipped
+        start.exits = began.exits or None
 
 
 def typed(suite, file=None):
@@ -367,6 +394,8 @@ def control_green(fm, suite, runs, place, resuming, own, cmd=None):
             for s in fm.steps for g in s.get("gates") or []):
         raise ValueError(REFUSED + "red_proof: own-step shows its red by a"
                          " replay, and " + NO_REPLAY)
+    if suite.by_exit:
+        return
     if suite.control is None:
         print("tests: " + suite.name + " names no control:, so nothing shows"
               " before the first step that its runner works here, and a test"
@@ -409,7 +438,10 @@ def seconds_of(gate, suite, whole=False):
 def given_to(cmd, suite, timeout, whole):
     """-> the seconds a run of `suite` has, None for none said: `timeout` is
     the gate's, which is the first suite's own where that has one, and any
-    other suite has its own or the one the flow gave the gate."""
+    other suite has its own or the one the flow gave the gate. the time for one
+    file says nothing of a suite that is only a command."""
+    if suite.by_exit and not whole:
+        return suite.suite_timeout
     if suite is of(cmd):
         return timeout
     return (suite.suite_timeout if whole else suite.timeout) or cmd.given
@@ -658,12 +690,26 @@ def homeless(gate, cmd, files):
         "alone names it" if "of both" in why else "does")) if why else None
 
 
-def green(gate, cmd, files, place):
-    said = []
-    for f in files:
+def looking(gate, cmd, place, side):
+    """-> a function from a test file to (its Suite, the Ran of it). a suite
+    that is only a command is started once for all of its files."""
+    whole = {}
+
+    def look(f):
         suite, _ = of_file(cmd, f)
-        ran = one(suite, f, place, seconds_of(gate, suite),
-                  keeper(gate, "place"))
+        if suite.name in whole:
+            return suite, whole[suite.name]
+        ran = one(suite, f, place, seconds_of(gate, suite), keeper(gate, side))
+        if suite.by_exit:
+            whole[suite.name] = ran
+        return suite, ran
+    return look
+
+
+def green(gate, cmd, files, place):
+    said, look = [], looking(gate, cmd, place, "place")
+    for f in files:
+        suite, ran = look(f)
         if ran.outcome.state != suites.GREEN:
             return failed(gate, ran, "not green: " + named_in(f, ran.outcome),
                           suite)
@@ -693,10 +739,18 @@ def red(gate, cmd, files, place):
     if lost is not None:
         return lost
     shown, titles, pins, after, beside, would = {}, {}, [], [], [], []
+    look, exits = looking(gate, cmd, place, "place"), {}
     for f in asked + extra:
-        suite, _ = of_file(cmd, f)
-        ran = one(suite, f, place, seconds_of(gate, suite),
-                  keeper(gate, "place"))
+        suite, ran = look(f)
+        if suite.by_exit and ran.outcome.state == suites.RED and not code:
+            if start is None or not start.hashed or (
+                    start.exits or {}).get(suite.name) != suites.GREEN:
+                return gate.broke("could not show red: " + suite.name + " was"
+                                  " not seen green as the run started, and an"
+                                  " exit says nothing of which test failed")
+            shown[f] = (suites.EXIT, testlog.hidden(ran.outcome.why), {})
+            exits.setdefault(suite.name, (ran, []))[1].append(f)
+            continue
         state, said = ran.outcome.state, named_in(f, ran.outcome)
         no_proof, control = no_load_proof(
             suite, f, ran.outcome, place, seconds_of(gate, suite)) \
@@ -742,8 +796,17 @@ def red(gate, cmd, files, place):
                          or f + " was added, the " + LINE + " line does not"
                          " name it, and it shows nothing: " + said)
     if not proof and not shown and not code:
+        deaf = list(dict.fromkeys(s.name for s in (
+            of_file(cmd, f)[0] for f in files) if s.by_exit))
         return gate.fail("the test passed before the patch: "
-                         + ", ".join(files))
+                         + ", ".join(files) + "".join(
+                             ". " + n + " still ends in exit 0 with it there,"
+                             " so its command may not take that file in"
+                             for n in deaf))
+    beside += [", ".join(of_it) + ": " + ran.outcome.said + ", and exit 0 as"
+               " the run started, with no product file moved since. the whole"
+               " command took " + str(ran.took) + " s"
+               for ran, of_it in exits.values()]
     out = gate.ok()
     out.detail = "; ".join(
         (["red, " + ", ".join(beside)] if beside else [])
@@ -754,8 +817,10 @@ def red(gate, cmd, files, place):
     out.would = [READ + w for w in would]
     if shown and start is not None and start.hashed:
         beside_of = kept_of(cmd, start)
-        shown = {f: s + (may_read(place, f, beside_of(f)),) + (
-            (titles[f],) if titles[f] else ()) for f, s in shown.items()}
+        shown = {f: s + ({t: sha for t, sha in beside_of(f).items() if t != f}
+                         if s[0] == suites.EXIT
+                         else may_read(place, f, beside_of(f)),) + (
+            (titles[f],) if titles.get(f) else ()) for f, s in shown.items()}
     out.files = shown or None
     return naming(out, files)
 
@@ -769,9 +834,12 @@ def moved_since(order, cmd, place):
     for f, sha in sorted(held(order).items()):
         seen = (seen_in(proof).get("seen") or {}).get(f) or []
         is_now = sha_now(place, f)
+        suite = of_file(cmd, f)[0]
         if is_now is not None and (
-                is_now != sha or len(seen) > 3 and of_file(cmd, f)[0]
-                and may_read(place, f, beside_of(f)) != seen[3]):
+                is_now != sha or len(seen) > 3 and suite and (
+                    not_by_exit(suite, f, seen, beside_of(f), False)
+                    if suite.by_exit
+                    else may_read(place, f, beside_of(f)) != seen[3])):
             out.append(f)
     return out
 
@@ -914,16 +982,41 @@ def by_title(cases):
 
 
 def kept_of(cmd, start):
-    """-> a function from a test file to the `others` of its suite, each read
-    once."""
+    """-> a function from a test file to the `others` of its suite, or its
+    `test_side` for one that is only a command, each read once."""
     read = {}
 
     def of_its_suite(f):
         suite, _ = of_file(cmd, f)
         if suite.name not in read:
-            read[suite.name] = others(suite, start, every_of(cmd))
+            read[suite.name] = test_side(suite, start) if suite.by_exit \
+                else others(suite, start, every_of(cmd))
         return read[suite.name]
     return of_its_suite
+
+
+def test_side(suite, start):
+    """-> {path: sha256} of every test file, helper and fixture `suite`
+    guards, as the place is now. its command says nothing of what it read, so
+    each of them has to be as it was between its red and its green."""
+    return {f: sha for f, sha in ((start.from_place(rel), sha) for rel, sha
+                                  in start.hashes()[0].items())
+            if not f.endswith(".snap") and suites.guarding([suite], f)}
+
+
+def not_by_exit(suite, file, seen, now, edited):
+    """-> why the green `file` of a suite that is only a command does not show
+    that the change mended it, "" when it does: anything of its tests moved
+    since the red, but for a test file that was added."""
+    if seen[:1] != [suites.EXIT]:
+        return "its red was not read by an exit, so nothing compares the two"
+    if edited:
+        return "it has changed since the red was read, and an exit says" \
+            " nothing of which test failed then"
+    was = seen[3] if len(seen) > 3 else {}
+    return in_there({f for f, sha in was.items() if now.get(f) != sha}
+                    | {f for f in now if f not in was and f != file
+                       and not runs(suite, f)})
 
 
 def others(suite, start, found=()):
@@ -1004,6 +1097,10 @@ def moved_beside(place, file, was, now, edited, loaded=True):
         gone |= {f for f in held if f not in was and f != file
                  and (suites.CONFIG.search(f) or names(text, f)
                       or not loaded and f in now[0])}
+    return in_there(gone)
+
+
+def in_there(gone):
     return "" if not gone else short(sorted(gone)) + ", which it may use, " + (
         "has" if len(gone) == 1 else "have") + " moved since it was red, so" \
         " what failed then may have been in there"
@@ -1043,6 +1140,8 @@ def not_mended(seen, outcome, edited):
         return "it did not load before the code and the file has changed" \
             " since, so what kept it from loading may have been its own" \
             " mistake"
+    if how == suites.EXIT:
+        return "its red was read by an exit, which names no test"
     return "" if how else "which test in it failed before the code was not" \
         " kept"
 
@@ -1095,7 +1194,8 @@ def every(gate, cmd, why):
     for suite in all_of:
         files = files_of(suite, start)
         called = suite.name + ": " if len(all_of) > 1 else ""
-        if called and not files and not any(runs(suite, f) for f in there):
+        if called and not suite.by_exit and not files \
+                and not any(runs(suite, f) for f in there):
             said.append(called + "no test file of it is there, so it was not"
                         " started")
             continue
@@ -1157,11 +1257,9 @@ def red_first(gate, cmd):
     lost = homeless(gate, cmd, todo)
     if lost is not None:
         return lost
-    beside_of = kept_of(cmd, start)
+    beside_of, look = kept_of(cmd, start), looking(gate, cmd, place, "with")
     for f in todo:
-        suite, _ = of_file(cmd, f)
-        ran = one(suite, f, place, seconds_of(gate, suite),
-                  keeper(gate, "with"))
+        suite, ran = look(f)
         state, said = ran.outcome.state, named_in(f, ran.outcome)
         helper = "" if f in proved else holds_none(suite, f, ran.outcome,
                                                    start)
@@ -1171,28 +1269,31 @@ def red_first(gate, cmd):
         files[f] = (state, ran.outcome.said)
         test = {"test": f, "before": NOT_SHOWN, "kind": "",
                 "after": "green" if state == suites.GREEN else said}
-        if suite.folder or len(every_of(cmd)) > 1:
+        if suite.folder or suite.by_exit or len(every_of(cmd)) > 1:
             test["run"] = typed(suite, f) + inside(suite)
         seen = (seen_in(proof).get("seen") or {}).get(f) or []
         edited = f in proved and sha_now(place, f) != proved[f]
-        lost = not_mended(seen, ran.outcome, edited) \
-            if f in proved and state == suites.GREEN else ""
-        beside = moved_beside(place, f, seen[3] if len(seen) > 3 else None,
-                              beside_of(f), edited,
-                              seen[:1] != [suites.LOAD]) \
-            if f in proved and state == suites.GREEN and not lost else ""
+        mended = f in proved and state == suites.GREEN
+        lost, beside = "", ""
+        if mended and suite.by_exit:
+            beside = not_by_exit(suite, f, seen, beside_of(f), edited)
+        elif mended:
+            lost = not_mended(seen, ran.outcome, edited)
+            beside = "" if lost else moved_beside(
+                place, f, seen[3] if len(seen) > 3 else None, beside_of(f),
+                edited, seen[:1] != [suites.LOAD])
         how_moved = order.lines_moved(f) if edited else ""
         other = OTHER_LINES.get(how_moved) \
             if edited and proof.get("how") == "gate" \
             and proof.get("source") == "written" else None
-        if other and state == suites.GREEN and not lost and not beside:
+        if other and mended and not lost and not beside:
             uncounted.append(f + " (" + other + ")")
         elif beside:
             uncounted.append(f + " (" + beside + ")")
             would.append(f + " is not counted as red then green: " + beside)
         elif lost:
             uncounted.append(f + " (" + lost + ")")
-            if edited:
+            if edited or seen[:1] == [suites.EXIT]:
                 would.append(f + " is not counted as red then green: " + lost)
             elif bad is None:
                 bad = suite, ran, f + " holds what it held when it was shown" \
@@ -1262,6 +1363,10 @@ def carried(cmd, file, start, seen):
     suite, why = of_file(cmd, file)
     if why:
         return why, ""
+    if suite.by_exit:
+        return suite.name + " is known by its exit alone, so nothing shows" \
+            " that this file is what fails in it. start on a green suite, and" \
+            " let the tests step write or change the test", ""
     o = one(suite, file, place).outcome
     why = no_load_proof(suite, file, o, place)[0] \
         if o.state == suites.LOAD else ""

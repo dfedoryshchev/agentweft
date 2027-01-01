@@ -448,6 +448,32 @@ or not counted once the code is there. with several suites that is asked of each
 suite's own: one that only another suite guards counts where the test, or a helper it
 may read, names it.
 
+tests on any other runner are named by the command that runs them all, `run:`, in
+place of `runner:` and `start:`:
+
+      - name: api-unit
+        in: api
+        run: [dotnet, test, tests/Application.UnitTests, --no-restore]
+        files: ["api/tests/*.UnitTests/**/*Tests.cs"]
+        suite_timeout: 600
+
+green is its exit 0, any other exit is not green, and a program that is not there is
+the machine's fault. nothing else is known of it, so red then green is three readings
+of the whole command: exit 0 as the run starts, not 0 once the tests are written and
+no product file has moved, and 0 with the change while every test file, helper and
+fixture the suite guards is as it was then (a test file added since is `not shown
+red` and voids nothing; a proved one that moved is not counted, and the head says
+so). one of them that moves before any product code has the command run again. a test
+called wrong once the code is there is written again, and then no test beside it that
+the same command showed red counts either: an exit does not say which one failed. a
+test that was there and was updated is shown the same way. such a run ends
+`done`, and the head and each gate say `by exit code`: it does not name the test that
+failed, tell a test that fails from one that does not build, or show that any test ran.
+each reading costs the whole command, and the red-test gate says how long it took. a
+performance test is an entry like any other: its command says green or red by its own
+threshold. a run cannot start on such a suite red, with `--continue <commit>` either,
+since nothing shows which test is what fails; `--continue <run>` takes its proof on.
+
 `guards:` and `when:` (`step`, as when it is left out, or `end`) are read and
 checked, and change nothing yet: every suite is run at each command gate. a
 `guards:` glob that matches no file, and an `in:` that is no folder there, refuse
@@ -461,7 +487,7 @@ suite it was. a run whose `files:` name no test file yet says so as it starts
 and goes on. the acceptance checks are written for pytest, so they make no call
 and say why.
 
-vitest is the only runner there is. a project on pytest needs no
+vitest is the only runner whose results are read. a project on pytest needs no
 `tests:`. python tests beside a declared suite are not run again after a change:
 the project never said it has a pytest, so none is started, and the head says how
 many there are.

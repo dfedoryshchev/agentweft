@@ -28,7 +28,7 @@ from pathlib import Path, PurePosixPath
 
 FILE = "start-snapshot.json"
 # what is kept of a declared suite, and only of one
-SUITE_KEYS = ("left_out", "suite_red", "idle", "skipped")
+SUITE_KEYS = ("left_out", "suite_red", "idle", "skipped", "exits")
 SKIP_DIRS = ("__pycache__", "node_modules", "venv", ".venv", "build", "dist",
              "target")
 TOOLING_NAMES = ("conftest.py", "pytest.ini")
@@ -41,7 +41,8 @@ RUNNER_CONFIG = TOOLING_NAMES + (".pytest.ini", "pytest.toml", ".pytest.toml",
                                  "sitecustomize.py", "usercustomize.py",
                                  ".coveragerc")
 
-TEST_PATH = re.compile(r"(^|/)(tests?|spec|__tests__)/|(^|/)test_[^/]*\.py$"
+TEST_PATH = re.compile(r"(^|/)(tests?|spec|__tests__|[^/]+\.Tests?)/"
+                       r"|(^|/)test_[^/]*\.py$"
                        r"|_tests?\.py$|\.(test|spec)\.[cm]?[jt]sx?$"
                        r"|Tests?\.cs$|_test\.go$"
                        r"|(^|/)__snapshots__/[^/]+\.snap$")
@@ -476,6 +477,8 @@ class Snapshot(object):
         # was red then, the files whose every test was skipped, and how many
         # tests were (`suitegates.ready`)
         self.left_out = self.suite_red = self.idle = self.skipped = None
+        # {suite name: green or red} of each suite known by its exit alone
+        self.exits = None
         # {path from the top of the repo: the sha256 the test-edits check
         # passed it at} of the test files a later leg cannot compare
         self.passed = {}

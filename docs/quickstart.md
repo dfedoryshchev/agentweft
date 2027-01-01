@@ -251,7 +251,10 @@ flow's `lane: off` keeps its runs out of `facts/` (`docs/writing-a-flow.md`).
 ### a project that is not on pytest
 
 the project says so in a project file, and the same flows start its runner in
-place of pytest. vitest is the one other runner there is. the file goes in the
+place of pytest. vitest is the one other runner whose results are read; tests on
+any other are named by the command that runs them all, and a project may name
+several suites (`docs/orchestrate.md`, "a project whose tests are not on
+pytest"). the file goes in the
 project as `orchestrate/project.yml`, or, for a repo that must stay as it is,
 in a folder outside it, here `../my-web.yml`:
 

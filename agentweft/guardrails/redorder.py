@@ -98,8 +98,10 @@ CODE, BYTES = "code:", "bytes:"
 FILE_GONE, GONE, CHANGED, SHOWN = "file-gone", "gone", "changed", "shown"
 BESIDE, LOADED, MOVED, UNREAD = "beside", "loaded", "moved", "unread"
 # whole tests put into a proved file and no line changed, which moves no proof;
-# or any other line put in, which may have changed what a proved test asks
-ADDED, PUT_IN = "added", "put in"
+# or any other line put in, which may have changed what a proved test asks; or
+# any line put into a file whose red was read by an exit, which names no test
+ADDED, PUT_IN, UNNAMED = "added", "put in", "unnamed"
+NOT_COUNTED = (CHANGED, PUT_IN, UNREAD, UNNAMED)
 
 
 NAMES = re.compile(r"^\s*import\s*\{([^{}]*)\}\s*from\s*(\S.*)$")
@@ -192,7 +194,7 @@ def test_command(fm):
         for g in s.get("gates") or []:
             cmd = g.get("command")
             if g.get("gate") in TEST_GATES and isinstance(cmd, (list, tuple)) \
-                    and "{test}" in cmd:
+                    and ("{test}" in cmd or getattr(cmd, "one", False)):
                 return copy.copy(cmd) if isinstance(cmd, list) else list(cmd)
     return None
 
@@ -546,7 +548,8 @@ class Order(object):
     def lines_moved(self, f):
         """-> how the proved file `f` of a declared suite, whose tests are
         not read one by one, stands beside its bytes as it was shown red: ""
-        as it was, else as `lines_since` says, UNREAD when those bytes are
+        as it was, else as `lines_since` says, with any line put in UNNAMED
+        for a suite that is only a command, UNREAD when those bytes are
         not kept (`wrote` has them for a run picked up, `undone.written`)."""
         sha, now = suitegates.held(self).get(f), self._sha_now(f)
         if now == sha or now is None:
@@ -559,7 +562,10 @@ class Order(object):
                 return UNREAD
         if _sha(was) != sha:
             return UNREAD
-        return lines_since(was, (self.start.place / f).read_bytes())
+        how = lines_since(was, (self.start.place / f).read_bytes())
+        suite = suitegates.of_file(self.cmd, f)[0]
+        return UNNAMED if how in (ADDED, PUT_IN) and suite and suite.by_exit \
+            else how
 
     def not_counted(self):
         """-> the proved files of a declared suite that hold other lines than
@@ -567,7 +573,7 @@ class Order(object):
         if not suitegates.of(self.cmd):
             return []
         return sorted(t for t, how in self.stands()
-                      if how in (CHANGED, PUT_IN, UNREAD))
+                      if how in NOT_COUNTED)
 
     def stands(self):
         """-> [(proved test id, or its file, how it moved)] for each test of
@@ -620,7 +626,7 @@ class Order(object):
             return [(t, FILE_GONE) for t in sorted(ids or [f])]
         if suitegates.of(self.cmd):
             how = self.lines_moved(f)
-            return [(f, how)] if how in (CHANGED, PUT_IN, UNREAD) else []
+            return [(f, how)] if how in NOT_COUNTED else []
         try:
             source = source_of(path.read_bytes())
             ast.parse(source)

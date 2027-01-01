@@ -1189,9 +1189,11 @@ def suite_left(fenced, before, tests, kept):
             restore(fenced, before, entry, NOT_GREEN + (
                 why or "the suite " + suite.name + " does not run it"))
             continue
-        got = suitegates.one(suite, rel, before.place, suitegates.given_to(
-            cmd, suite, tests.timeout, False)).outcome
-        if got.state != suites.GREEN:
+        # one that is only a command is all of it at each start
+        got = None if suite.by_exit else suitegates.one(
+            suite, rel, before.place, suitegates.given_to(
+                cmd, suite, tests.timeout, False)).outcome
+        if got is not None and got.state != suites.GREEN:
             restore(fenced, before, entry,
                     NOT_GREEN + testlog.hidden(suitegates.named_in(rel, got)))
             continue

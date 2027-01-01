@@ -1557,13 +1557,14 @@ def by_hand(passes, proof, start="", gone=(), idle=()):
     red = [t["test"] for t in (g or {}).get("tests") or []
            if t.get("before") == "red"] if g and g["ok"] else []
     red = [t for t in red if t.split("::")[0].replace("\\", "/") not in gone]
-    replayed = red and "{test}" in g["command"]
+    ran = dict((t["test"], t.get("run")) for t in (g or {}).get("tests") or [])
+    replayed = red and ("{test}" in g["command"] or all(map(ran.get, red)))
     if replayed and proof.get("seen"):
         cmd = g["command"].replace(" --reporter=junit", "")
-        ran = dict((t["test"], t.get("run")) for t in g["tests"])
         return ["- red before the code, as the run saw it, and green now, as"
                 " the red-first gate on " + step + " ran them:"] \
-            + ["    " + (ran[t] or shown(cmd, t)) for t in red] \
+            + ["    " + c for c in dict.fromkeys(
+                ran[t] or shown(cmd, t) for t in red)] \
             + ["- a checkout of the start needs the project's packages put in"
                " it before the same command shows them red there"]
     if replayed:

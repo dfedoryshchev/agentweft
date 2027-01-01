@@ -359,12 +359,30 @@ def test_doctor_only_asked_to_look_starts_no_python_a_suite_has_on_a_share(
     assert asked == []
 
 
-def a_project(place, monkeypatch, start, folder="web"):
+@ON_WINDOWS
+@on_a_share
+@pytest.mark.parametrize("words", [
+    ["/run.exe"], ["/python.exe", "-m", "pytest"]])
+def test_doctor_only_asked_to_look_asks_no_host_the_program_of_a_command_is_on(
+        tmp_path, monkeypatch, asked, root, words):
+    program = root + words[0]
+    a_project(tmp_path, monkeypatch, [program, *words[1:]], key="run")
+    monkeypatch.setattr(doctor, "pytest_version", lambda exe, *a: pytest.fail(
+        "started " + exe))
+    lines, _ = doctor.checked(["agentweft", "doctor"])
+    assert [(l.what, l.detail) for l in lines if root in l.detail] == [
+        ("suite unit", program + " is on a network share: a run starts it,"
+         " doctor does not look for it")]
+    assert asked == []
+
+
+def a_project(place, monkeypatch, start, folder="web", key="start"):
     """the place doctor is started in, which declares a suite in `folder`."""
     (place / "web").mkdir()
     (place / "orchestrate").mkdir()
     (place / "orchestrate" / "project.yml").write_text(json.dumps({
         "project": {"name": "shop"}, "tests": [{
-            "name": "unit", "runner": "vitest", "in": folder,
-            "files": ["web/*.test.ts"], "start": start}]}), encoding="utf-8")
+            "name": "unit", "in": folder, "files": ["web/*.test.ts"],
+            key: start, **({"runner": "vitest"} if key == "start" else {})}]}),
+        encoding="utf-8")
     monkeypatch.chdir(place)

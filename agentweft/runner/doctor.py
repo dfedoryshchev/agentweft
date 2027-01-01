@@ -642,7 +642,8 @@ def away_line(suite, place):
     for any other, judged on its words before anything of it is looked up."""
     from agentweft.guardrails.shellwrite import other_share
 
-    away = [w for w in suite.start[:2] if other_share(w, place)]
+    away = [w for w in suite.start[:2] or suite.words[:1]
+            if other_share(w, place)]
     return Line(WARN, "suite " + suite.name, away[0] + " is on a network"
                 " share: a run starts it, doctor does not look for it") \
         if away else None
@@ -658,9 +659,14 @@ def suite_line(suite, place, run):
         return away
     at = suite.at(place)
     whole = suitegates.typed(suite) + suitegates.inside(suite)
-    missing = not_there(suite.start, at)
+    # a word after the program of a command may be a folder or a project
+    missing = not_there(suite.start or suite.words[:1], at)
     if missing:
         return Line(FAIL, what, missing)
+    if suite.by_exit:
+        return Line(OK, what, "the program of its command is there. a run"
+                    " starts only once the command ends in exit 0, which"
+                    " doctor does not run: " + whole)
     if suite.control is None:
         return Line(WARN, what, "its runner is there. it names no control:, so"
                     " nothing shows before a run's first step that the runner"

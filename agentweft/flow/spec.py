@@ -732,7 +732,9 @@ def own_gate(step):
     `{test}`."""
     return any(g.get("gate") == "red-first"
                and isinstance(g.get("command"), (list, tuple))
-               and "{test}" in g["command"] for g in gates_of(step))
+               and ("{test}" in g["command"]
+                    or getattr(g["command"], "one", False))
+               for g in gates_of(step))
 
 
 def own_steps(raw):

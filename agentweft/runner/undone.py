@@ -66,6 +66,8 @@ HOW = {
     redorder.CHANGED: ("has other code of its own", SHOWS_NOTHING),
     redorder.PUT_IN: ("took lines that are no whole new test", "whether the"
                       " proved one still asks what it asked is not known"),
+    redorder.UNNAMED: ("took lines since", "its red was read by an exit, which"
+                       " does not say which test failed"),
     redorder.SHOWN: (
         "has other code of its own", "the red-first gate showed that code red"
         " on an assertion without the change and green with it, and the proof"
