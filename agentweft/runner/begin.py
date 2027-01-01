@@ -1383,12 +1383,10 @@ def set_up(unrecorded):
         print(run.project.said())
     if run.suites:
         print(suites.said(run.suites, run.start))
-        none = suites.unmatched(run.suites, [
-            run.start.from_place(rel) for rel in run.start.tests]) \
-            if run.start is not None and run.start.hashed else []
+        none = suites.unnamed(run.suites, run.start) \
+            if run.start is not None and run.start.hashed else ""
         if none:
-            print("no test file of the place is named by files: "
-                  + ", ".join(none))
+            print(none)
     if held:
         record.data["caps"] = held
     if made:

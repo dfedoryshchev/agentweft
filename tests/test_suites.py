@@ -139,12 +139,10 @@ def test_a_command_keeps_its_suite_through_a_copy():
 
 
 BAD = [
-    ({"tests": None}, "tests: should be a list with one suite in it"),
-    ({"tests": {}}, "tests: should be a list with one suite in it"),
-    ({"tests": []}, "tests: should be a list with one suite in it"),
+    ({"tests": None}, "tests: should be a list with a suite or more in it"),
+    ({"tests": {}}, "tests: should be a list with a suite or more in it"),
+    ({"tests": []}, "tests: should be a list with a suite or more in it"),
     ({"tests": ["vitest"]}, "tests: suite 1 should be a mapping"),
-    ({"tests": [ONE, dict(ONE, name="e2e")]},
-     "tests: 2 suites are named, and a run reads one: unit, e2e"),
 ]
 
 

@@ -1,17 +1,22 @@
-"""the test suite a project declares, `tests:` in its project file.
+"""the test suites a project declares, `tests:` in its project file.
 
     tests:
       - name: unit
+        in: web
         runner: vitest
-        files: ["src/**/*.test.ts", "src/**/*.test.tsx"]
+        files: ["web/src/**/*.test.ts", "web/src/**/*.test.tsx"]
         start: [node, node_modules/vitest/vitest.mjs]
 
 the project says how its runner starts, and the runner's adapter (ADAPTERS)
 adds the words that run one file, the whole suite or a results file. `apply`
 gives each gate of a flow written for pytest that command in place of its own,
-once, as the run starts. the command is a list like any other that carries its
-suite, so whatever reads it from the flow has both. with no `tests:` the flow
+once, as the run starts. the command is a list like any other that carries the
+suites, so whatever reads it from the flow has both. with no `tests:` the flow
 is handed back as it is.
+
+a suite lives in one folder, `in:`, where its runner starts, and every path
+in the file is from the top of the place. a test file is of the one suite
+whose `files:` name it. `guarding` says which suites guard a file.
 
 `outcome` reads what one test file did from the results file the runner wrote,
 for the gates (`suitegates.py`).
@@ -30,7 +35,9 @@ from . import starttests, testlog, testread
 TEST, RESULTS = "{test}", "{results}"
 MARKS = (TEST, RESULTS, "{file}")
 KNOWN = ("name", "runner", "files", "start", "args", "suite_args", "control",
-         "timeout", "suite_timeout", "replay")
+         "timeout", "suite_timeout", "replay", "in", "guards", "when", "label")
+STEP, END = "step", "end"
+READ_AS = "*, **, ?, [ab] and {a,b}"
 OFF = "off"
 EXAMPLE = "[node, node_modules/vitest/vitest.mjs]"
 # each of these is a .cmd file on Windows: its bare name does not start there,
@@ -124,13 +131,33 @@ class Suite(object):
     def __init__(self, said):
         self.name = said["name"]
         self.runner = said["runner"]
-        self.files = list(said["files"])
+        # the folder its runner starts in, from the place, "" for the top
+        self.folder = _folder(said.get("in") or "")
+        self.files = [_slashed(g) for g in said["files"]]
+        self.guards = [_slashed(g) for g in said.get("guards") or []]
+        self.when = said.get("when") or STEP
+        self.label = said.get("label") or ""
         self.start = list(said["start"])
         self.args = list(said.get("args") or [])
         self.suite_args = list(said.get("suite_args") or [])
-        self.control = said.get("control")
+        self.control = _slashed(said["control"]) if said.get("control") \
+            else None
         self.timeout = said.get("timeout")
         self.suite_timeout = said.get("suite_timeout")
+
+    def at(self, place):
+        """-> the folder of `place` its runner starts in."""
+        return Path(place) / self.folder
+
+    def named(self, file):
+        """-> `file`, a path from the place, as its runner's folder has it."""
+        return posixpath.relpath(file, self.folder) if self.folder else file
+
+    def starts(self):
+        """-> [(what is run, the Command)] for each way it is started, TEST
+        where a file goes."""
+        return [("one file", self.command(True)),
+                ("every file", self.command(False))]
 
     def command(self, one, results=False):
         """-> the Command for one file, or with `one` False for every file;
@@ -143,13 +170,17 @@ class Suite(object):
 
 
 class Command(list):
-    """a gate's command that carries the Suite it runs. `ceiling` is whether
-    the gate's timeout is the project's and not the flow's."""
+    """a gate's command that carries the suites it runs: its words are those
+    of the first, `suite`, and `suites` is every one. `ceiling` is whether the
+    gate's timeout is the project's and not the flow's, and `given` the one
+    the flow gives it."""
 
     def __init__(self, words=(), suite=None):
         super().__init__(words)
         self.suite = suite
+        self.suites = [suite]
         self.ceiling = False
+        self.given = None
 
 
 def declared(held):
@@ -162,7 +193,7 @@ def declared(held):
 
 def apply(fm, held):
     """-> `fm` with each command that starts pytest on a gate that runs one
-    test or a suite made the declared suite's, `fm` itself when none is
+    test or a suite made the declared suites', `fm` itself when none is
     declared. what the flow narrowed or added on its own pytest command goes
     with it: those are pytest's words. any other command stays the flow's."""
     found = declared(held)
@@ -179,6 +210,8 @@ def apply(fm, held):
                 one = TEST in was
                 gate["command"] = suite.command(
                     one, any(RESULTS in str(w) for w in was))
+                gate["command"].suites = found
+                gate["command"].given = gate.get("timeout")
                 seconds = suite.timeout if one else suite.suite_timeout
                 if seconds:
                     gate["timeout"] = seconds
@@ -186,12 +219,50 @@ def apply(fm, held):
             cold = gate.get("cold")
             if isinstance(cold, dict) and _pytests(cold.get("command")):
                 cold["command"] = suite.command(TEST in cold["command"])
+                cold["command"].suites = found
+                cold["command"].given = getattr(gate["command"], "given", None)
     return type(fm)(raw, off=fm.off)
 
 
 def _pytests(cmd):
     return isinstance(cmd, (list, tuple)) and not isinstance(cmd, Command) \
         and starttests.pytest_at(cmd) is not None
+
+
+def declares(suite, rel):
+    """-> the line of the project file that says `suite` guards the file
+    `rel`: it lies in the suite's folder, `guards:` names it, or `files:` do.
+    a suite with no `in:` lives at the top, so it guards every file."""
+    rel = _rel(rel)
+    if not suite.folder or _key(rel).startswith(_key(suite.folder) + "/"):
+        via = "in: " + (suite.folder or "the top")
+    else:
+        via = next((key + ": " + g for key, globs in (
+            ("guards", suite.guards), ("files", suite.files))
+            for g in globs if _matches([g], rel)), "")
+    return [{"by": "declared", "via": via}] if via else []
+
+
+# who may say that a suite guards a file, each asked as `declares` is. the
+# first with a word on it answers, so what the project declares stands
+SOURCES = (declares,)
+
+
+def guarding(found, rel, sources=SOURCES):
+    """-> [(Suite, [{"by": who says so, "via": what it goes by}])] for each
+    suite of `found` that guards a change of `rel`, a path from the place."""
+    out = []
+    for s in found:
+        why = next((w for w in (ask(s, rel) for ask in sources) if w), [])
+        out += [(s, why)] if why else []
+    return out
+
+
+def line(suite, why=""):
+    """-> how a suite is called where they are listed, with `why` on it."""
+    return suite.name + (" (" + suite.label + ")" if suite.label else "") \
+        + " on " + suite.runner + (" in " + suite.folder if suite.folder
+                                   else "") + (", " + why if why else "")
 
 
 def said(found, start=None):
@@ -201,7 +272,7 @@ def said(found, start=None):
         return ""
     beside = starttests.modules(start) \
         if start is not None and start.hashed else []
-    return "; ".join("tests: " + s.name + " on " + s.runner for s in found) \
+    return "tests: " + "; ".join(line(s) for s in found) \
         + "." + (" the " + str(len(beside)) + " python test file"
                  + ("" if len(beside) == 1 else "s") + " beside it ("
                  + _first(beside) + (") is" if len(beside) == 1 else ") are")
@@ -209,27 +280,49 @@ def said(found, start=None):
 
 
 def told(found):
-    """-> what every step is told of the declared suite, "" for none."""
+    """-> what every step is told of the declared suites, "" for none."""
     if not found:
         return ""
     s = found[0]
-    return ("\n\nTHIS PROJECT'S TESTS: " + s.runner + ". a test file matches "
-            + ", ".join(s.files) + ". one file runs with `"
-            + subprocess.list2cmdline(s.start) + " "
+    if len(found) == 1:
+        return ("\n\nTHIS PROJECT'S TESTS: " + s.runner + ". " + _one_runs(s)
+                + ON_LINE + (IN_PLACE if s.folder else "") + ". " + AS_PYTEST
+                + "this runner. " + _unloaded(s) + "\n" + SNAPSHOTS)
+    return ("\n\nTHIS PROJECT'S TESTS: " + str(len(found)) + " suites, and a"
+            " test file is of the one whose files it matches.\n"
+            + "".join("- " + s.name + (" (" + s.label + ")" if s.label else "")
+                      + ", on " + s.runner + ": " + _one_runs(s) + _unloaded(s)
+                      + "\n" for s in found)
+            + ON_LINE + IN_PLACE + ". " + AS_PYTEST
+            + "the runner of that suite.\n" + SNAPSHOTS)
+
+
+ON_LINE = "on the TEST line name the file alone"
+IN_PLACE = ", by its path from the top of the project"
+AS_PYTEST = "where the words above say pytest, a parametrize case or" \
+    " `file::name`, do the same thing in "
+SNAPSHOTS = "do not test new behaviour by a snapshot: the first run stores" \
+    " what the code gives as it is.\n"
+
+
+def _one_runs(s):
+    return ("a test file matches " + ", ".join(s.files) + ". one file runs "
+            + ("in the folder " + s.folder + " " if s.folder else "")
+            + "with `" + subprocess.list2cmdline(s.start) + " "
             + " ".join("<file>" if w == TEST else w
                        for w in ADAPTERS[s.runner].one)
             + (" " + subprocess.list2cmdline(s.args) if s.args else "")
-            + "`. on the TEST line name the file alone. where the words above"
-            " say pytest, a parametrize case or `file::name`, do the same"
-            " thing in this runner. a file that imports a module not written"
-            " yet does not load, and here that is " + (
-                "red when the change adds the module and leaves the test file"
-                " as it is: later cases go in a file of their own.\n"
-                if s.control else "no proof of anything: import the module"
-                " inside the test (`await import(...)`), so that the file"
-                " loads and the test fails.\n")
-            + "do not test new behaviour by a snapshot: the first run stores"
-            " what the code gives as it is.\n")
+            + "`. ")
+
+
+def _unloaded(s):
+    return "a file that imports a module not written yet does not load, and" \
+        " here that is " + (
+            "red when the change adds the module and leaves the test file as"
+            " it is: later cases go in a file of their own."
+            if s.control else "no proof of anything: import the module inside"
+            " the test (`await import(...)`), so that the file loads and the"
+            " test fails.")
 
 
 def unmatched(found, paths):
@@ -243,6 +336,16 @@ def unmatched(found, paths):
                                         for p in paths):
             out.extend(s.files)
     return out
+
+
+def unnamed(found, start):
+    """-> what the start of a run and `agentweft doctor` say of the suites
+    whose `files:` name no test file `start` holds, "" for none."""
+    none = unmatched(found, [start.from_place(rel) for rel in start.tests])
+    return "" if not none else (
+        "no test file of the place is named by files: " + ", ".join(none)
+        + (". a glob is from the top of the place, not from in:"
+           if any(s.folder for s in found) else ""))
 
 
 def outcome(suite, file, exit, results, console=""):
@@ -270,7 +373,7 @@ def outcome(suite, file, exit, results, console=""):
     `results` has to be a path of this run's own: a file an earlier run left
     there reads like any other."""
     ended = "exit " + str(exit)
-    root, broke = _read(exit, results, console)
+    root, broke = _read(exit, results, console, suite.folder)
     if broke is not None:
         return broke
     file = _rel(file)
@@ -325,7 +428,7 @@ def whole(suite, exit, results, console="", files=(), left=None, loose=(),
     STRAY for an exit no test accounts for. GREEN needs a test that ran and
     the exit 0."""
     ended = "exit " + str(exit)
-    root, broke = _read(exit, results, console)
+    root, broke = _read(exit, results, console, suite.folder)
     if broke is not None:
         return broke
     red, unread, threw, ran, skipped, n = [], [], [], 0, 0, 0
@@ -404,9 +507,10 @@ def whole(suite, exit, results, console="", files=(), left=None, loose=(),
                    " passed: " + (_first(threw) or _outside(root, "")))
 
 
-def _read(exit, results, console):
+def _read(exit, results, console, folder=""):
     """-> (the root of the results file, None), or (None, BROKE and why)
-    when nothing readable says what ran."""
+    when nothing readable says what ran. a runner started in `folder` names
+    its files from there, and they are given from the top of the place."""
     ended = "exit " + str(exit)
     if exit is None:
         return None, Outcome(BROKE, "the run did not end by itself, so its"
@@ -421,7 +525,26 @@ def _read(exit, results, console):
         return None, Outcome(BROKE, ended + ", but the results file holds a"
                              " failure: the two are not of one run, or"
                              " something changed the exit")
+    if folder:
+        _from_top(root, folder)
     return root, None
+
+
+def _from_top(root, folder):
+    def up(file):
+        return _rel(posixpath.join(folder, _rel(file)))
+
+    for part in root.iter("testsuite"):
+        if part.get("name") and part.get("name") != STRAYS:
+            part.set("name", up(part.get("name")))
+        for c in part.findall("testcase"):
+            file = c.get("classname")
+            if not file or file == STRAYS:
+                continue
+            # a file that did not load is a case by the file's own name
+            if _rel(c.get("name") or "") == _rel(file):
+                c.set("name", up(file))
+            c.set("classname", up(file))
 
 
 def _by_file(root):
@@ -501,7 +624,8 @@ def configs(found, place):
     """-> whether a path is a config or a setup file of the declared suites'
     runner, None for no suite."""
     return (lambda path: bool(CONFIG.search(_rel(path)))
-            or is_setup(path, place)) if found else None
+            or any(is_setup(path, s.at(place)) for s in found)) \
+        if found else None
 
 
 def is_setup(path, place):
@@ -587,8 +711,16 @@ def _junit(path):
     return root, ""
 
 
+def _slashed(path):
+    return path.replace("\\", "/")
+
+
+def _folder(said):
+    return _slashed(said).removesuffix("/")
+
+
 def _rel(path):
-    return posixpath.normpath(path.replace("\\", "/"))
+    return posixpath.normpath(_slashed(path))
 
 
 def _key(path):
@@ -698,6 +830,11 @@ def _glob(pattern):
         return None
 
 
+def _matches(globs, rel):
+    """whether one of `globs` names `rel`; one not read here names none."""
+    return any(r is not None and r.match(rel) for r in map(_glob, globs))
+
+
 def any_name(pattern):
     """whether the last part of the glob `pattern` takes a file of any name,
     as `*.ts` does and `*.check.ts` does not, so that a match says nothing of
@@ -712,6 +849,11 @@ def _no_tests(pattern):
     for product code and not for a test (`snapshot.is_test`)."""
     from .snapshot import is_test
 
+    return [p for p in _filled(pattern) if not is_test(p)]
+
+
+def _filled(pattern):
+    """-> a path for each way to fill the glob `pattern` in."""
     found = [pattern]
     while any("{" in p and re.search(r"\{[^{}]*\}", p) for p in found):
         found = [p[:m.start()] + w + p[m.end():] if m else p
@@ -724,37 +866,90 @@ def _no_tests(pattern):
         p = re.sub(r"\[[!^]?([^\]])[^\]]*\]", r"\1", p)
         # any extension: a runner of js tests takes no other
         p = re.sub(r"\.\*+$", ".ts", p)
-        p = re.sub(r"\*+|\?", "a", p.replace("**/", "a/"))
-        out += [] if is_test(p) else [p]
+        out.append(re.sub(r"\*+|\?", "a", p.replace("**/", "a/")))
     return out
 
 
 def check(block):
     """-> the complaints on a `tests:` block, in its own order."""
     if not isinstance(block, list) or not block:
-        return ["should be a list with one suite in it"]
-    if len(block) > 1:
-        return [str(len(block)) + " suites are named, and a run reads one: "
-                + ", ".join(str(s.get("name") if isinstance(s, dict) else s)
-                            for s in block)]
-    if not isinstance(block[0], dict):
-        return ["suite 1 should be a mapping"]
+        return ["should be a list with a suite or more in it"]
+    bad, many = [], len(block) > 1
+    for n, said in enumerate(block, 1):
+        if not isinstance(said, dict):
+            bad.append("suite " + str(n) + " should be a mapping")
+            continue
+        of = said["name"] + ": " if _line(said.get("name")) else \
+            "suite " + str(n) + ": " if many else ""
+        bad.extend(of + b for b in _entry(said, many))
+    if bad:
+        return bad
+    names = [s["name"] for s in block]
+    bad = [str(names.count(name)) + " suites are named " + name
+           + ". give each a name: of its own" for name in dict.fromkeys(names)
+           if names.count(name) > 1]
+    if bad:
+        return bad
+    found = [Suite(s) for s in block]
+    for i, one in enumerate(found):
+        for other in found[i + 1:]:
+            file = next((f for g in one.files + other.files
+                         for f in _filled(g) if _matches(one.files, f)
+                         and _matches(other.files, f)), "")
+            if file:
+                bad.append(both(one, other, file))
+    return bad
+
+
+def both(one, other, file):
+    """-> the complaint on a test file two suites name."""
+    return one.name + " and " + other.name + " both name " + file \
+        + " under files:, and a test file is of one suite. narrow the files:" \
+        " of one of them"
+
+
+def _entry(said, many):
+    """-> the complaints on one suite, `many` whether another is beside it."""
     bad = []
-    said = block[0]
     _name(bad, said)
     _runner(bad, said)
+    if said.get("in") is not None and (
+            not isinstance(said["in"], str)
+            or _out_of_place(_folder(said["in"]))):
+        bad.append("in: " + str(said["in"]) + " should be a folder by its path"
+                   " from the top of the place, or left out for the top"
+                   " itself")
     if said.get("files") is None:
         bad.append("needs files, the globs its test files match")
     elif _words(bad, "files", said["files"], "names no file"):
+        globs = [_slashed(g) for g in said["files"]]
         bad.extend("files: " + g + " should be a glob from the top of the"
-                   " place" for g in said["files"] if _out_of_place(g))
+                   " place" for g in globs if _out_of_place(g))
         bad.extend("files: " + g + " also names files that are product code"
                    " here, as " + p + " would be, so a tests step would fail"
                    " for writing one. a test file's name ends in .test.ts or"
                    " .spec.ts (or .js, .tsx and so on), or a folder over it"
                    " is test, tests or __tests__"
-                   for g in said["files"] if not _out_of_place(g)
+                   for g in globs if not _out_of_place(g)
                    for p in _no_tests(g)[:1])
+        bad.extend("files: " + g + " is not read here, so which suite a test"
+                   " file is of could not be told. write it with " + READ_AS
+                   for g in globs if many and _glob(g) is None)
+    if said.get("guards") is not None and _words(
+            bad, "guards", said["guards"], "names no file"):
+        for g in map(_slashed, said["guards"]):
+            if _out_of_place(g):
+                bad.append("guards: " + g + " should be a glob from the top of"
+                           " the place")
+            elif _glob(g) is None:
+                bad.append("guards: " + g + " is not read here. write it with "
+                           + READ_AS)
+    if said.get("when") is not None and said["when"] not in (STEP, END):
+        bad.append("when: should be step (after each step that changes code,"
+                   " as when it is left out) or end (once, before the run"
+                   " ends), not " + str(said["when"]))
+    if said.get("label") is not None and not _line(said["label"]):
+        bad.append("label should be one line of text")
     if said.get("start") is None:
         bad.append("needs start, the words that start the runner, as in "
                    + EXAMPLE)
@@ -765,7 +960,7 @@ def check(block):
             _options(bad, key, said[key], said.get("runner"))
     if said.get("control") is not None and (
             not isinstance(said["control"], str)
-            or _out_of_place(said["control"])):
+            or _out_of_place(_slashed(said["control"]))):
         bad.append("control: " + str(said["control"]) + " should be a file by"
                    " its path from the top of the place")
     for key in ("timeout", "suite_timeout"):
@@ -778,9 +973,7 @@ def check(block):
             and said["replay"] != OFF:
         bad.append("replay: only off is there")
     bad.extend("unknown key " + str(k) for k in said if k not in KNOWN)
-    name = said.get("name")
-    of = name + ": " if _line(name) else ""
-    return [of + b for b in bad]
+    return bad
 
 
 def _line(value):

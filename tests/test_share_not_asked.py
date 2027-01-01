@@ -5,6 +5,7 @@ path outside the place is, with no call that names the host."""
 import builtins
 import glob
 import io
+import json
 import os
 import sys
 from types import SimpleNamespace
@@ -326,3 +327,44 @@ def test_doctor_only_asked_to_look_asks_no_host_a_suite_starts_from(
             + " is on a network share: a run starts it, doctor does not look"
             " for it")
     assert asked == []
+
+
+@ON_WINDOWS
+@on_a_share
+@pytest.mark.parametrize("folder, there", [
+    ("web", [("ok", "project"), ("warn", "suite unit"),
+             ("warn", "suite unit")]),
+    ("wb", [("FAIL", "project"), ("warn", "suite unit")])])
+def test_doctor_judges_the_share_before_it_looks_for_the_folder_or_the_globs(
+        tmp_path, monkeypatch, asked, root, folder, there):
+    a_project(tmp_path, monkeypatch, [root + "/node.exe", "x.mjs"], folder)
+    lines = doctor.suite_lines(None, None)
+    assert [(l.level, l.what) for l in lines] == there
+    assert lines[1].detail == root + "/node.exe is on a network share: a run" \
+        " starts it, doctor does not look for it"
+    assert "no test file of the place is named by files: web/*.test.ts" \
+        in lines[-1].detail or folder == "wb"
+    assert asked == []
+
+
+@ON_WINDOWS
+@on_a_share
+def test_doctor_only_asked_to_look_starts_no_python_a_suite_has_on_a_share(
+        tmp_path, monkeypatch, asked, root):
+    a_project(tmp_path, monkeypatch, [root + "/python.exe", "-m", "pytest"])
+    monkeypatch.setattr(doctor, "pytest_version", lambda exe, *a: pytest.fail(
+        "started " + exe))
+    lines, _ = doctor.checked(["agentweft", "doctor"])
+    assert [l.what for l in lines if root in l.detail] == ["suite unit"]
+    assert asked == []
+
+
+def a_project(place, monkeypatch, start, folder="web"):
+    """the place doctor is started in, which declares a suite in `folder`."""
+    (place / "web").mkdir()
+    (place / "orchestrate").mkdir()
+    (place / "orchestrate" / "project.yml").write_text(json.dumps({
+        "project": {"name": "shop"}, "tests": [{
+            "name": "unit", "runner": "vitest", "in": folder,
+            "files": ["web/*.test.ts"], "start": start}]}), encoding="utf-8")
+    monkeypatch.chdir(place)

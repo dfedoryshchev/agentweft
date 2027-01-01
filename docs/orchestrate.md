@@ -413,8 +413,47 @@ there, and so is one with which a green run says less than that every test passe
 without `timeout:` or `suite_timeout:` the flow's own stands. `start:` names
 the runner itself: `npx` is a `.cmd` file on Windows and is refused. `files:` names
 test files alone: a glob that also matches what a run takes for product code, as
-`src/**/*.unit.ts` does, is refused. tests in a folder of their own `package.json`
-are run with `--workdir <that folder>`.
+`src/**/*.unit.ts` does, is refused.
+
+a project with several suites names each of them:
+
+    tests:
+      - name: web-unit
+        in: web                             # the folder it lives in and starts in
+        runner: vitest
+        files: ["web/src/**/*.test.ts"]
+        start: [node, node_modules/vitest/vitest.mjs]
+        control: web/src/util/format.test.ts
+      - name: admin-unit
+        in: admin
+        label: unit                         # any word of yours, for the head
+        guards: ["shared/**"]               # what it guards beside its folder
+        when: step
+        runner: vitest
+        files: ["admin/src/**/*.test.ts"]
+        start: [node, node_modules/vitest/vitest.mjs]
+        control: admin/src/old.test.ts
+
+every path in the block is from the top of the place, `in:` included, with either
+slash; `start:` alone is read from the folder. a suite with no `in:` lives at the
+top. each test file is of one suite, by `files:`: one that two of them name is
+refused, as the file is read where the globs show it and as the run starts where a
+file does. a test on a `TEST:` line that no suite names is sent back. every suite
+has its own control, times and commands, and all of them are run as the run starts
+and by each command gate, in the order they are written; the first that is not green
+ends it. one that holds no test file yet is said and not started.
+
+a helper or a config that moves after a test was shown red has that red shown again,
+or not counted once the code is there. with several suites that is asked of each
+suite's own: one that only another suite guards counts where the test, or a helper it
+may read, names it.
+
+`guards:` and `when:` (`step`, as when it is left out, or `end`) are read and
+checked, and change nothing yet: every suite is run at each command gate. a
+`guards:` glob that matches no file, and an `in:` that is no folder there, refuse
+the run before any step. `agentweft doctor` says the same of both, looks at the runner
+and the control of each suite in its own folder, and names the `files:` that name no
+test file of the place.
 
 every step is told the runner, what a test file is called (`files:`) and to
 name the file alone on its `TEST:` line, and the head of the handoff says which
@@ -422,7 +461,7 @@ suite it was. a run whose `files:` name no test file yet says so as it starts
 and goes on. the acceptance checks are written for pytest, so they make no call
 and say why.
 
-one suite, and vitest is the only runner there is. a project on pytest needs no
+vitest is the only runner there is. a project on pytest needs no
 `tests:`. python tests beside a declared suite are not run again after a change:
 the project never said it has a pytest, so none is started, and the head says how
 many there are.

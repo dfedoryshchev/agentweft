@@ -556,11 +556,13 @@ def provider_lines(names):
 
 
 def commands_of(gate):
-    """-> every command list a gate's options hold (`command`, and a
-    `cold:` block's)."""
+    """-> every command list a gate's options hold (`command`, each declared
+    suite's on it, and a `cold:` block's)."""
     if not isinstance(gate, dict):
         return []
     out = [gate.get("command")]
+    for suite in getattr(out[0], "suites", [])[1:]:
+        out.extend(argv for _, argv in suite.starts())
     if isinstance(gate.get("cold"), dict):
         out.append(gate["cold"].get("command"))
     return [c for c in out if isinstance(c, list) and c
@@ -609,7 +611,7 @@ def suite_lines(held, place):
     named the project: `place` or `held` is not None."""
     import yaml
 
-    from agentweft.guardrails import suites
+    from agentweft.guardrails import snapshot, suitegates, suites
     from agentweft.orchestrate import project
 
     asked = held is not None or place is not None
@@ -618,24 +620,45 @@ def suite_lines(held, place):
         found = suites.declared(held)
     except (ValueError, yaml.YAMLError) as e:
         return [Line(FAIL, "project", str(e))]
-    return ([Line(OK, "project", str(held.path) + ": " + (
-        suites.said(found) or "no tests:, so the gates start pytest"))]
-        if held.named or found else []) + [
-            suite_line(s, Path(place or "."), asked) for s in found]
+    away = [] if asked else [l for l in (
+        away_line(s, Path(".")) for s in found) if l]
+    wrong = suitegates.unplaced(found, Path(place or ".")) if found else ""
+    if wrong:
+        return [Line(FAIL, "project", str(held.path) + ": tests: " + wrong)] \
+            + away
+    out = [Line(OK, "project", str(held.path) + ": " + (
+        suites.said(found) or "no tests:, so the gates start pytest"))] \
+        if held.named or found else []
+    start = snapshot.take(Path(place or ".")) if found else None
+    for s in found:
+        out.append(suite_line(s, Path(place or "."), asked))
+        none = suites.unnamed([s], start)
+        out += [Line(WARN, "suite " + s.name, none)] if none else []
+    return out
+
+
+def away_line(suite, place):
+    """-> the Line on a suite that starts from a share `place` is not on, None
+    for any other, judged on its words before anything of it is looked up."""
+    from agentweft.guardrails.shellwrite import other_share
+
+    away = [w for w in suite.start[:2] if other_share(w, place)]
+    return Line(WARN, "suite " + suite.name, away[0] + " is on a network"
+                " share: a run starts it, doctor does not look for it") \
+        if away else None
 
 
 def suite_line(suite, place, run):
     """-> the Line on one declared suite: whether its runner is there and,
     with `run`, whether its control test is green."""
     from agentweft.guardrails import suitegates, suites, testlog
-    from agentweft.guardrails.shellwrite import other_share
 
-    what, whole = "suite " + suite.name, suitegates.typed(suite)
-    away = [w for w in suite.start[:2] if other_share(w, place)]
+    what, away = "suite " + suite.name, away_line(suite, place)
     if away and not run:
-        return Line(WARN, what, away[0] + " is on a network share: a run"
-                    " starts it, doctor does not look for it")
-    missing = not_there(suite.start, place)
+        return away
+    at = suite.at(place)
+    whole = suitegates.typed(suite) + suitegates.inside(suite)
+    missing = not_there(suite.start, at)
     if missing:
         return Line(FAIL, what, missing)
     if suite.control is None:
@@ -655,7 +678,7 @@ def suite_line(suite, place, run):
     if ran.outcome.state != suites.GREEN:
         return Line(FAIL, what, "the control test " + testlog.hidden(
             suitegates.named_in(file, ran.outcome)) + ". make `"
-            + suitegates.typed(suite, file) + "` pass in " + str(place)
+            + suitegates.typed(suite, file) + "` pass in " + str(at)
             + ", or raise its timeout:" * ran.late)
     return Line(OK, what, "the control test " + file + " is green. a run"
                 " starts only once the whole suite is green too, which doctor"
@@ -687,18 +710,27 @@ def not_there(start, place):
 def gate_pythons(names, held=None, place=None):
     """-> `pythons_of` over the flows `names`, each first word once, each
     flow on the suite declared by `held`, or by the project file of `place`,
-    as a run is (`begin.on_suites`)."""
+    as a run is (`begin.on_suites`). one a suite has on a share is left to
+    that suite's own line (`away_line`), unless the operator named the
+    project, since doctor would start it."""
+    from agentweft.guardrails.shellwrite import other_share
+
     from .begin import on_suites
     from .config import config
 
-    out = {}
+    asked, out = held is not None or place is not None, {}
     for name in names:
         try:
             spec = on_suites(config(name), held, place)
         except Exception:
             continue
+        away = set() if asked else {
+            suite.starts()[-1][1][0] for s in spec.steps
+            for g in s.get("gates") or ()
+            for suite in getattr(g.get("command"), "suites", ())}
         for python, pytest in pythons_of(spec):
-            out[python] = out.get(python, False) or pytest
+            if python not in away or not other_share(python, "."):
+                out[python] = out.get(python, False) or pytest
     return list(out.items())
 
 

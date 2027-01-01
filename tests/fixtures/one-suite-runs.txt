@@ -1,0 +1,81 @@
+=== a control that is not green
+before any step, in <tmp>/my [web] (app): `<python> <stub> <tmp>/log.txt run src/old.test.ts --allowOnly=false --coverage.enabled=false` and then `<python> <stub> <tmp>/log.txt run --allowOnly=false --coverage.enabled=false`. this runs the project's own vitest config, setup files and tests, and whatever they reach (a database, a service, what a .env names)
+START in <tmp>/my [web] (app): <python> | <stub> | <tmp>/log.txt | run | <tmp>/my [web] (app)/src/old.test.ts | --reporter=junit | --outputFile=<results>/results.xml | --allowOnly=false | --coverage.enabled=false
+refused before any step, nothing is spent: the control test src/old.test.ts: 1 of 2 tests failed. sums > is red: AssertionError: expected 3 to be 4 // Object.is equality. make `<python> <stub> <tmp>/log.txt run src/old.test.ts --allowOnly=false --coverage.enabled=false` pass in <tmp>/my [web] (app), then start it again
+exit 1, asked none
+=== a suite that is not green
+before any step, in <tmp>/my [web] (app): `<python> <stub> <tmp>/log.txt run src/old.test.ts --allowOnly=false --coverage.enabled=false` and then `<python> <stub> <tmp>/log.txt run --allowOnly=false --coverage.enabled=false`. this runs the project's own vitest config, setup files and tests, and whatever they reach (a database, a service, what a .env names)
+START in <tmp>/my [web] (app): <python> | <stub> | <tmp>/log.txt | run | <tmp>/my [web] (app)/src/old.test.ts | --reporter=junit | --outputFile=<results>/results.xml | --allowOnly=false | --coverage.enabled=false
+the control test src/old.test.ts is green
+START in <tmp>/my [web] (app): <python> | <stub> | <tmp>/log.txt | run | --reporter=junit | --outputFile=<results>/results.xml | --allowOnly=false | --coverage.enabled=false
+refused before any step, nothing is spent: the whole suite is not green as it is: exit 1: 1 of 4 tests failed. src/broken.test.ts: sums > is red: AssertionError: expected 3 to be 4 // Object.is equality. each step would be sent back for what was there before it. make `<python> <stub> <tmp>/log.txt run --allowOnly=false --coverage.enabled=false` pass in <tmp>/my [web] (app), or take out what fails, then start it again. a failing test that is there for this very task is given with --continue HEAD while it is not committed, and with --continue <the commit before it> once it is
+exit 1, asked none
+=== a run
+before any step, in <tmp>/my [web] (app): `<python> <stub> <tmp>/log.txt run src/old.test.ts --allowOnly=false --coverage.enabled=false` and then `<python> <stub> <tmp>/log.txt run --allowOnly=false --coverage.enabled=false`. this runs the project's own vitest config, setup files and tests, and whatever they reach (a database, a service, what a .env names)
+START in <tmp>/my [web] (app): <python> | <stub> | <tmp>/log.txt | run | <tmp>/my [web] (app)/src/old.test.ts | --reporter=junit | --outputFile=<results>/results.xml | --allowOnly=false | --coverage.enabled=false
+the control test src/old.test.ts is green
+START in <tmp>/my [web] (app): <python> | <stub> | <tmp>/log.txt | run | --reporter=junit | --outputFile=<results>/results.xml | --allowOnly=false | --coverage.enabled=false
+the whole suite is green as the run starts: exit 0: 2 tests ran in 1 file, none failed
+project file: <tmp>/web.yml (--project, in place of the place's own).
+tests: unit on vitest.
+started planner.md
+started tester.md
+START in <tmp>/my [web] (app): <python> | <stub> | <tmp>/log.txt | run | <tmp>/my [web] (app)/src/a.test.ts | --reporter=junit | --outputFile=<results>/results.xml | --allowOnly=false | --coverage.enabled=false
+START in <tmp>/my [web] (app): <python> | <stub> | <tmp>/log.txt | run | <tmp>/my [web] (app)/src/old.test.ts | --reporter=junit | --outputFile=<results>/results.xml | --allowOnly=false | --coverage.enabled=false
+  PASS red-test - red, src/a.test.ts did not load: Error: Failed to resolve import "./nope.js" from "src/a.test.ts". Does the file exist?; red only if the change adds it
+started worker.md
+START in <tmp>/my [web] (app): <python> | <stub> | <tmp>/log.txt | run | --reporter=junit | --outputFile=<results>/results.xml | --allowOnly=false | --coverage.enabled=false
+START in <tmp>/my [web] (app): <python> | <stub> | <tmp>/log.txt | run | <tmp>/my [web] (app)/src/a.test.ts | --reporter=junit | --outputFile=<results>/results.xml | --allowOnly=false | --coverage.enabled=false
+  FAIL command - exit 1: src/a.test.ts did not load: Error: Failed to resolve import "./nope.js" from "src/a.test.ts". Does the file exist?
+  FAIL red-first - src/a.test.ts does not pass with the change: src/a.test.ts did not load, so no test in it ran: Error: Failed to resolve import "./nope.js" from "src/a.test.ts". Does the file exist?
+gate command failed at worker.md, sent back to worker.md
+started worker.md
+START in <tmp>/my [web] (app): <python> | <stub> | <tmp>/log.txt | run | --reporter=junit | --outputFile=<results>/results.xml | --allowOnly=false | --coverage.enabled=false
+START in <tmp>/my [web] (app): <python> | <stub> | <tmp>/log.txt | run | <tmp>/my [web] (app)/src/a.test.ts | --reporter=junit | --outputFile=<results>/results.xml | --allowOnly=false | --coverage.enabled=false
+START in <tmp>/my [web] (app): <python> | <stub> | <tmp>/log.txt | run | <tmp>/my [web] (app)/src/b.test.ts | --reporter=junit | --outputFile=<results>/results.xml | --allowOnly=false | --coverage.enabled=false
+  PASS command - exit 0: 6 tests ran in 3 files, none failed
+  PASS red-first - 1 written first and red; 1 more, not shown red (no coverage); each test is in gates.md
+sized the change: not small, unknown blast, logic: no risk map to rank the files against, so the blast radius is unknown
+started reviewer.md
+started reviewer-runs.md
+exit 0, asked planner.md, tester.md, worker.md, worker.md, reviewer.md, reviewer-runs.md
+--- told
+THIS PROJECT'S TESTS: vitest. a test file matches src/**/*.test.ts. one file runs with `<python> <stub> <tmp>/log.txt run <file>`. on the TEST line name the file alone. where the words above say pytest, a parametrize case or `file::name`, do the same thing in this runner. a file that imports a module not written yet does not load, and here that is red when the change adds the module and leaves the test file as it is: later cases go in a file of their own.
+do not test new behaviour by a snapshot: the first run stores what the code gives as it is.
+--- gates.md
+## planner.md
+no gates
+## tester.md
+PASS red-test - red, src/a.test.ts did not load: Error: Failed to resolve import "./nope.js" from "src/a.test.ts". Does the file exist?; red only if the change adds it
+## worker.md
+FAIL command - exit 1: src/a.test.ts did not load: Error: Failed to resolve import "./nope.js" from "src/a.test.ts". Does the file exist?
+FAIL red-first - src/a.test.ts does not pass with the change: src/a.test.ts did not load, so no test in it ran: Error: Failed to resolve import "./nope.js" from "src/a.test.ts". Does the file exist?
+## worker.md
+PASS command - exit 0: 6 tests ran in 3 files, none failed
+PASS red-first - 1 test file red before the code and green now: src/a.test.ts; not shown red, so not counted as coverage (this suite has no replay): src/b.test.ts
+## reviewer.md
+no gates
+## reviewer-runs.md
+no gates
+--- handoff.md
+project file: <tmp>/web.yml (--project, in place of the place's own). tests: unit on vitest.
+## tests and checks
+- planner.md: no gates
+- tester.md: PASS red-test - red, src/a.test.ts did not load: Error: Failed to resolve import "./nope.js" from "src/a.test.ts". Does the file exist?; red only if the change adds it (<python> <stub> <tmp>/log.txt run src/a.test.ts --allowOnly=false --coverage.enabled=false)
+- worker.md: FAIL command - exit 1: src/a.test.ts did not load: Error: Failed to resolve import "./nope.js" from "src/a.test.ts". Does the file exist? (<python> <stub> <tmp>/log.txt run --allowOnly=false --coverage.enabled=false)
+- worker.md: FAIL red-first - src/a.test.ts does not pass with the change: src/a.test.ts did not load, so no test in it ran: Error: Failed to resolve import "./nope.js" from "src/a.test.ts". Does the file exist? (<python> <stub> <tmp>/log.txt run {test} --reporter=junit --outputFile={results} --allowOnly=false --coverage.enabled=false)
+- worker.md: PASS command - exit 0: 6 tests ran in 3 files, none failed (<python> <stub> <tmp>/log.txt run --allowOnly=false --coverage.enabled=false)
+- worker.md: PASS red-first - 1 written first and red; 1 more, not shown red (no coverage); each test is listed below (<python> <stub> <tmp>/log.txt run {test} --reporter=junit --outputFile={results} --allowOnly=false --coverage.enabled=false)
+- reviewer.md: no gates
+- reviewer-runs.md: no gates
+- red first: shown on worker.md: 1 written first and red; 1 more, not shown red (no coverage)
+- size: not small, unknown blast, logic: no risk map to rank the files against, so the blast radius is unknown
+- test order: red before any product code: red-test on tester.md (src/a.test.ts, written)
+- src/a.test.ts: red without the fix on a missing name (did not load: Error: Failed to resolve import "./nope.js" from "src/a.test.ts". Does the file exist?), green with it
+- src/b.test.ts: not shown red without the fix, green with it
+- red on a missing name, not on an assertion: 1 of 1 red without the fix
+- test files touched: src/a.test.ts +1 -0; src/b.test.ts +1 -0
+## see the fix by hand
+- red before the code, as the run saw it, and green now, as the red-first gate on worker.md ran them:
+    <python> <stub> <tmp>/log.txt run src/a.test.ts --allowOnly=false --coverage.enabled=false
+- a checkout of the start needs the project's packages put in it before the same command shows them red there

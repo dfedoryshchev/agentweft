@@ -68,10 +68,10 @@ def commands(held):
     said = held.read()
     out = []
     for s in suites.declared(held):
-        out += [("tests " + s.name + " (" + how + ")",
-                 ["<file>" if w == suites.TEST else w
-                  for w in s.command(one)])
-                for how, one in (("one file", True), ("every file", False))]
+        out += [("tests " + s.name + " (" + how + (
+            ", in " + s.folder if s.folder else "") + ")",
+                 ["<file>" if w == suites.TEST else w for w in argv])
+                for how, argv in s.starts()]
     return out + [("gate " + name, said.gate(name)) for name in said.gates()]
 
 

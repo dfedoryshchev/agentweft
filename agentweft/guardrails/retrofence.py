@@ -1171,34 +1171,42 @@ def run_left(fenced, before, tests, proven=()):
 
 
 def suite_left(fenced, before, tests, kept):
-    """run each test file of `kept` by the project's declared suite and put
-    back each it does not show green, then every file of the suite, as its
-    command gate does, and put back the rest when that is not green."""
+    """run each test file of `kept` by the one of the project's declared
+    suites it is of and put back each it does not show green, then every file
+    of each of those suites, as its command gate does, and put back the rest
+    of one that is not green."""
     from agentweft.guardrails import suitegates, suites, testlog
 
-    suite, start = tests.cmd.suite, tests.start
+    cmd, start = tests.cmd, tests.start
+    several = len(suitegates.every_of(cmd)) > 1
     fenced.ran = set(e["path"] for e in fenced.kept())
     began = time.monotonic()
+    of_it = {}
     for entry in kept:
         rel = entry["path"]
-        if not suitegates.runs(suite, rel):
-            restore(fenced, before, entry, NOT_GREEN + "the suite "
-                    + suite.name + " does not run it")
+        suite, why = suitegates.of_file(cmd, rel)
+        if suite is None or not suitegates.runs(suite, rel):
+            restore(fenced, before, entry, NOT_GREEN + (
+                why or "the suite " + suite.name + " does not run it"))
             continue
-        got = suitegates.one(suite, rel, before.place, tests.timeout).outcome
+        got = suitegates.one(suite, rel, before.place, suitegates.given_to(
+            cmd, suite, tests.timeout, False)).outcome
         if got.state != suites.GREEN:
             restore(fenced, before, entry,
                     NOT_GREEN + testlog.hidden(suitegates.named_in(rel, got)))
-    left = [e for e in kept if e["gate"] == KEPT]
-    if left:
+            continue
+        of_it.setdefault(suite.name, (suite, []))[1].append(entry)
+    for suite, left in of_it.values():
         got = suitegates.suite_run(
-            suite, before.place, tests.timeout,
+            suite, before.place, suitegates.given_to(
+                cmd, suite, tests.timeout, True),
             suitegates.files_of(suite, start), start.left_out or (),
             idle=start.idle).outcome
         if got.state != suites.GREEN:
             for entry in left:
                 restore(fenced, before, entry,
-                        NOT_GREEN + "the whole suite: "
+                        NOT_GREEN + "the whole suite" + (
+                            " " + suite.name if several else "") + ": "
                         + testlog.hidden(got.said))
     tests.seconds += time.monotonic() - began
 

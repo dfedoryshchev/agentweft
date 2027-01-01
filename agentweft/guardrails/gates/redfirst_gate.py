@@ -509,7 +509,7 @@ class RedFirstGate(Gate):
             return self.fail("the step answered nothing")
         cmd = self.opts.get("command")
         if suitegates.of(cmd):
-            return suitegates.red_first(self, cmd.suite)
+            return suitegates.red_first(self, cmd)
         if not isinstance(cmd, (list, tuple)) or "{test}" not in cmd:
             return self.broke("command has to be a list with {test} in it")
         results = self.opts.get("results")
@@ -734,7 +734,7 @@ class RedFirstGate(Gate):
         `skips` whose exit 0 the console reads as a skip or xfail is green
         and added to `would`, as `batch` observes it."""
         if suitegates.of(cmd):
-            return suitegates.one_said(cmd.suite, test, where)
+            return suitegates.one_said(cmd, test, where)
         r, why = self.ran(cmd, test, where)
         if r is None:
             self.keep(test, why)

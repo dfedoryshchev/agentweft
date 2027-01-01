@@ -765,7 +765,7 @@ class Order(object):
         commit, or no command to run it with is no. a declared suite has no
         such checkout: there `test` is what its gate saw (`Result.files`)."""
         if suitegates.of(self.cmd):
-            return suitegates.as_started(self.cmd.suite, self.start, test)
+            return suitegates.as_started(self.cmd, self.start, test)
         if not self.cmd or not self.start.start:
             return False
         gate = RedFirstGate(command=self.cmd)
@@ -1722,7 +1722,7 @@ def carry_commit(start, rev, cmd):
     carried, kinds, seen = {}, {}, {}
     for rel in rels:
         f = start.from_place(rel)
-        said, kind = suitegates.carried(cmd.suite, f, start, seen) \
+        said, kind = suitegates.carried(cmd, f, start, seen) \
             if suitegates.of(cmd) else gate.one(cmd, f, start.place)
         new = _git(start.root, "cat-file", "-e", rev + ":" + rel) is None
         # a test file that did not exist at `rev` failing to import is the

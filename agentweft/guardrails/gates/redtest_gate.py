@@ -73,7 +73,7 @@ class RedTestGate(Gate):
             return self.fail(marker + " still there after the patch")
         said = "red" if want_red else "green"
         if suitegates.of(cmd):
-            r = suitegates.red_test(self, cmd.suite, text, want_red)
+            r = suitegates.red_test(self, cmd, text, want_red)
             r.ids = list(r.named or ())
             return r
         if not cmd:

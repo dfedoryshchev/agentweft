@@ -714,7 +714,11 @@ def gate_commands(fm, step, output, results=()):
         for g in (s.get("gates") or []):
             cmd = g.get("command")
             at = nth[g.get("gate")] = nth.get(g.get("gate"), -1) + 1
-            if isinstance(cmd, (list, tuple)) and g.get("gate") == "red-first":
+            if any(s.folder for s in suitegates.every_of(cmd)) \
+                    or len(suitegates.every_of(cmd)) > 1:
+                cmd = suitegates.shown(cmd, [] if g.get("gate") == "red-first"
+                                       else ids_of(results, g.get("gate"), at))
+            elif isinstance(cmd, (list, tuple)) and g.get("gate") == "red-first":
                 # it runs every new test, so no one name stands for it
                 cmd = " ".join(str(a) for a in cmd)
             elif isinstance(cmd, (list, tuple)):
@@ -1556,9 +1560,10 @@ def by_hand(passes, proof, start="", gone=(), idle=()):
     replayed = red and "{test}" in g["command"]
     if replayed and proof.get("seen"):
         cmd = g["command"].replace(" --reporter=junit", "")
+        ran = dict((t["test"], t.get("run")) for t in g["tests"])
         return ["- red before the code, as the run saw it, and green now, as"
                 " the red-first gate on " + step + " ran them:"] \
-            + ["    " + shown(cmd, t) for t in red] \
+            + ["    " + (ran[t] or shown(cmd, t)) for t in red] \
             + ["- a checkout of the start needs the project's packages put in"
                " it before the same command shows them red there"]
     if replayed:

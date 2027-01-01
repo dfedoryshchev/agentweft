@@ -117,8 +117,7 @@ class CommandGate(Gate):
             return self.broke(why)
         want = int(self.opts.get("expect", 0))
         if suitegates.of(cmd) and want == 0:
-            return suitegates.every(self, cmd.suite,
-                                    " (" + why + ")" if why else "")
+            return suitegates.every(self, cmd, " (" + why + ")" if why else "")
         if isinstance(cmd, list):
             # yaml reads a bare 4 as a number. a 3.10 it reads as 3.1, so one
             # with a point is refused and not guessed at
