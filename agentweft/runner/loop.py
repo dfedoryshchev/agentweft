@@ -9,6 +9,7 @@ from agentweft.guardrails import (baseline, briefing, police, redorder,
                                   signoff, skips, snapshot, suites)
 from agentweft.guardrails.budget import CAP, REACHING
 from agentweft.guardrails import blocks, sacrifice
+from agentweft.guardrails import testledger
 from agentweft.guardrails.gates.base import machines
 from agentweft.orchestrate import decisions, park
 
@@ -480,6 +481,8 @@ def go(leg):
                               project_file=" ".join(filter(None, (
                                   run.project.said(),
                                   suites.said(run.suites, run.start)))),
+                              suites_said=testledger.head(
+                                  run.suites, run.ledger, run.start),
                               signed=signed,
                               spec_files=fm.get("spec_files"),
                               off=getattr(fm, "off", ()),

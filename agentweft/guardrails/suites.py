@@ -25,6 +25,7 @@ and is known by its exit alone (`by_exit`).
 for the gates (`suitegates.py`).
 """
 import copy
+import functools
 import os
 import posixpath
 import re
@@ -92,9 +93,10 @@ EXIT, BY_EXIT = "exit", " (by exit code)"
 # that name did each, {} when the results hold none of it. `at` is the files the
 # failure of one that did not load names, as it names them, or the test files a
 # run of the whole suite left out. `idle` is the files whose every test was
-# skipped in such a run, and `skipped` how many tests were in all
-Outcome = namedtuple("Outcome", "state said why cases at idle skipped",
-                     defaults=("", None, (), (), 0))
+# skipped in such a run, and `skipped` how many tests were in all. `failed` is
+# the files of such a run that a test failed in or that did not load
+Outcome = namedtuple("Outcome", "state said why cases at idle skipped failed",
+                     defaults=("", None, (), (), 0, ()))
 # the suite vitest's newer junit reporter writes for an unhandled error
 STRAYS = "vitest unhandled errors"
 WITHIN = " > "
@@ -154,6 +156,8 @@ class Suite(object):
             else None
         self.timeout = said.get("timeout")
         self.suite_timeout = said.get("suite_timeout")
+        # where each start of it is written down (`testledger.Ledger`)
+        self.ledger = None
 
     def at(self, place):
         """-> the folder of `place` its runner starts in."""
@@ -271,6 +275,28 @@ def guarding(found, rel, sources=SOURCES):
         why = next((w for w in (ask(s, rel) for ask in sources) if w), [])
         out += [(s, why)] if why else []
     return out
+
+
+def of_another(found, suite, rel):
+    """whether the file `rel` is a test by its name that `files:` of another
+    suite of `found` name, and no line of `suite` says it is its own. any other
+    file may be one that `suite` reads, whoever guards it: a start too many
+    costs time, and one too few is a green that is not true."""
+    rel = _rel(rel)
+    own = declares(suite, rel) if suite.folder \
+        else _matches(suite.files + suite.guards, rel)
+    return not own and any(_matches(s.files, rel) and named_as_test(s, rel)
+                           for s in found if s.name != suite.name)
+
+
+def named_as_test(suite, rel):
+    """whether `rel` has a test file's name: vitest's own (`.test.`,
+    `.spec.`), or that of a glob of the suite that asks for more of a name
+    than how it ends (`any_name`)."""
+    from .snapshot import WHOLE_FILE
+
+    return bool(WHOLE_FILE.search(rel.rpartition("/")[2])) or any(
+        _matches([p], rel) and not any_name(p) for p in suite.files)
 
 
 def line(suite, why=""):
@@ -497,7 +523,8 @@ def whole(suite, exit, results, console="", files=(), left=None, loose=(),
         unread += [(file, unloaded)] if unloaded is not None else []
         threw += [file + ": " + _threw(file, c) for c in setups]
     lost = [f + " did not load: " + _why(c) for f, c in unread]
-    kept = {"at": absent, "idle": tuple(off_whole), "skipped": skipped}
+    kept = {"at": absent, "idle": tuple(off_whole), "skipped": skipped,
+            "failed": tuple(dict.fromkeys(f for f, _ in red + unread))}
     if red:
         said = [f + ": " + _cut(c.get("name") or "") + ": " + _why(c)
                 for f, c in red]
@@ -836,6 +863,7 @@ def _cut(text):
         testlog.hidden(text)[:LONGEST] + "..."
 
 
+@functools.lru_cache(maxsize=None)
 def _glob(pattern):
     """-> `pattern` as a regex: `**/` any folders or none, `*` and `?` not a
     `/`, `{a,b}` either word, `[ab]` either letter, and `?(a|b)`, `@(a|b)`,
@@ -885,9 +913,11 @@ def any_name(pattern):
     """whether the last part of the glob `pattern` takes a file of any name,
     as `*.ts` does and `*.check.ts` does not, so that a match says nothing of
     what the file is."""
-    last = _glob(pattern.rpartition("/")[2])
+    name = pattern.rpartition("/")[2]
+    last = _glob(name)
     return last is not None and any(last.match("q0q" + e) for e in (
-        "", ".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"))
+        "", ".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs",
+        *(posixpath.splitext(p)[1] for p in _filled(name))))
 
 
 def _no_tests(pattern):

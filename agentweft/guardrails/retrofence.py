@@ -1175,9 +1175,12 @@ def suite_left(fenced, before, tests, kept):
     suites it is of and put back each it does not show green, then every file
     of each of those suites, as its command gate does, and put back the rest
     of one that is not green."""
-    from agentweft.guardrails import suitegates, suites, testlog
+    from agentweft.guardrails import suitegates, suites, testledger, testlog
 
     cmd, start = tests.cmd, tests.start
+    for suite in suitegates.every_of(cmd):
+        if suite.ledger is not None:
+            suite.ledger.at(testledger.RETRO)
     several = len(suitegates.every_of(cmd)) > 1
     fenced.ran = set(e["path"] for e in fenced.kept())
     began = time.monotonic()

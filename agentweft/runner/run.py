@@ -18,7 +18,8 @@ from agentweft.flow.spec import (MID_BUILD, RED_PROOF, REVIEWER,
 from agentweft.guardrails import (baseline, boundary, briefing, defaults,
                                   fence, gates, redact, redorder, rulings,
                                   shellwrite, snapshot, specfiles, starttests,
-                                  suites, testedits, testlog, worktree)
+                                  suites, testedits, testledger, testlog,
+                                  worktree)
 from agentweft.guardrails import writes as bounds
 from agentweft.guardrails.gates.base import Result
 from agentweft.guardrails.gates.redtest_gate import named_test, truth
@@ -149,6 +150,8 @@ class Run(object):
         self.project = held or project.hold(self.workdir)
         self.suites = suites.declared(self.project)
         fm = self.fm = suites.apply(fm, self.project)
+        self.ledger = testledger.Ledger(self)
+        self.ledger.on(fm)
         named = providers.connectors.declared(fm, self.project)
         self.connectors = named
         # an override replaces the per-step ones too. half a run on the pinned

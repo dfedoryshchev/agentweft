@@ -460,10 +460,11 @@ place of `runner:` and `start:`:
 green is its exit 0, any other exit is not green, and a program that is not there is
 the machine's fault. nothing else is known of it, so red then green is three readings
 of the whole command: exit 0 as the run starts, not 0 once the tests are written and
-no product file has moved, and 0 with the change while every test file, helper and
-fixture the suite guards is as it was then (a test file added since is `not shown
-red` and voids nothing; a proved one that moved is not counted, and the head says
-so). one of them that moves before any product code has the command run again. a test
+no product file has moved, and 0 with the change while every test file, helper,
+fixture, `.snap` and `conftest.py` is as it was then, but for the tests of another
+suite (below, with `tests.json`). a test file added since is `not shown red`
+and voids nothing; a proved one that moved is not counted, and the head says
+so. one of them that moves before any product code has the command run again. a test
 called wrong once the code is there is written again, and then no test beside it that
 the same command showed red counts either: an exit does not say which one failed. a
 test that was there and was updated is shown the same way. such a run ends
@@ -487,6 +488,21 @@ checked, and change nothing yet: every suite is run at each command gate. a
 the run before any step. `agentweft doctor` says the same of both, looks at the runner
 and the control of each suite in its own folder, and names the `files:` that name no
 test file of the place.
+
+each start of a suite's runner leaves a line in the run's folder, `tests.json`: the
+suite, the file or the whole of it, what it showed, the seconds, and one hash of every
+file its result stands for: all that git does not ignore, a `conftest.py`, a spec and a
+stored `.snap` among them, but for the run's own records and the test files that `files:`
+of another suite name and no line of this one does. any other file may be one the suite
+reads, in whose folder it lies and whoever guards it, so a suite that is due is started
+again once any of them moves. a file that git ignores is not seen, so a change of it
+starts nothing again and no line on the head speaks of it. the head of the handoff says
+of each suite how its newest whole run stands: `green on the final state`; `green,
+before <files> moved`, or `before the retro's edit of <file>` where `retro_edits: on`
+kept one; `green in an earlier leg`, for one no step of this leg started; `red`; `not
+run: nothing it guards changed`; or `not run:` with the cause. a changed
+file that no suite guards is named under them. a record that is not there, empty or cut
+never reads as green.
 
 every step is told the runner, what a test file is called (`files:`) and to
 name the file alone on its `TEST:` line, and the head of the handoff says which

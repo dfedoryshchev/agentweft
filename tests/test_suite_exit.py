@@ -281,8 +281,8 @@ def test_lines_only_added_later_void_it_too_and_as_the_run_ends(api):
     ("api/tests/Fixture.cs", "mended", False),
     ("api/tests/Fixture.cs", None, False),
     (OLD, "old ", False),
-    # of another folder that this suite does not guard
-    ("web/tests/fixture.ts", "mended", True)])
+    # of another folder, and no other suite says that it is its own
+    ("web/tests/fixture.ts", "mended", False)])
 def test_what_else_the_tests_hold_has_to_be_as_it_was(api, beside, then,
                                                       counted):
     if beside != OLD:

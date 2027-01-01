@@ -464,7 +464,7 @@ class Snapshot(object):
     git still is: an order check needs content, not history."""
 
     __slots__ = ("place", "root", "start", "tests", "specs", "product",
-                 "loose", "own", "why", "hashed", "ingit", "runner",
+                 "rest", "loose", "own", "why", "hashed", "ingit", "runner",
                  "passed", "passed_on") + SUITE_KEYS
 
     def __init__(self, place, own=None, why=""):
@@ -492,6 +492,9 @@ class Snapshot(object):
         self.tests = {}
         self.specs = {}
         self.product = {}
+        # the test runner's own files (`is_tooling`), None in a record of
+        # before they were kept
+        self.rest = {}
         self.loose = {}
         self.own = None
         self.why = ""
@@ -520,7 +523,7 @@ class Snapshot(object):
                 self.start = head.strip()
             else:
                 self.why = "the repo has no commit to start from"
-        self.tests, self.specs, self.product = self.hashes()
+        self.tests, self.specs, self.product, self.rest = self.parts()
         self.hashed = True
         if self.start:
             for rel in self._dirty():
@@ -541,7 +544,8 @@ class Snapshot(object):
 
         if isinstance(data, bytes) and not is_test(rel):
             paths = "\n".join([str(self.place), str(self.root), *self.tests,
-                               *self.specs, *self.product])
+                               *self.specs, *self.product,
+                               *(self.rest or ())])
             for (name, n), value in names_set(rel, data).items():
                 if value not in paths:
                     redact.written(value, (rel, name, n))
@@ -612,14 +616,20 @@ class Snapshot(object):
         sha256}) as the place is now. a product file is every file that is
         neither, the test runner's own files and the runner's left out of
         all three."""
-        tests, specs, product = {}, {}, {}
+        return self.parts()[:3]
+
+    def parts(self):
+        """-> what `hashes` gives and {file of the test runner's own:
+        sha256}, but for what a test run leaves by itself (`is_litter`)."""
+        tests, specs, product, rest = {}, {}, {}, {}
         for rel in self.files():
             data = _read(self.root / rel)
             if data is None:
                 continue
             if self.runner.get(rel) == _sha(data):
                 for start, now in ((self.tests, tests), (self.specs, specs),
-                                   (self.product, product)):
+                                   (self.product, product),
+                                   (self.rest or {}, rest)):
                     if rel in start:
                         now[rel] = start[rel]
                 continue
@@ -629,7 +639,23 @@ class Snapshot(object):
                 specs[rel] = _sha(data)
             elif not is_tooling(rel) and not self.runners(rel):
                 product[rel] = _sha(data)
-        return tests, specs, product
+            elif is_tooling(rel) and not is_litter(rel):
+                rest[rel] = _sha(data)
+        return tests, specs, product, rest
+
+    def every(self, parts=None):
+        """-> {path from the place: sha256} of every file git does not ignore,
+        as the place is now or by `parts` (`Snapshot.parts`), but the runner's
+        own records and what a test run leaves by itself."""
+        return {self.from_place(rel): sha for held in parts or self.parts()
+                for rel, sha in held.items() if not self.runners(rel)}
+
+    def at_start(self):
+        """-> `every` as the run started. what a record does not hold is taken
+        as it is now."""
+        return self.every((self.tests, self.specs, self.product,
+                           self.parts()[3] if self.rest is None
+                           else self.rest))
 
     def product_now(self):
         return self.hashes()[2]
@@ -651,6 +677,7 @@ class Snapshot(object):
                 "start": self.start, "own": self.own, "why": self.why,
                 "hashed": self.hashed, "ingit": self.ingit, "tests": self.tests,
                 "specs": self.specs, "product": self.product,
+                "rest": self.rest,
                 **dict((k, getattr(self, k)) for k in SUITE_KEYS
                        if getattr(self, k) is not None),
                 "loose": dict((rel, self._on_disk(rel, data))
@@ -1061,6 +1088,7 @@ def load(folder):
         shot.ingit = bool(data.get("ingit"))
         shot.tests = dict(data.get("tests") or {})
         shot.specs = dict(data.get("specs") or {})
+        shot.rest = None if data.get("rest") is None else dict(data["rest"])
         for k in SUITE_KEYS:
             setattr(shot, k, data.get(k))
         shot.product = dict((rel, sha) for rel, sha

@@ -3089,6 +3089,22 @@ def _lead_kept(passes):
             if e.get("gate") == KEPT and lead.kept_saying(e)]
 
 
+def _before_edits(lines, passes):
+    """say of each suite the head holds to be green on the final state, in
+    place, that it was before the retro's edits, when one of them is kept."""
+    from agentweft.guardrails.retrofence import KEPT
+    from agentweft.guardrails.testledger import FINAL, files_said
+
+    files = {e["path"] for p in passes for e in ((p.get("facts") or {}).get(
+        "kept_facts") or {}).get("edits") or [] if e.get("gate") == KEPT}
+    head = next((n for n, l in enumerate(lines) if l.startswith("## ")), 0)
+    for n in range(head if files else 0):
+        said, on, _ = lines[n].partition(", " + FINAL)
+        if on and said.startswith("- "):
+            lines[n] = said + ", green, before the retro's edit of " \
+                + files_said(files)
+
+
 def after_retro(path, every, spend, police=None, added=1, ticketed=(),
                 clock=None):
     """the handoff the retro read, once the retro has run: the retro's pass
@@ -3173,7 +3189,9 @@ def after_retro(path, every, spend, police=None, added=1, ticketed=(),
         lines.insert(put, "retro: " + at(every[-1]) + " ran on "
                      + ("tier " + fell[0] if fell[0] else OWN_MODEL) + ", "
                      + fell[1] + ".")
-    said = _lead_kept(every[len(every) - added:] if added > 0 else [])
+    new = every[len(every) - added:] if added > 0 else []
+    _before_edits(lines, new)
+    said = _lead_kept(new)
     heads = [n for n, l in enumerate(lines) if l.startswith("## ")]
     if said and heads:
         put = heads[0]
@@ -3285,6 +3303,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           part=(), lost=(), off=(), changed_at_end=None, edits=None,
           origin=None, unproved=(), proof_gone=(), proof_idle=(),
           project_file="", unseen=(), beside_lines=None, beyond=(),
+          suites_said=(),
           found_ends=None, own_defect=False, named=((), ()), changed_red=(),
           empty="", home=False, spec_ruled=()):
     """-> the lines of handoff.md, titled with the run's id: `origin`, the
@@ -3324,6 +3343,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     line at the top, both empty for a run in the tree it was started from.
     `project_file` is the line on a project file named with --project
     (`project.Held.said`), "" for the place's own.
+    `suites_said` is a line on how each declared suite stands
+    (`testledger.head`).
     `signed` is what the sign-off said of the change (`signoff.Signed`).
     `spec_files` is the flow's rule for the spec files, and `spec_ruled` what
     became of the lines an answer opened under `read-only`, under the product
@@ -3432,6 +3453,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
         out.append(headline)
     if project_file:
         out.append(project_file)
+    out.extend(suites_said)
     creep = APART_SAID.search(spend or "")
     if creep:
         out.append("scope creep: " + budget.plural(int(creep.group(1)), "call")

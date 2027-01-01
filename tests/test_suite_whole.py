@@ -211,13 +211,15 @@ def test_a_helper_a_wide_glob_names_is_said_and_fails_nothing(web):
     ("tests/**/*.check.ts", "tests/a.check.ts", True),
     ("tests/**/*Test.ts", "tests/aTest.ts", True),
     ("tests/**/*.check.ts", "tests/helper.ts", False),
-    ("tests/all.ts", "tests/all.ts", True)])
+    ("tests/all.ts", "tests/all.ts", True),
+    ("tests/**/*.cs", "tests/Builder.cs", False),
+    ("tests/**/*.{cs,fs}", "tests/Builder.fs", False),
+    ("tests/**/*.cs", "tests/TotalTests.cs", True),
+    ("tests/**/test_*.py", "tests/test_total.py", True)])
 def test_which_name_is_a_tests(glob, file, named):
-    from agentweft.guardrails import suitegates
-
     suite = suites.Suite({"name": "u", "runner": "vitest", "files": [glob],
                           "start": ["node", "v.mjs"]})
-    assert suitegates.named_as_test(suite, file) is named
+    assert suites.named_as_test(suite, file) is named
 
 
 def test_a_deleted_file_and_one_the_globs_miss_are_not_asked_after(web):

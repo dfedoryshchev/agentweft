@@ -30,7 +30,7 @@ from collections import namedtuple
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from . import suites, testlog
+from . import suites, testledger, testlog
 from .gates.base import captured, fresh_python, not_found
 from .snapshot import WHOLE_FILE, _sha, changed, take
 
@@ -141,7 +141,25 @@ def started(suite, place, seconds, read, file=None, keep=None, own=False):
     """-> the Ran of one run of `suite` in `place`, on `file` or on every
     file: `read(exit, results, console)` gives its outcome. `keep(console,
     results)` keeps the run. with `own` the place is a checkout that is gone
-    once this is said, so what is read names no path to it (`bare`)."""
+    once this is said, so what is read names no path to it (`bare`). the
+    suite's ledger, where it has one, gets a line."""
+    if suite.ledger is None:
+        return start_of(suite, place, seconds, read, file, keep, own)
+    # before the start: code that moves while the suite runs is not what it ran
+    before = suite.ledger.now(suite, place)
+    ran = start_of(suite, place, seconds, read, file, keep, own)
+    state, moved = suite.ledger.state(suite, place, before)
+    o = ran.outcome
+    suite.ledger.wrote(
+        suite=suite.name, whole=file is None, file=file, level=suites.EXIT
+        if suite.by_exit else "test", state=o.state, said=bare(
+            testlog.hidden(o.said), place), seconds=ran.took, id=state,
+        moved=moved, failed=list(o.failed) if file is None
+        else [] if o.state in (suites.GREEN, suites.BROKE) else [file])
+    return ran
+
+
+def start_of(suite, place, seconds, read, file=None, keep=None, own=False):
     argv, at = suite.command(file is not None, results=True), suite.at(place)
     began = time.monotonic()
     if file is not None:
@@ -517,15 +535,6 @@ def runs(suite, rel):
         or None in globs and bool(WHOLE_FILE.search(rel.rpartition("/")[2]))
 
 
-def named_as_test(suite, rel):
-    """whether `rel` has a test file's name: vitest's own (`.test.`,
-    `.spec.`), or that of a glob of the suite that asks for more of a name
-    than how it ends (`suites.any_name`)."""
-    return bool(WHOLE_FILE.search(rel.rpartition("/")[2])) or any(
-        g is not None and g.match(rel) and not suites.any_name(p)
-        for p, g in ((p, suites._glob(p)) for p in suite.files))
-
-
 def found(start):
     """-> the files the run started with, from the place."""
     return {start.from_place(rel) for held in (
@@ -538,7 +547,7 @@ def holds_none(suite, rel, outcome, start):
     of it, and no test of it ran as the run started."""
     there = rel in found(start)
     if outcome.state != suites.NONE or outcome.cases != {} \
-            or named_as_test(suite, rel) \
+            or suites.named_as_test(suite, rel) \
             or there and rel not in (start.left_out or ()):
         return ""
     return rel + " was " + ("changed" if there else "added") + ", files:" \
@@ -1004,19 +1013,21 @@ def kept_of(cmd, start):
     def of_its_suite(f):
         suite, _ = of_file(cmd, f)
         if suite.name not in read:
-            read[suite.name] = test_side(suite, start) if suite.by_exit \
-                else others(suite, start, every_of(cmd))
+            read[suite.name] = test_side(cmd, suite, start) \
+                if suite.by_exit else others(suite, start, every_of(cmd))
         return read[suite.name]
     return of_its_suite
 
 
-def test_side(suite, start):
-    """-> {path: sha256} of every test file, helper and fixture `suite`
-    guards, as the place is now. its command says nothing of what it read, so
-    each of them has to be as it was between its red and its green."""
-    return {f: sha for f, sha in ((start.from_place(rel), sha) for rel, sha
-                                  in start.hashes()[0].items())
-            if not f.endswith(".snap") and suites.guarding([suite], f)}
+def test_side(cmd, suite, start):
+    """-> {path: sha256} of every test file, helper, fixture and file of the
+    test runner's own that a result of `suite` stands for
+    (`testledger.guarded`), as the place is now. its command says nothing of
+    what it read, so each of them has to be as it was between its red and its
+    green, and what else moved is the change."""
+    tests, _, _, rest = start.parts()
+    return testledger.guarded(every_of(cmd), suite,
+                              start.every((tests, rest)))
 
 
 def not_by_exit(suite, file, seen, now, edited):
@@ -1053,7 +1064,7 @@ def others(suite, start, found=()):
     for rel, sha in tests.items():
         f = start.from_place(rel)
         if not f.endswith((".snap", ".py")):
-            (named_tests if named_as_test(suite, f) or not its_own(f)
+            (named_tests if suites.named_as_test(suite, f) or not its_own(f)
              else support)[f] = sha
     for rel, sha in product.items():
         f = start.from_place(rel)
@@ -1213,11 +1224,13 @@ def every(gate, cmd, why):
                 and not any(runs(suite, f) for f in there):
             said.append(called + "no test file of it is there, so it was not"
                         " started")
+            if suite.ledger is not None:
+                suite.ledger.left(suite, "no test file of it is there")
             continue
         ran = suite_run(suite, place, seconds_of(gate, suite, True), files,
                         start.left_out or (), keeper(gate, "place"),
                         [f for f in files if f not in there
-                         and not named_as_test(suite, f)], start.idle)
+                         and not suites.named_as_test(suite, f)], start.idle)
         if ran.late:
             return gate.broke(
                 "the whole suite " + (suite.name + " " if called else "")
@@ -1273,6 +1286,9 @@ def red_first(gate, cmd):
     if lost is not None:
         return lost
     beside_of, look = kept_of(cmd, start), looking(gate, cmd, place, "with")
+    # read before the start below, which may store a snapshot
+    for f in [f for f in todo if of_file(cmd, f)[0].by_exit]:
+        beside_of(f)
     for f in todo:
         suite, ran = look(f)
         state, said = ran.outcome.state, named_in(f, ran.outcome)
@@ -1393,7 +1409,7 @@ def carried(cmd, file, start, seen):
         if said == suites.GREEN:
             return said, suite.name + " ends in exit 0 with it there"
         why = GIVEN + testlog.hidden(said).replace(suites.BY_EXIT, "", 1)
-        seen[file] = [suites.EXIT, why, {}, test_side(suite, start)]
+        seen[file] = [suites.EXIT, why, {}, test_side(cmd, suite, start)]
         return suites.RED, why
     o = one(suite, file, place).outcome
     why = no_load_proof(suite, file, o, place)[0] \

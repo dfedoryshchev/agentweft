@@ -4,7 +4,8 @@ import time
 from pathlib import Path
 
 from agentweft.flow.spec import step_id
-from agentweft.guardrails import boundary, police, redact, rulings, suitegates
+from agentweft.guardrails import (boundary, police, redact, rulings,
+                                  suitegates, testledger)
 from agentweft.guardrails import writes as bounds
 from agentweft.guardrails.gates.base import OBSERVED, Result, observing
 from agentweft.guardrails.gates.redfirst_gate import said_of
@@ -402,6 +403,8 @@ def check_step(run, route, step, out, run_dir=None):
     # write into the place
     loose = wrongtest.unchecked(out.output, run)
     held = getattr(run, "held", lambda g, s: g.run)
+    if getattr(run, "suites", None):
+        run.ledger.at(testledger.STEP, step)
     results = [observing(g, as_found(run, cachelife.noted(run, g, clocked(
         held(g, step), without(out.output))))) for g in run.gates_for(step)]
     order = getattr(run, "order", None)
