@@ -19,6 +19,7 @@ from . import (besides, chain, commits, consult, fate, lead, leftred, manifest,
                prompts, resume, retro, ruledspec, ruling, sentback, tickets,
                upkeep, warm)
 from . import ending
+from . import owntests
 from .config import config
 from .errors import disk_full
 from . import state
@@ -482,7 +483,8 @@ def go(leg):
                                   run.project.said(),
                                   suites.said(run.suites, run.start)))),
                               suites_said=testledger.head(
-                                  run.suites, run.ledger, run.start),
+                                  run.suites, run.ledger, run.start)
+                              + owntests.said(run, origin or run_id),
                               signed=signed,
                               spec_files=fm.get("spec_files"),
                               off=getattr(fm, "off", ()),

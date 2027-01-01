@@ -13,12 +13,13 @@ from types import SimpleNamespace
 import pytest
 
 sys.path.insert(0, ".")
-from agentweft.guardrails import factsguard, suites
+from agentweft.guardrails import factsguard, suitegates, suites
 from agentweft.guardrails.gates import redfirst_gate
 from agentweft.guardrails.gates.redtest_gate import RedTestGate
 from agentweft.orchestrate import facts
 from agentweft.runner import (asking, brief, commits, doctor, engine, handoff,
-                              leftred, summary, testmap, tickets, wrongtest)
+                              leftred, owntests, state, summary, testmap,
+                              tickets, wrongtest)
 from agentweft.runner.run import Run
 
 from test_docs_handed import a_place
@@ -373,6 +374,40 @@ def test_doctor_only_asked_to_look_asks_no_host_the_program_of_a_command_is_on(
     assert [(l.what, l.detail) for l in lines if root in l.detail] == [
         ("suite unit", program + " is on a network share: a run starts it,"
          " doctor does not look for it")]
+    assert asked == []
+
+
+@ON_WINDOWS
+@on_a_share
+def test_a_file_the_results_name_on_a_share_is_none_of_the_runs_own_tests(
+        tmp_path, asked, root):
+    (tmp_path / "a.test.ts").write_text("", encoding="utf-8")
+    suite = a_suite(["node", "x.mjs"])
+    suite.ledger = SimpleNamespace(lines=[{
+        "moment": "step", "failed": [root + "/a.test.ts", "a.test.ts"]}])
+    start = SimpleNamespace(place=tmp_path, test_changes=lambda: [])
+    assert [t["file"] for t in suitegates.own_tests(
+        suite.command(True), start, SimpleNamespace(proof=None))] == [
+        "a.test.ts"]
+    assert asked == []
+
+
+@ON_WINDOWS
+@on_a_share
+def test_a_kept_test_on_a_share_is_gone_and_is_not_started(
+        tmp_path, monkeypatch, capsys, asked, root):
+    kept = tmp_path / "runs" / "r1"
+    kept.mkdir(parents=True)
+    (kept / "workdir").write_text(str(tmp_path), encoding="utf-8")
+    (kept / "own-tests.json").write_text(json.dumps([
+        {"suite": "unit", "file": root + "/a.test.ts"}]), encoding="utf-8")
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(suites, "declared", lambda held: [a_suite(["node"])])
+    monkeypatch.setattr(suitegates, "one", lambda *a, **k: pytest.fail(
+        "started"))
+    monkeypatch.setattr(sys, "argv", ["agentweft", "tests", "r1", "--own"])
+    assert owntests.cmd() == 1
+    assert capsys.readouterr().out == "gone   " + root + "/a.test.ts" + NL
     assert asked == []
 
 

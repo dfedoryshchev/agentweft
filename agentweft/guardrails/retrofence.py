@@ -1174,7 +1174,8 @@ def suite_left(fenced, before, tests, kept):
     """run each test file of `kept` by the one of the project's declared
     suites it is of and put back each it does not show green, then every file
     of each of those suites, as its command gate does, and put back the rest
-    of one that is not green."""
+    of one that is not green. a suite of the end is not run whole for it: no
+    one read it before the code, so its red would say nothing of the test."""
     from agentweft.guardrails import suitegates, suites, testledger, testlog
 
     cmd, start = tests.cmd, tests.start
@@ -1192,6 +1193,10 @@ def suite_left(fenced, before, tests, kept):
             restore(fenced, before, entry, NOT_GREEN + (
                 why or "the suite " + suite.name + " does not run it"))
             continue
+        if suites.waits(suite):
+            restore(fenced, before, entry,
+                    NOT_GREEN + suitegates.at_the_end(cmd, [rel]))
+            continue
         # one that is only a command is all of it at each start
         got = None if suite.by_exit else suitegates.one(
             suite, rel, before.place, suitegates.given_to(
@@ -1200,7 +1205,8 @@ def suite_left(fenced, before, tests, kept):
             restore(fenced, before, entry,
                     NOT_GREEN + testlog.hidden(suitegates.named_in(rel, got)))
             continue
-        of_it.setdefault(suite.name, (suite, []))[1].append(entry)
+        if suite.when != suites.END:
+            of_it.setdefault(suite.name, (suite, []))[1].append(entry)
     for suite, left in of_it.values():
         got = suitegates.suite_run(
             suite, before.place, suitegates.given_to(

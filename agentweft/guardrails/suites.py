@@ -299,6 +299,66 @@ def named_as_test(suite, rel):
         _matches([p], rel) and not any_name(p) for p in suite.files)
 
 
+# one thing to start: the Suite, the test files to run one by one, () for the
+# whole of it, and the reasons, [{"by", "via"}] with the first file each is of
+Due = namedtuple("Due", "suite files why")
+NOT_KNOWN = {"by": "not known", "via": "no changed file is known"}
+
+
+def due(found, moment, changed, scope, ledger, states, links=()):
+    """-> [Due], in order, what of the suites `found` to start at `moment`:
+    STEP, after a step, or END, once the code step has passed.
+
+    `changed` is the files changed since the run started, None when that is
+    not known. `scope` is the run's own tests, [{"suite", "file", "by"}].
+    `ledger` is the lines of `testledger` this leg wrote, None for none, and
+    `states` the hash of what each suite may read now, {name: hash}. `links` is
+    [{"suite", "file", "by", "via"}], what guards a file beside what the
+    project declares.
+
+    after a step the run's own tests come first, file by file, then the whole
+    of each STEP suite that guards a changed file; at the end the whole of each
+    END suite that does. one whose newest whole run is green on these very
+    files is left out, but for a project's only suite after a step. with no
+    changed file a STEP suite is due all the same: nothing says it has
+    nothing to do with the step."""
+    alone = len(found) == 1 and found[0].when == STEP
+    linked = SOURCES + (lambda s, rel: [
+        {"by": l["by"], "via": l["via"]} for l in links
+        if l["suite"] == s.name and _rel(l["file"]) == _rel(rel)],)
+    out = []
+    if moment == STEP and not alone:
+        for s in found:
+            own = [t for t in scope if t["suite"] == s.name]
+            if own and not s.by_exit:
+                out.append(Due(s, tuple(t["file"] for t in own), [
+                    {"by": t["by"], "via": t["file"], "file": t["file"]}
+                    for t in own]))
+    for s in found:
+        if s.when != moment:
+            continue
+        why = {}
+        for f in changed or ():
+            for _, reasons in guarding([s], f, linked):
+                for r in reasons:
+                    why.setdefault((r["by"], r["via"]), dict(r, file=f))
+        why = list(why.values())
+        if changed is None or moment == STEP and (
+                not changed or alone and not why):
+            why = [NOT_KNOWN]
+        if why and (alone or not green_on(ledger, s.name, states.get(s.name))):
+            out.append(Due(s, (), why))
+    return out
+
+
+def green_on(ledger, name, state):
+    """whether the newest whole run of the suite `name` in `ledger` is green
+    on the files the hash `state` is of."""
+    whole = [l for l in ledger or () if l["suite"] == name and l["whole"]]
+    return bool(whole and state) and whole[-1]["state"] == GREEN \
+        and whole[-1]["id"] == state
+
+
 def line(suite, why=""):
     """-> how a suite is called where they are listed, with `why` on it."""
     return suite.name + (" (" + suite.label + ")" if suite.label else "") \
@@ -369,7 +429,17 @@ def _one_runs(s):
             + "`. ")
 
 
+def waits(suite):
+    """whether nothing of `suite` can run before the end: it runs then, and
+    is a command that takes no file alone."""
+    return suite.by_exit and suite.when == END
+
+
 def _unloaded(s):
+    if waits(s):
+        return "it runs once, at the end, so no red is shown by it: the test" \
+            " that is red before the code goes in a suite that runs after" \
+            " each step."
     if s.by_exit:
         return "red is that command not ending in exit 0 once the tests are" \
             " written and before any product code, so read in what it prints" \
@@ -573,7 +643,10 @@ def whole(suite, exit, results, console="", files=(), left=None, loose=(),
                            " that. the rest: " + said, **kept)
         return Outcome(GREEN, ended + ": " + said + (
             ". not run, as when the run started: " + _first(old)
-            if old and left is not None else "") + (
+            if old and left is not None else
+            ". not run, with no test of " + ("it" if len(old) == 1 else "them")
+            + " in the results: " + _first(old)
+            if old and suite.when == END else "") + (
             ". added, named by files: and not as a test is, with no test in the"
             " results: " + _first(beside) if beside else ""), **kept)
     return Outcome(STRAY, ended + ", but the " + _tests(ran) + " that ran"

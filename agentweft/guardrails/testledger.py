@@ -42,9 +42,13 @@ class Ledger(object):
         # every suite of the project, one of which each line is of
         self.found = []
         self.lines = []
-        # how many of them earlier legs left
+        # how many of them earlier legs left: no green of one saves a start,
+        # since what a runner starts (an sdk, a database) is no file of the
+        # place
         self.earlier = 0
         self.moment, self.step = START, ""
+        # why the next start is made (`suites.due`), on its line alone
+        self.why = []
         # whether an earlier leg's file did not read
         self.unread = False
 
@@ -78,8 +82,13 @@ class Ledger(object):
             self.lines = (was or []) + self.lines
         self.save()
 
+    def this_leg(self):
+        return self.lines[self.earlier:]
+
     def wrote(self, **line):
-        self.lines.append(dict(line, moment=self.moment, step=self.step))
+        self.lines.append(dict(line, moment=self.moment, step=self.step,
+                               why=self.why))
+        self.why = []
         self.save()
 
     def left(self, suite, why):
@@ -93,6 +102,15 @@ class Ledger(object):
         ran = any(l["suite"] == suite.name and l["whole"]
                   and l["moment"] != START for l in self.lines)
         return None if self.unread and not ran else self.lines
+
+    def no_test(self, suite):
+        """whether no start of the whole of `suite` showed anything but that
+        no test ran, never when that is not known: its `files:` may miss the
+        tests that its runner finds."""
+        lines = self.known(suite)
+        return lines is not None and all(
+            l["state"] in (suites.NONE, LEFT) for l in lines
+            if l["suite"] == suite.name and l["whole"])
 
     def save(self):
         from agentweft.runner.manifest import written_whole
@@ -139,6 +157,9 @@ def read(folder):
     good = isinstance(lines, list) and all(
         isinstance(l, dict) and all(isinstance(l.get(k), kind)
                                     for k, kind in KINDS.items())
+        and isinstance(l.get("file"), (str, type(None)) if l["whole"] else str)
+        and isinstance(l.get("failed", []), list)
+        and all(isinstance(f, str) for f in l.get("failed", []))
         for l in lines)
     return lines if good else None
 
@@ -174,11 +195,20 @@ def standing(name, lines, now, touched, earlier=0):
     one that does not read. `now` is `state_of` it as the run ends, None when
     that is not known, and `touched` the changed files it guards. the first
     `earlier` of the lines are of earlier legs. only a run of the whole since
-    the run started stands for it, and its newest one."""
+    the run started stands for it, and its newest one, but a file of it that
+    was red by itself after that is red."""
     if lines is None:
         return Standing(NOT_RUN, UNREAD)
     mine = [l for l in lines if l["suite"] == name and stands_for(l, now)]
     whole = [l for l in mine if l["whole"]]
+    # a red of one of its files stops a step before the whole is started
+    after = max((n for n, l in enumerate(mine, 1) if l["whole"]), default=0)
+    since = {l.get("file"): l for l in mine[after:]}
+    red = [l for l in since.values() if l["state"] in (
+        suites.RED, suites.LOAD, suites.STRAY)]
+    if red and (not whole or whole[-1]["state"] in (
+            suites.GREEN, suites.BROKE, LEFT)):
+        whole = red[:1]
     if not whole:
         alone = {l.get("file") for l in mine if l.get("file")}
         return Standing(NOT_RUN, "not run: " + (
@@ -196,7 +226,9 @@ def standing(name, lines, now, touched, earlier=0):
         [] if now is None else [f for f in {**then, **after} if then.get(
             f, "") != after.get(f, "")]) + " moved"
     if last["state"] != suites.GREEN:
-        return Standing(RED, "red" + moved + ": " + last["said"])
+        named = "" if last["whole"] or last["said"].startswith(
+            last["file"]) else last["file"] + ": "
+        return Standing(RED, "red" + moved + ": " + named + last["said"])
     if same and any(l is last for l in lines[:earlier]):
         return Standing(BEFORE, "green in an earlier leg on the files as they"
                                 " are now, not run in this one")
@@ -214,8 +246,10 @@ def files_said(files, most=3):
 
 
 def head(found, ledger, start):
-    """-> the head's line for each suite of `found`, then one for the changed
-    files no suite guards; [] for a project that declares none."""
+    """-> the head's line for each suite of `found`, then one for each whose
+    `files:` miss the tests that ran, a mistake in the project file, and one
+    for the changed files no suite guards; [] for a project that declares
+    none."""
     if not found:
         return []
     known = start is not None and start.hashed
@@ -231,6 +265,12 @@ def head(found, ledger, start):
             None if moved is None else [
                 f for f in moved if suites.guarding([suite], f)],
             ledger.earlier).words))
+    out += ["- " + s.name + ": its files: (" + ", ".join(s.files) + ") name no"
+            " file of the place, though tests of it ran: a glob is from the"
+            " top of the place" for s in found if known and not s.by_exit
+            and suites.unmatched([s], [*was, *now]) and any(
+                l["suite"] == s.name and l["whole"] and l["state"] not in (
+                    suites.NONE, suites.BROKE, LEFT) for l in ledger.lines)]
     bare = [f for f in moved or () if not suites.guarding(found, f)]
     return out + (["- guarded by no suite of the project: "
                    + files_said(bare, 5)] if bare else [])

@@ -12,8 +12,8 @@ from agentweft.guardrails.gates.redfirst_gate import said_of
 from agentweft.guardrails.gates.redtest_gate import as_ids
 from agentweft.mcp import context, preflight
 
-from . import (cachelife, commits, leftred, manifest, ruling, stops, undone,
-               wrongtest)
+from . import (cachelife, commits, leftred, manifest, owntests, ruling, stops,
+               undone, wrongtest)
 from .handoff import without
 
 NEWLINE = chr(10)
@@ -464,6 +464,16 @@ def check_step(run, route, step, out, run_dir=None):
             results.append(timed(line, began))
         if held:
             out.meta["conflict"] = held
+    if getattr(run, "suites", None) and run.writes_for(step) == "product" \
+            and all(r.ok for r in results) and not any(
+                k in out.meta for k in ("spec_ruling", "test_ruling",
+                                        "conflict")):
+        began = time.monotonic()
+        line = suitegates.at_end(run, step)
+        if line is not None:
+            results.append(timed(line, began))
+    if getattr(run, "suites", None):
+        owntests.keep(run)
     conformed = getattr(run, "conformed", None)
     if callable(conformed):
         began = time.monotonic()

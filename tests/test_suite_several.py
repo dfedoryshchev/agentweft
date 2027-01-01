@@ -507,7 +507,13 @@ def test_the_command_gate_runs_every_entry_and_names_the_red_one(shop):
     put(shop.place, "admin/src/b.test.ts", "count")
     r = shop.gate("command")
     assert not r.ok and r.detail.startswith(
-        "admin-unit: exit 1: 1 of 4 tests failed. admin/src/b.test.ts: sums")
+        "one of this run's own tests: admin/src/b.test.ts: 1 of 2 tests")
+    put(shop.place, "admin/src/b.test.ts", "!pass")
+    put(shop.place, "admin/src/old.test.ts", "!fail")
+    shop.begin()
+    r = shop.gate("command")
+    assert not r.ok and r.detail.startswith(
+        "admin-unit: exit 1: 1 of 4 tests failed. admin/src/old.test.ts: sums")
 
 
 def test_an_entry_with_no_test_file_yet_fails_nothing_and_is_said(shop):
@@ -522,12 +528,14 @@ def test_an_entry_with_no_test_file_yet_fails_nothing_and_is_said(shop):
     assert not shop.gate("command").ok
     shop.begin()
     r = shop.gate("command")
-    assert not r.ok and "no test file" in r.detail
+    assert r.ok and r.skipped and r.detail.startswith("nothing was run: ") \
+        and r.detail.count("no test file of it is there") == 2
 
 
 def test_each_entry_has_its_own_times(tmp_path, monkeypatch):
     shop = Shop(tmp_path, monkeypatch, timeout=50, suite_timeout=1)
     put(shop.place, ADMIN, "!hang")
+    shop.begin()
     r = shop.gate("command")
     assert r.broke and r.detail.startswith(
         "the whole suite admin-unit timed out after 1s")
@@ -755,8 +763,10 @@ def test_a_run_over_two_suites_ends_done(web, capsys):
     assert "tests: web-unit on vitest in web; admin-unit on vitest in admin." \
         in page.split("## ")[0]
     gates = read(web.folder() / "gates.md")
-    assert "FAIL command - admin-unit: exit 1: 1 of 4 tests failed" in gates
-    assert "PASS command - web-unit: exit 0: 4 tests ran in 2 files, none" \
+    assert "FAIL command - one of this run's own tests: " + ADMIN \
+        + ": 1 of 2 tests failed" in gates
+    assert "PASS command - this run's own tests are green: " + WEB + ", " \
+        + ADMIN + "; web-unit: exit 0: 4 tests ran in 2 files, none" \
         " failed; admin-unit: exit 0: 4 tests ran" in gates
     assert "2 test files red before the code and green now" in gates
     assert " (in admin)" in page.split("## see the fix by hand")[1]

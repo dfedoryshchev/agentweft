@@ -663,10 +663,12 @@ def suite_line(suite, place, run):
     missing = not_there(suite.start or suite.words[:1], at)
     if missing:
         return Line(FAIL, what, missing)
+    late = "the whole of it runs once a step's code has passed, and doctor" \
+        " does not run it: " if suite.when == suites.END else ""
     if suite.by_exit:
-        return Line(OK, what, "the program of its command is there. a run"
-                    " starts only once the command ends in exit 0, which"
-                    " doctor does not run: " + whole)
+        return Line(OK, what, "the program of its command is there. " + (
+            late or "a run starts only once the command ends in exit 0, which"
+            " doctor does not run: ") + whole)
     if suite.control is None:
         return Line(WARN, what, "its runner is there. it names no control:, so"
                     " nothing shows before a run's first step that the runner"
@@ -686,9 +688,9 @@ def suite_line(suite, place, run):
             suitegates.named_in(file, ran.outcome)) + ". make `"
             + suitegates.typed(suite, file) + "` pass in " + str(at)
             + ", or raise its timeout:" * ran.late)
-    return Line(OK, what, "the control test " + file + " is green. a run"
-                " starts only once the whole suite is green too, which doctor"
-                " does not run: " + whole)
+    return Line(OK, what, "the control test " + file + " is green. " + (
+        late or "a run starts only once the whole suite is green too, which"
+        " doctor does not run: ") + whole)
 
 
 def not_there(start, place):

@@ -31,7 +31,9 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from . import suites, testledger, testlog
-from .gates.base import captured, fresh_python, not_found
+from .gates.base import (Gate, Result, captured, fresh_python, not_found,
+                         observing)
+from .shellwrite import other_share
 from .snapshot import WHOLE_FILE, _sha, changed, take
 
 LINE = "TEST:"
@@ -155,7 +157,8 @@ def started(suite, place, seconds, read, file=None, keep=None, own=False):
         if suite.by_exit else "test", state=o.state, said=bare(
             testlog.hidden(o.said), place), seconds=ran.took, id=state,
         moved=moved, failed=list(o.failed) if file is None
-        else [] if o.state in (suites.GREEN, suites.BROKE) else [file])
+        else [file] if o.state in (suites.RED, suites.LOAD, suites.STRAY,
+                                   suites.REFUSED) else [])
     return ran
 
 
@@ -271,7 +274,8 @@ def ready(fm, runs, place, resuming=False, carrying=False, own=False):
     every test the way a missing module does, and only this tells the two
     apart. each whole suite has to be green then too, when a gate of the leg
     runs it, and one that is only a command always, for its red: a step would
-    be sent back for each red that was there before it. `runs(step,
+    be sent back for each red that was there before it. a suite that is
+    `when: end` is not run whole here. `runs(step,
     gate)` says whether the leg can start a gate; with none of them on a suite
     nothing is run. a resumed leg finds the place as a step left it, so there
     only a runner that cannot run refuses, a control that is not green is
@@ -289,7 +293,16 @@ def ready(fm, runs, place, resuming=False, carrying=False, own=False):
     if wrong:
         raise ValueError(REFUSED + "tests: " + wrong)
     timed = [] if resuming else [g for g in gates if g["gate"] == "command"]
-    whole = [s for s in found if timed or s.by_exit and not resuming]
+    if all(map(suites.waits, found)) and not (resuming or carrying) and any(
+            g["gate"] == "red-test" for g in gates):
+        raise ValueError(
+            REFUSED + "tests: " + " and ".join(s.name for s in found) + (
+                " is" if len(found) == 1 else " are") + " only a command and"
+            " when: end, so nothing reads it before the code and no test can"
+            " be shown red. leave when: out, or name a suite beside it that"
+            " runs after each step")
+    whole = [s for s in found if s.when != suites.END
+             and (timed or s.by_exit and not resuming)]
     commands = ["`" + typed(s, s.control) + "`" + inside(s)
                 for s in found if s.control] \
         + ["`" + typed(s) + "`" + inside(s) for s in whole]
@@ -513,8 +526,6 @@ def _file(said, place):
     """-> `said` as a path from `place` when it is a file in it, else "".
     either separator splits it, on every system. one that starts with a dash
     would reach the runner as an option."""
-    from .gates.redtest_gate import other_share
-
     said = said.strip().rstrip(".").strip()
     if not said or said.startswith("-") or other_share(said, place):
         return ""
@@ -720,9 +731,32 @@ def looking(gate, cmd, place, side):
     return look
 
 
+def left_to_end(gate, cmd, files):
+    """-> the ones of `files` that nothing runs before the end
+    (`suites.waits`), but for one the red proof is on: only its own run closes
+    that."""
+    proof = held(gate.order)
+    return [f for f in files if f not in proof
+            and any(suites.waits(s) for s in [of_file(cmd, f)[0]] if s)]
+
+
+def at_the_end(cmd, files):
+    names = list(dict.fromkeys(of_file(cmd, f)[0].name for f in files))
+    return ", ".join(files) + (" is" if len(files) == 1 else " are") + " of " \
+        + " and ".join(names) + ", which only runs whole and only at the end"
+
+
 def green(gate, cmd, files, place):
     said, look = [], looking(gate, cmd, place, "place")
+    later = left_to_end(gate, cmd, files)
+    if later and len(later) == len(files):
+        out = gate.ok("nothing was run: " + at_the_end(cmd, later))
+        out.skipped = True
+        return naming(out, files)
     for f in files:
+        if f in later:
+            said.append(at_the_end(cmd, [f]))
+            continue
         suite, ran = look(f)
         if ran.outcome.state != suites.GREEN:
             return failed(gate, ran, "not green: " + named_in(f, ran.outcome),
@@ -754,12 +788,18 @@ def red(gate, cmd, files, place):
         return lost
     shown, titles, pins, after, beside, would = {}, {}, [], [], [], []
     look, exits, still = looking(gate, cmd, place, "place"), {}, []
-    for f in asked + extra:
+    later = left_to_end(gate, cmd, asked + extra)
+    if later:
+        still.append("not shown red: " + at_the_end(cmd, later))
+        would.append(still[0])
+    for f in [f for f in asked + extra if f not in later]:
         suite, ran = look(f)
         if suite.by_exit and ran.outcome.state == suites.RED and not code:
             began = (start.exits or {}).get(suite.name) \
                 if start is not None and start.hashed else None
-            if proof and began not in (None, suites.GREEN):
+            # a suite of the end is not read as the run starts
+            if proof and began != suites.GREEN and (
+                    began or suite.when == suites.END):
                 if f in proof:
                     still.append(f + " is still red as given: "
                                  + ran.outcome.said)
@@ -819,6 +859,11 @@ def red(gate, cmd, files, place):
             would.append(holds_none(suite, f, ran.outcome, start)
                          or f + " was added, the " + LINE + " line does not"
                          " name it, and it shows nothing: " + said)
+    if not proof and not shown and not code and later:
+        return gate.fail(still[0] + ". put the test that is red before the"
+                         " code in a suite that runs after each step: "
+                         + ", ".join(s.name for s in every_of(cmd)
+                                     if not suites.waits(s)))
     if not proof and not shown and not code:
         deaf = list(dict.fromkeys(s.name for s in (
             of_file(cmd, f)[0] for f in files) if s.by_exit))
@@ -1205,25 +1250,130 @@ def no_load_proof(suite, file, outcome, place, seconds=None):
 # --- the command gate
 
 
+def due_now(cmd, moment, start, order, known=True):
+    """-> (what of the suites of `cmd` to start at `moment` (`suites.due`),
+    the files changed since `start`, None when it is not the run's own and so
+    not `known`)."""
+    found = every_of(cmd)
+    ledger, now = found[0].ledger, start.every()
+    # what the end only observes may not stop the next go in its place
+    own = [t for t in own_tests(cmd, start, order) if not (
+        END_OBSERVES and t["by"] == FAILED_LATE)] if known else []
+    # a test file that is gone is a change too
+    files = changed(start.at_start(), now) if known else None
+    return suites.due(
+        found, moment, files, own,
+        None if ledger is None else ledger.this_leg(),
+        {s.name: testledger.state_of(testledger.guarded(found, s, now), {})[0]
+         for s in found}), files
+
+
+def in_turn(found, start, whole, ask, still):
+    """-> each Due of `whole`, then once more each suite of `found` that a
+    start of another made due: a command may write a file that one before it
+    was run on. `ask()` gives what is due then. `still` gets {suite: the files
+    that moved so} for the ones that are due yet after that."""
+    def now():
+        files = start.every()
+        return {s.name: testledger.guarded(found, s, files) for s in found}
+
+    if len(found) == 1 or not whole:
+        yield from whole
+        return
+    then = now()
+    last = dict(then)
+    for _ in range(2):
+        for due in whole:
+            yield due
+            then = now()
+            last[due.suite.name] = then[due.suite.name]
+        moved = {name: changed(files, then[name])
+                 for name, files in last.items()}
+        whole = [d for d in ask() if not d.files and moved[d.suite.name]] \
+            if any(moved.values()) else []
+        if not whole:
+            return
+    still.update((d.suite.name, moved[d.suite.name]) for d in whole)
+
+
+def not_settled(still):
+    """-> {suite: what is said in place of its green} for `in_turn`'s
+    `still`."""
+    return {name: name + ": green, before " + testledger.files_said(files)
+            + " moved, which a start of another suite wrote"
+            for name, files in still.items()}
+
+
+def own_tests(cmd, start, order):
+    """-> [{"suite", "file", "by"}] the run's own tests: each file its red
+    proof is on, each it wrote or changed, and each that failed in it at any
+    start so far but the retro's, that is still there."""
+    found = every_of(cmd)
+    by = dict.fromkeys(sorted(held(order)), "the red proof is on it")
+    for f in written(cmd, start):
+        if any(suites.named_as_test(s, f) for s in found if runs(s, f)):
+            by.setdefault(f, "this run wrote it")
+    ledger = found[0].ledger
+    for line in ledger.lines if ledger is not None else ():
+        if line["moment"] == testledger.RETRO:
+            continue
+        for f in line.get("failed") or ():
+            by.setdefault(f, FAILED_LATE if line["moment"] == suites.END
+                          else "it failed in this run")
+    return [{"suite": of_file(cmd, f)[0].name, "file": f, "by": why}
+            for f, why in by.items()
+            if not other_share(f, start.place)
+            and (start.place / f).is_file() and of_file(cmd, f)[0]]
+
+
 def every(gate, cmd, why):
-    """-> what the command gate says of a run of every file of each suite, the
-    first that is not green ending it. `why` is the gate's words on which
-    command it picked. each test file of the place has to be in its suite's
-    results with a test that ran, but the ones no test of ran as the run
-    started. one suite of several that holds no test file, and held none then,
-    is not started."""
+    """-> what the command gate says of what is due after a step (`suites.due`),
+    the first that is not green ending it: the run's own tests, then the whole
+    of each suite that guards a changed file. `why` is the gate's words on
+    which command it picked. each test file of the place has to be in its
+    suite's results with a test that ran, but the ones no test of ran as the
+    run started, which are not asked after by themselves either. one suite of
+    several that holds no test file, and held none then, is not started, unless
+    a start of it showed that it does (`Ledger.no_test`)."""
     place, start = place_of(gate), gate.start
-    if start is None or not start.hashed:
+    known = start is not None and start.hashed
+    if not known:
         start = take(place)
     there, all_of = found(start), every_of(cmd)
-    said, ran_one, off = [], False, 0
-    for suite in all_of:
+
+    def ask():
+        return due_now(cmd, suites.STEP, start, gate.order, known)
+
+    todo, moved_now = ask()
+    said, ran_one, off, own = [], False, {}, []
+    off_then = {*(start.left_out or ()), *(start.idle or ())}
+    for due in [d for d in todo if d.files]:
+        for f in due.files:
+            because(due)
+            ran = one(due.suite, f, place, seconds_of(gate, due.suite),
+                      keeper(gate, "place"))
+            if ran.outcome.state == suites.NONE and f in off_then:
+                continue
+            if ran.outcome.state != suites.GREEN:
+                return failed(gate, ran, "one of this run's own tests: "
+                              + named_in(f, ran.outcome) + why, due.suite)
+            own.append(f)
+    if own:
+        ran_one = True
+        said.append("this run's own tests are green: " + short(own))
+    whole, of_each, still = [], {}, {}
+    for due in in_turn(all_of, start, [d for d in todo if not d.files],
+                       lambda: ask()[0], still):
+        suite = due.suite
+        whole.append(due)
+        because(due)
         files = files_of(suite, start)
         called = suite.name + ": " if len(all_of) > 1 else ""
         if called and not suite.by_exit and not files \
-                and not any(runs(suite, f) for f in there):
-            said.append(called + "no test file of it is there, so it was not"
-                        " started")
+                and not any(runs(suite, f) for f in there) \
+                and (suite.ledger is None or suite.ledger.no_test(suite)):
+            of_each[suite.name] = called + "no test file of it is there, so" \
+                " it was not started"
             if suite.ledger is not None:
                 suite.ledger.left(suite, "no test file of it is there")
             continue
@@ -1240,16 +1390,112 @@ def every(gate, cmd, why):
                 + key("suite_timeout", suite, cmd))
         if ran.outcome.state != suites.GREEN:
             return failed(gate, ran, called + ran.outcome.said + why, suite)
-        said.append(called + ran.outcome.said)
-        ran_one, off = True, off + ran.outcome.skipped
+        of_each[suite.name] = called + ran.outcome.said
+        ran_one, off[suite.name] = True, ran.outcome.skipped
+    of_each.update(not_settled(still))
+    said += [*of_each.values(), *not_started(all_of, whole, moved_now)]
     if not ran_one:
-        return gate.fail("; ".join(said) + why)
+        out = gate.ok("nothing was run: " + "; ".join(said) + why)
+        out.skipped = True
+        return out
     out = gate.ok("; ".join(said) + why)
-    if start.skipped is not None and off > start.skipped:
-        out.would = [READ + "tests skipped by the whole suite: " + str(off)
+    many = sum(off.values())
+    would = [READ + w for w in not_settled(still).values()]
+    if start.skipped is not None and many > start.skipped:
+        would.append(READ + "tests skipped by the whole suite: " + str(many)
                      + " now, " + str(start.skipped) + " as the run started, so"
-                     " read which are off"]
+                     " read which are off")
+    out.would = would or out.would
     return out
+
+
+def because(due):
+    if due.suite.ledger is not None:
+        due.suite.ledger.why = [dict(r) for r in due.why]
+
+
+def not_started(found, whole, files):
+    """-> the words on the suites a step left alone, [] for none: the ones that
+    guard nothing of `files`, the ones green on these very files, and the ones
+    that wait for the end."""
+    left = [s for s in found if s.when != suites.END
+            and all(d.suite is not s for d in whole)]
+    guards = [s.name for s in left if any(
+        suites.guarding([s], f) for f in files or ())]
+    idle = [s.name for s in left if s.name not in guards]
+    end = [s.name for s in found if s.when == suites.END and any(
+        suites.guarding([s], f) for f in files or ())]
+    return ([", ".join(guards) + ": green on these files already"]
+            if guards else []) + (
+        [", ".join(idle) + ": not started, nothing it guards changed"]
+        if idle else []) + (
+        [", ".join(end) + ": runs whole at the end"] if end else [])
+
+
+# --- the end
+
+# the gate name of what runs once a step that writes product code has passed.
+# it observes: what would have sent the step back is written down and stops
+# nothing, until a measured run has read what it says as true
+AT_END, END_OBSERVES = "end-suites", True
+FAILED_LATE = "it failed at the end of this run"
+
+
+def at_end(run, step):
+    """-> the Result of the whole of each `when: end` suite that guards the
+    change, None when none does. one that is green on these very files already
+    is not started again. every one is run, so what failed is known whole."""
+    cmd = next((g["command"] for s in run.fm.steps for g in s.get("gates")
+                or [] if of(g.get("command"))), None)
+    start = run.start
+    if cmd is None or start is None or not start.hashed \
+            or all(s.when != suites.END for s in every_of(cmd)) \
+            or (getattr(run, "skipped", None) or {}).get("command"):
+        return None
+    todo, files = due_now(cmd, suites.END, start, run.order)
+    ends = [s for s in every_of(cmd) if s.when == suites.END and any(
+        suites.guarding([s], f) for f in files)]
+    if not ends:
+        return None
+    for s in ends:
+        if s.ledger is not None:
+            s.ledger.at(suites.END, step)
+    kept, there = run.tests_kept(), found(start)
+    good, bad, broke, needs, still = {}, {}, {}, None, {}
+    for due in in_turn(every_of(cmd), start, todo, lambda: due_now(
+            cmd, suites.END, start, run.order)[0], still):
+        suite = due.suite
+        for held_ in (good, bad, broke):
+            held_.pop(suite.name, None)
+        because(due)
+        files = files_of(suite, start)
+        # it was not run as the run started, so what it leaves out is not known
+        ran = suite_run(suite, start.place, suite.suite_timeout or cmd.given,
+                        files, None, kept.to(AT_END, "place") if kept else None,
+                        [f for f in files if f not in there
+                         and not suites.named_as_test(suite, f)])
+        words = suite.name + ": " + ran.outcome.said
+        if ran.outcome.state == suites.GREEN:
+            good[suite.name] = words
+            continue
+        words += ". run `" + typed(suite) + "` in " + str(suite.at(start.place))
+        (broke if ran.outcome.state == suites.BROKE else bad)[
+            suite.name] = words
+        needs = needs or ran.needs
+    if not bad and not broke:
+        already = [s.name + ": green on these files already" for s in ends
+                   if s.name not in good]
+        good.update(not_settled(still))
+        return Result(AT_END, True, "; ".join([*already, *good.values()]))
+    out = Result(AT_END, False, "; ".join([*bad.values(),
+                                           *broke.values()]) + (
+        ". " + ("it was" if len(bad) == 1 else "they were") + " not run before"
+        " the code, so whether this change made that red is not known"
+        if bad else ""), broke=not bad)
+    out.needs = needs
+    gate = Gate()
+    gate.observe = END_OBSERVES
+    return observing(gate, out)
 
 
 # --- the red-first gate
@@ -1285,11 +1531,14 @@ def red_first(gate, cmd):
     lost = homeless(gate, cmd, todo)
     if lost is not None:
         return lost
+    later = left_to_end(gate, cmd, todo)
+    if later:
+        would.append("not shown red: " + at_the_end(cmd, later))
     beside_of, look = kept_of(cmd, start), looking(gate, cmd, place, "with")
     # read before the start below, which may store a snapshot
     for f in [f for f in todo if of_file(cmd, f)[0].by_exit]:
         beside_of(f)
-    for f in todo:
+    for f in [f for f in todo if f not in later]:
         suite, ran = look(f)
         state, said = ran.outcome.state, named_in(f, ran.outcome)
         helper = "" if f in proved else holds_none(suite, f, ran.outcome,

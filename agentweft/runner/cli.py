@@ -371,6 +371,10 @@ def cmd_help():
                                   its flags
   agentweft worktree [remove <run-id> [--force]]   the runs' own
                                   worktrees, or remove one
+  agentweft tests <run-id> --own [--print]   run that run's own tests on the
+                                  project's suites again: the ones it wrote,
+                                  the ones it showed red and each that failed
+                                  in it; --print only their commands
   python rollup.py [--flow x] [--failed]
 
 from a clone, run.py takes the same words as `agentweft`. --help or -h
@@ -719,6 +723,12 @@ def cmd_worktree():
     return worktrees.cmd()
 
 
+def cmd_tests():
+    from . import owntests
+
+    return owntests.cmd()
+
+
 # the commands that look in the folder `--flows` names; `size` does only for
 # the flow it is given
 READ_FLOWS = ("list", "show", "step", "doctor", "check", "vocab")
@@ -852,8 +862,8 @@ COMMANDS = {"init": cmd_init, "list": cmd_list, "show": cmd_show,
             "check": cmd_doctor, "settings": cmd_settings,
             "workflow": cmd_workflow,
             "vocab": cmd_vocab, "verify": cmd_verify, "bench": cmd_bench,
-            "worktree": cmd_worktree, "size": cmd_size, "patch": cmd_patch,
-            "--help": cmd_help, "-h": cmd_help}
+            "worktree": cmd_worktree, "tests": cmd_tests, "size": cmd_size,
+            "patch": cmd_patch, "--help": cmd_help, "-h": cmd_help}
 COMMANDS.update(doorcli.COMMANDS)
 RESERVED = ("status", "events", "questions", "answer", "cancel", "resume",
             "report", "capabilities", "doctor", "check", "provider", "mcp",

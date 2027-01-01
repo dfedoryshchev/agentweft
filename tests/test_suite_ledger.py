@@ -76,7 +76,8 @@ def test_every_start_of_a_runner_is_on_the_ledger(shop):
     assert red["moved"] == {WEB: shop.start.sha_now(WEB)}
     # the control test run beside a file that did not load
     assert control["file"] == "web/src/old.test.ts"
-    assert [(l["whole"], l["file"]) for l in lines[2:4]] == [(True, None)] * 2
+    assert [(l["whole"], l["file"]) for l in lines[2:4]] == [
+        (False, WEB), (True, None)]
     assert all(isinstance(l["seconds"], int) for l in lines)
     # paths from the top of the place, and none to it
     assert str(shop.tmp) not in read(shop.folder / "tests.json")
@@ -85,6 +86,7 @@ def test_every_start_of_a_runner_is_on_the_ledger(shop):
 def test_a_whole_run_keeps_the_files_that_failed(shop):
     put(shop.place, "web/src/b.test.ts", "count")
     put(shop.place, "web/src/c.test.ts", "!load count")
+    shop.begin()
     shop.gate("command")
     assert shop.lines()[0]["failed"] == ["web/src/b.test.ts",
                                          "web/src/c.test.ts"]
@@ -176,6 +178,24 @@ def test_an_unreadable_ledger_is_never_a_green_standing(shop, text):
         " of what ran does not read, so nothing is known of it"
 
 
+@pytest.mark.parametrize("more, reads", [
+    ({}, True), ({"file": None}, False), ({"file": 5}, False),
+    ({"failed": 5}, False), ({"failed": [5]}, False),
+    ({"whole": True, "file": None}, True), ({"whole": True, "file": 5}, False)])
+def test_a_line_of_another_shape_makes_the_record_unread(tmp_path, more, reads):
+    """what reads the lines takes a file's name for one."""
+    held = line("red", **dict({"whole": False, "file": WEB, "failed": [WEB]},
+                              **more))
+    (tmp_path / testledger.FILE).write_text(json.dumps({"starts": [held]}),
+                                            encoding="utf-8")
+    assert testledger.read(tmp_path) == ([held] if reads else None)
+    del held["file"]
+    (tmp_path / testledger.FILE).write_text(json.dumps({"starts": [held]}),
+                                            encoding="utf-8")
+    # only a start of the whole is of no file
+    assert testledger.read(tmp_path) == ([held] if held["whole"] else None)
+
+
 def test_what_a_step_writes_to_the_ledger_is_put_back(shop):
     put(shop.place, "web/src/util.ts", "export const b = 1")
     put(shop.place, WEB, "count")
@@ -183,7 +203,7 @@ def test_what_a_step_writes_to_the_ledger_is_put_back(shop):
     file = shop.folder / "tests.json"
     was = file.read_bytes()
     file.write_bytes(was.replace(b'"red"', b'"green"'))
-    assert "red: exit 1" in shop.head()[0]
+    assert "red: " + WEB + ": 1 of 2 tests failed" in shop.head()[0]
     assert file.read_bytes() == was
 
 
@@ -233,6 +253,21 @@ LATER = ("c", {"src/a.ts": "2", SHOP + "/b.ts": None})
      "not run: no step started it"),
     ([line("green", whole=False, file="src/a.test.ts")], NOW, ["src/a.ts"],
      "not run: only 1 of its files, by itself"),
+    # a red of one file by itself, one that is green again, and a helper
+    ([line("green"), line("red", whole=False, file="src/a.test.ts",
+                          said="1 of 2 tests failed")], NOW, ["src/a.ts"],
+     "red: src/a.test.ts: 1 of 2 tests failed"),
+    ([line("red", whole=False, file="src/a.test.ts"), line("green")], NOW,
+     ["src/a.ts"], "green on the final state: 4 tests ran"),
+    # two whole runs whose lines read the same, and a red between them
+    ([line("green"), line("red", whole=False, file="src/a.test.ts"),
+      line("green")], NOW, ["src/a.ts"],
+     "green on the final state: 4 tests ran"),
+    ([line("green"), line("red", whole=False, file="src/a.test.ts"),
+      line("green", whole=False, file="src/a.test.ts")], NOW, ["src/a.ts"],
+     "green on the final state: 4 tests ran"),
+    ([line("green"), line("none", whole=False, file="src/tool.ts")], NOW,
+     ["src/a.ts"], "green on the final state: 4 tests ran"),
     ([], NOW, None, "not run: no step started it"),
     (None, NOW, [], testledger.UNREAD),
 ])
@@ -256,14 +291,10 @@ def test_a_green_on_files_that_moved_since_is_said_as_before_they_moved(shop):
     assert shop.head() == [
         "- web-unit on vitest in web, green on the final state: 2 tests ran in"
         " 1 file, none failed",
-        "- admin-unit on vitest in admin, green on the final state: 2 tests"
-        " ran in 1 file, none failed"]
+        "- admin-unit on vitest in admin, not run: nothing it guards changed"]
     put(shop.place, "web/src/util.ts", "export const c = 1")
-    first, second = shop.head()
-    assert first == "- web-unit on vitest in web, green, before" \
+    assert shop.head()[0] == "- web-unit on vitest in web, green, before" \
         " web/src/util.ts moved"
-    # which may read a file of web
-    assert second.endswith(", green, before web/src/util.ts moved")
 
 
 def test_a_changed_file_no_suite_guards_is_said(shop):

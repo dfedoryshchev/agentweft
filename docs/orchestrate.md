@@ -439,9 +439,11 @@ slash; `start:` alone is read from the folder. a suite with no `in:` lives at th
 top. each test file is of one suite, by `files:`: one that two of them name is
 refused, as the file is read where the globs show it and as the run starts where a
 file does. a test on a `TEST:` line that no suite names is sent back. every suite
-has its own control, times and commands, and all of them are run as the run starts
-and by each command gate, in the order they are written; the first that is not green
-ends it. one that holds no test file yet is said and not started.
+has its own control, times and commands, and each that is `when: step` is run as the
+run starts, in the order they are written; the first that is not green ends it. one
+that holds no test file yet is said and not started. one whose `files:` name no file of
+the place, though its runner ran tests, is started like any other, and the head names it
+and its `files:`: a glob there is from the top of the place and not from `in:`.
 
 a helper or a config that moves after a test was shown red has that red shown again,
 or not counted once the code is there. with several suites that is asked of each
@@ -482,12 +484,46 @@ beside a given one is `not shown red`, since the command was red before it, and 
 that moves has the given one not counted, before the code too: no later start of the
 command can show it red alone. `--continue <run>` takes another run's proof on.
 
-`guards:` and `when:` (`step`, as when it is left out, or `end`) are read and
-checked, and change nothing yet: every suite is run at each command gate. a
-`guards:` glob that matches no file, and an `in:` that is no folder there, refuse
-the run before any step. `agentweft doctor` says the same of both, looks at the runner
-and the control of each suite in its own folder, and names the `files:` that name no
-test file of the place.
+a suite guards the files of its folder (every file, for one with no `in:`), the ones
+its `guards:` globs name and its own test files. `guards:` say when a suite is started
+and nothing else: a file a suite reads outside its own folder belongs under its own
+`guards:`. left out there, the suite is not started when only that file moves, and the
+head says `not run: nothing it guards changed`. what runs when goes by that:
+
+- after a step, at the command gate: first this run's own tests, file by file (the ones
+  its red proof is on, the ones it wrote, each that failed in it so far); a red there
+  starts nothing longer. then the whole of each `when: step` suite, as when `when:` is
+  left out, that guards a file changed since the run started. one that guards none of
+  them, or ran green on these very files in this leg, is not started, and the gate says
+  so. with no changed file at all each of them runs. a project's only suite runs whole
+  and no file of it alone.
+- at the end, once a step that writes product code has passed its own gates: the whole
+  of each `when: end` suite that guards the change, under `end-suites`, unless it ran
+  green on these very files. such a suite is not run whole before that, as the run
+  starts either, only its `control:` and this run's own files of it. what is red or
+  could not start there is said on the head and in `gates.md` as what would have sent
+  the step back; it stops nothing yet.
+
+a command may write files, as a backend's build writes the client a frontend is tested
+on. so after the last start of either gate what is due is asked once more, and a suite
+whose files a start of another suite moved is started again, once. one whose files are
+still moved so after that is said as `green, before <files> moved`, and not as green. a
+run that is carried on starts each suite that is due again: a green counts only in the
+leg that made it, since an sdk or a database may have moved between the two.
+
+an `end` suite that is only a command takes no file alone, so no test of it is shown
+red and no step starts it: the test that is red first goes in a suite that runs after
+each step, and a project with no such suite is refused before any step. a failing test
+given with `--continue <commit>` is the exception: the command is started for that one.
+a test the retro adds to an `end` suite is judged by its own run and not by the whole,
+and to one that is only a command it is put back, since nothing shows it green. a
+`guards:` glob that matches no file, and an `in:` that is no folder there, refuse the
+run too. `agentweft doctor` says the same of both, looks at the runner and the control of
+each suite in its own folder, and names the `files:` that name no test file of the place.
+
+the run's own tests are kept in its folder, and `agentweft tests <run> --own` runs them
+again from any later session; with `--print` it writes their commands, one a line, to
+start at the top of the place.
 
 each start of a suite's runner leaves a line in the run's folder, `tests.json`: the
 suite, the file or the whole of it, what it showed, the seconds, and one hash of every
@@ -602,7 +638,7 @@ above stops there. a flow with
 `red_proof: own-step` shows its red by a replay alone, and cannot run on a
 declared suite.
 
-the command gate runs every file and reads the same table for all of them: it
+the command gate runs every file of a suite and reads the same table for all of them: it
 passes on tests that ran, none of which failed, with the exit 0. a run in which
 no test ran, or each was skipped, fails, and so does an error outside the
 tests, in its own words. so does a test file of the place that `files:` names and
