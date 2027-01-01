@@ -471,8 +471,15 @@ test that was there and was updated is shown the same way. such a run ends
 failed, tell a test that fails from one that does not build, or show that any test ran.
 each reading costs the whole command, and the red-test gate says how long it took. a
 performance test is an entry like any other: its command says green or red by its own
-threshold. a run cannot start on such a suite red, with `--continue <commit>` either,
-since nothing shows which test is what fails; `--continue <run>` takes its proof on.
+threshold. a run on such a suite that is red as it starts is refused, unless the
+operator gives the failing test with `--continue <commit>`: that says which test is what
+fails, so the start's exit is taken as its red, the same command's exit 0 with the
+change as its green, and the head says `red as given, by exit code`. a changed file of
+the tests that `files:` does not name shows no red, so it refuses that start, as a helper
+does on any suite: give it in an earlier commit. a test written
+beside a given one is `not shown red`, since the command was red before it, and a helper
+that moves has the given one not counted, before the code too: no later start of the
+command can show it red alone. `--continue <run>` takes another run's proof on.
 
 `guards:` and `when:` (`step`, as when it is left out, or `end`) are read and
 checked, and change nothing yet: every suite is run at each command gate. a

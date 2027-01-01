@@ -477,7 +477,8 @@ class Snapshot(object):
         # was red then, the files whose every test was skipped, and how many
         # tests were (`suitegates.ready`)
         self.left_out = self.suite_red = self.idle = self.skipped = None
-        # {suite name: green or red} of each suite known by its exit alone
+        # {suite name: green, or what was said of its red} of each suite known
+        # by its exit alone
         self.exits = None
         # {path from the top of the repo: the sha256 the test-edits check
         # passed it at} of the test files a later leg cannot compare

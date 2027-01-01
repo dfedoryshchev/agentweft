@@ -448,8 +448,12 @@ def test_the_start_reading_is_said_and_a_red_one_refuses(api, capsys):
         api.ready()
     assert "the whole suite is not green as it is: exit 1 (by exit code)" \
         in str(e.value)
-    # nothing shows that one given test is what fails, so none is carried
-    assert "--continue" not in str(e.value)
+    assert "a failing test that is there for this very task is given with" \
+        " --continue HEAD" in str(e.value)
+    began = api.ready(carrying=True)
+    assert began.exits["api-unit"].startswith("exit 1 (by exit code). the")
+    assert "red as the run starts, and carried: exit 1" \
+        in capsys.readouterr().out
 
 
 def test_a_flow_with_no_command_gate_still_takes_the_start_reading(
@@ -473,17 +477,138 @@ def test_a_picked_up_run_holds_the_reading_and_the_proof(api, tmp_path):
     assert api.gate("red-first").tests[0]["before"] == "red"
 
 
-def test_a_run_goes_on_from_another_runs_proof_and_not_from_a_commit(
-        api, tmp_path):
+def test_a_run_goes_on_from_another_runs_proof(api, tmp_path):
     put(api.place, NEW, "discount")
     api.proves()
     api.order.save(tmp_path / "run")
     now = snapshot.take(api.place)
     assert redorder.carry_run(tmp_path / "run", "one", now)[0]["seen"][NEW][
         0] == suites.EXIT
-    proof, why = redorder.carry_commit(now, "HEAD", api.order.cmd)
-    assert proof is None and "nothing shows that this file is what fails" \
-        in why
+
+
+# --- a failing test the operator gives, --continue <commit>
+
+
+GIVEN = "red as given, by exit code: exit 1. the runner said: Error:" \
+    " TotalTests.cs asks for discount"
+
+
+def given(api, word="discount"):
+    """a run started on NEW, which fails and is not committed."""
+    put(api.place, NEW, word)
+    began = api.ready(carrying=True)
+    api.start = snapshot.take(api.place)
+    suitegates.keep_start(api.start, began)
+    api.order = redorder.Order(api.start, cmd=api.order.cmd)
+    api.order.proof, why = redorder.carry_commit(api.start, "HEAD",
+                                                 api.order.cmd)
+    return why
+
+
+def test_a_failing_test_that_is_given_is_the_red_and_its_exit_0_the_green(api):
+    assert given(api) == ""
+    # the reading the start took is the red: no second start of the command
+    assert len(api.ran()) == 2
+    seen, = api.order.proof["seen"].values()
+    assert seen[:2] == [suites.EXIT, GIVEN]
+    assert list(api.order.proof["tests"]) == [NEW]
+    assert api.order.before("worker.md", "product") == ""
+    r = api.gate("red-first")
+    assert not r.ok and "does not pass with the change" in r.detail
+    put(api.place, CODE, "old discount")
+    r = api.gate("red-first")
+    assert r.ok and [(t["before"], t["kind"]) for t in r.tests] == [
+        ("red", GIVEN)]
+    assert r.detail == "1 test file red before the code and green now: " \
+        + NEW + "; red as given, by exit code: " + NEW
+
+
+def test_a_given_test_that_is_green_as_the_run_starts_is_no_red(api):
+    put(api.place, NEW, "old")
+    began = api.ready(carrying=True)
+    api.start = snapshot.take(api.place)
+    suitegates.keep_start(api.start, began)
+    proof, why = redorder.carry_commit(api.start, "HEAD", api.order.cmd)
+    assert proof is None and why == NEW + " is not red in the place as it" \
+        " starts (green, api-unit ends in exit 0 with it there)"
+
+
+def test_a_command_that_did_not_start_or_end_is_no_given_red(tmp_path,
+                                                             monkeypatch):
+    api = Api(tmp_path, monkeypatch, ready=False, run=["no-such-program"])
+    put(api.place, NEW, "discount")
+    with pytest.raises(ValueError, match="not on PATH"):
+        api.ready(carrying=True)
+    api.start = snapshot.take(api.place)
+    proof, why = redorder.carry_commit(api.start, "HEAD", api.order.cmd)
+    assert proof is None and "could not run: not on PATH" in why
+
+
+def test_a_given_test_that_moved_since_is_not_counted(api):
+    given(api)
+    put(api.place, CODE, "old price")
+    put(api.place, NEW, "price")
+    r = api.gate("red-first")
+    assert r.tests[0]["before"] == "not shown red"
+    assert "it has changed since the red was read" in r.would[0]
+
+
+def test_a_helper_moved_beside_a_given_red_has_it_not_counted(api):
+    """the command was red before the helper moved, so no start of it since
+    shows the given test red beside the helper as it is now."""
+    fixture = "api/tests/Fixture.cs"
+    put(api.place, fixture, "broken")
+    git(api.place, "add", ".")
+    git(api.place, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
+        "-qm", "a fixture")
+    assert given(api) == ""
+    put(api.place, fixture, "mended")
+    r = api.red(NEW)
+    assert r.ok and not r.files and " is still red as given: " in r.detail
+    assert not api.order.joins("tester.md", [r])
+    put(api.place, CODE, "old discount")
+    r = api.gate("red-first")
+    assert r.ok and r.tests[0]["before"] == "not shown red"
+    assert r.would[0].startswith(
+        "to read: " + NEW + " is not counted as red then green: " + fixture)
+
+
+def test_a_helper_beside_a_given_test_is_no_red_test_of_its_own(api):
+    """the exit is not 0 whatever file is asked after."""
+    put(api.place, "api/tests/Fixture.cs", "new")
+    assert given(api) == (
+        "api/tests/Fixture.cs is not red in the place as it starts (files: of"
+        " api-unit do not name it, so the exit of api-unit shows no red of"
+        " it)")
+    assert api.order.proof is None
+
+
+def test_a_word_a_given_red_printed_is_hidden_as_it_is_kept(api, tmp_path):
+    word = "sk-ant-api03-" + "Ab9" * 20
+    assert given(api, word) == ""
+    assert api.start.exits["api-unit"].startswith("exit 1 ")
+    api.start.save(tmp_path / "run")
+    api.order.save(tmp_path / "run")
+    for path in (tmp_path / "run").iterdir():
+        assert word not in read(path), path.name
+
+
+def test_beside_a_given_red_a_new_test_is_no_red_of_its_own(api):
+    """the command was red before the new test was written, so its exit says
+    nothing of that one, and the step is neither stopped nor believed."""
+    given(api)
+    r = api.red(NEW)
+    assert r.ok and r.detail == NEW + " is still red as given: exit 1 (by" \
+        " exit code). the runner said: Error: TotalTests.cs asks for discount"
+    put(api.place, "api/tests/ZeroTests.cs", "zero")
+    r = api.red(NEW, "api/tests/ZeroTests.cs")
+    assert r.ok and not r.files
+    assert r.would == [
+        "to read: api/tests/ZeroTests.cs is not shown red: api-unit was red as"
+        " the run started, so its exit says nothing of a test written since"]
+    api.order.proof = None
+    r = api.red("api/tests/ZeroTests.cs")
+    assert not r.ok and r.broke
 
 
 # --- what is said, and a whole run
@@ -519,6 +644,32 @@ def test_python_tests_a_command_runs_are_not_said_to_be_left_out(tmp_path):
     assert suites.said(found, snapshot.take(tmp_path)) == (
         "tests: api-unit by exit code. the 1 python test file beside it"
         " (tools/test_b.py) is not run again after a change.")
+
+
+@pytest.mark.parametrize("given", [True, False])
+def test_a_whole_run_on_a_given_failing_test_ends_done(tmp_path, monkeypatch,
+                                                       given):
+    web = Web(tmp_path, monkeypatch)
+    put(web.place, CODE, "old")
+    put(web.place, NEW, "discount")
+    (web.tmp / "web.yml").write_text(json.dumps({
+        "project": {"name": "shop"}, "tests": [command(run=[
+            sys.executable, STUB, str(tmp_path / "api.txt")])]}),
+        encoding="utf-8")
+    code, asked = web.run("fix-with-test", {
+        "worker.md": [said(NEW)],
+        "patcher.md": ["- " + CODE + ": discount" + NL],
+        "verify.md": ["VERDICT: ok" + NL]},
+        {"patcher.md": [[(CODE, "old discount")]]},
+        *(["--continue", "HEAD"] if given else []))
+    if not given:
+        assert code == 1 and asked == []
+        return
+    page = read(web.folder() / "handoff.md")
+    assert code == stops.EXIT_OK, page
+    head = page.split("## ")[0]
+    assert ": done - " in head.split(NL)[0]
+    assert "red as given, by exit code" in head
 
 
 @pytest.mark.parametrize("beside, write, counts", [

@@ -10,6 +10,8 @@ green is one that ran and passed.
 a suite that is only a command (`Suite.by_exit`) has nothing but its exit, so
 its red is three readings of the whole of it: exit 0 as the run started, not 0
 once only test files moved, and 0 with the change and those files as they were.
+of a failing test the operator gives (--continue <commit>) the first two are
+one: not 0 as the run started.
 
 a declared suite has no replay: nothing of it runs in a checkout of the start
 commit, which holds no node_modules. while no product file has moved the
@@ -43,6 +45,9 @@ CARRY = ". a failing test that is there for this very task is given with" \
     " commit before it> once it is"
 # what a test's record says of the start when no gate saw the test fail
 NOT_SHOWN = "not shown red"
+# how the red of a suite that is only a command is said when the operator gave
+# the failing test
+GIVEN = "red as given, by exit code: "
 # starts each line of a result's `would` that stops no run and is for a
 # person to read (`summary.would_stop`)
 READ = "to read: "
@@ -54,8 +59,8 @@ CODE_FILE = re.compile(r"\.[cm]?[jt]sx?$")
 Ran = namedtuple("Ran", "outcome needs late took", defaults=(None, False, 0))
 # what the whole suite showed as the run started: the test files it left out,
 # whether it was red and the run carries that, the files whose every test was
-# skipped, how many tests were, and {name: what it showed} of each suite that
-# is only a command
+# skipped, how many tests were, and {name: green, or what was said of its red}
+# of each suite that is only a command
 Began = namedtuple("Began", "left_out red idle skipped exits",
                    defaults=(False, (), 0, {}))
 
@@ -313,7 +318,8 @@ def began_on(gate, suite, place, carrying, own):
                   + ("it" if len(o.at) == 1 else "them") + ": "
                   + ", ".join(o.at))
         return Began(list(o.at), red, o.idle, o.skipped,
-                     {suite.name: o.state} if suite.by_exit else {})
+                     {suite.name: o.state if o.state == suites.GREEN
+                      else words} if suite.by_exit else {})
     if o.state == suites.NONE and not files and not o.at:
         print(called + " holds no test yet: " + words)
         return Began([])
@@ -325,8 +331,7 @@ def began_on(gate, suite, place, carrying, own):
                 ", or raise " + key("suite_timeout", suite, cmd) if ran.late
                 else ", or take out what fails")
             + ", then start it again"
-            + (CARRY if o.state in (suites.RED, suites.LOAD)
-               and not suite.by_exit else "")))
+            + (CARRY if o.state in (suites.RED, suites.LOAD) else "")))
 
 
 def unplaced(found, place, resuming=False):
@@ -739,12 +744,22 @@ def red(gate, cmd, files, place):
     if lost is not None:
         return lost
     shown, titles, pins, after, beside, would = {}, {}, [], [], [], []
-    look, exits = looking(gate, cmd, place, "place"), {}
+    look, exits, still = looking(gate, cmd, place, "place"), {}, []
     for f in asked + extra:
         suite, ran = look(f)
         if suite.by_exit and ran.outcome.state == suites.RED and not code:
-            if start is None or not start.hashed or (
-                    start.exits or {}).get(suite.name) != suites.GREEN:
+            began = (start.exits or {}).get(suite.name) \
+                if start is not None and start.hashed else None
+            if proof and began not in (None, suites.GREEN):
+                if f in proof:
+                    still.append(f + " is still red as given: "
+                                 + ran.outcome.said)
+                else:
+                    would.append(f + " is not shown red: " + suite.name
+                                 + " was red as the run started, so its exit"
+                                 " says nothing of a test written since")
+                continue
+            if began != suites.GREEN:
                 return gate.broke("could not show red: " + suite.name + " was"
                                   " not seen green as the run started, and an"
                                   " exit says nothing of which test failed")
@@ -809,7 +824,7 @@ def red(gate, cmd, files, place):
                for ran, of_it in exits.values()]
     out = gate.ok()
     out.detail = "; ".join(
-        (["red, " + ", ".join(beside)] if beside else [])
+        (["red, " + ", ".join(beside)] if beside else []) + still
         + ["fails on the code as it is now, not shown red on the start (product"
            " code is written and " + NO_REPLAY + "): " + s for s in after]
         + (["not shown red, listed as a pin: " + ", ".join(pins)]
@@ -1317,6 +1332,7 @@ def red_first(gate, cmd):
         if state != suites.GREEN and bad is None:
             bad = suite, ran, f + " does not pass with the change: " + said
     red = [t["test"] for t in record if t["before"] == "red"]
+    given = [t["test"] for t in record if t["kind"].startswith(GIVEN)]
     late = [t["test"] for t in record if t["test"] not in proved]
     if not red and not bad:
         would.append("no test of this run is shown red before the code and"
@@ -1326,6 +1342,7 @@ def red_first(gate, cmd):
         (str(len(red)) + " test file" + ("" if len(red) == 1 else "s")
          + " red before the code and green now: " + ", ".join(red) if red
          else "no test file is shown red before the code and green now")
+        + ("; " + GIVEN + ", ".join(given) if given else "")
         + ("; not counted as red then green: " + "; ".join(uncounted)
            if uncounted else "")
         + ("; not shown red, so not counted as coverage (" + NO_REPLAY + "): "
@@ -1364,9 +1381,20 @@ def carried(cmd, file, start, seen):
     if why:
         return why, ""
     if suite.by_exit:
-        return suite.name + " is known by its exit alone, so nothing shows" \
-            " that this file is what fails in it. start on a green suite, and" \
-            " let the tests step write or change the test", ""
+        if not runs(suite, file):
+            return "files: of " + suite.name + " do not name it, so the exit" \
+                " of " + suite.name + " shows no red of it", ""
+        said = (start.exits or {}).get(suite.name)
+        if said is None:
+            o = one(suite, file, place).outcome
+            said = o.said if o.state == suites.RED else o.state
+            if o.state == suites.BROKE:
+                return as_kind(o)
+        if said == suites.GREEN:
+            return said, suite.name + " ends in exit 0 with it there"
+        why = GIVEN + testlog.hidden(said).replace(suites.BY_EXIT, "", 1)
+        seen[file] = [suites.EXIT, why, {}, test_side(suite, start)]
+        return suites.RED, why
     o = one(suite, file, place).outcome
     why = no_load_proof(suite, file, o, place)[0] \
         if o.state == suites.LOAD else ""
