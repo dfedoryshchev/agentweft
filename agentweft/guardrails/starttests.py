@@ -64,10 +64,11 @@ from agentweft.guardrails import hostfault, testlog, testread, worktree
 from agentweft.guardrails.gates.base import OBSERVED, Result, captured, \
     fresh_python
 from agentweft.guardrails.gates.interpreter import taken
-from agentweft.guardrails.snapshot import COPIED, TEST_MODULE, _read, \
-    changed
+from agentweft.guardrails.snapshot import COPIED, TEST_MODULE, _git, _read, \
+    TOOLING_NAMES, changed, is_litter
 
 NAME = "start-tests"
+LEANS = "leans-on: "
 RED = testread.RED
 PYTEST = ["python", "-m", "pytest"]
 TIMEOUT = 300
@@ -81,13 +82,15 @@ NO_PYTEST = "the project's tests are on a declared suite, so no pytest is" \
 class Replay(object):
     """what the replay found. `result` is the line for the record, None when
     there was nothing to run. `red` is [(test id, what it said)] for each
-    test green at the start and red now."""
+    test green at the start and red now. `after` is the outcomes of the
+    start tests on the product as it is now, None when they were not run."""
 
-    __slots__ = ("result", "red")
+    __slots__ = ("result", "red", "after")
 
-    def __init__(self, result=None, red=()):
+    def __init__(self, result=None, red=(), after=None):
         self.result = result
         self.red = list(red)
+        self.after = after
 
 
 def modules(start):
@@ -313,20 +316,22 @@ def run_tests(base, files, there, timeout, keep=None):
     return None, exited(r, " and left no results file") + junit_off(there)
 
 
-def lay_out_now(start, tree, as_left=()):
+def lay_out_now(start, tree, as_left=(), beside=()):
     """the place's start state in a checkout of the start commit, then every
     product file as it is now, and none of the product files gone since;
     then each start test file named in `as_left` (paths from the place) as
-    it is now."""
+    it is now, and each file of `beside` (`moved_beside`), there or gone."""
     now = start.product_now()
     left = sorted(rel for rel in start.tests
-                  if start.from_place(rel) in as_left)
+                  if start.from_place(rel) in as_left) + list(beside)
     start.lay_out(tree, [], over=list(now) + list(start.product) + left)
     for rel in list(now) + left:
         data = _read(start.root / rel)
-        if data is None:
-            continue
         target = Path(tree) / rel
+        if data is None:
+            if rel in beside:
+                target.unlink(missing_ok=True)
+            continue
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
     for rel in start.product:
@@ -334,16 +339,18 @@ def lay_out_now(start, tree, as_left=()):
             (Path(tree) / rel).unlink()
 
 
-def tests_in(start, files, base, timeout, now, as_left=(), keep=None):
+def tests_in(start, files, base, timeout, now, as_left=(), keep=None,
+             beside=()):
     """-> (outcomes, "") of `files` on the start state, with the product and
-    the start test files in `as_left` as they are now when `now`, or (None,
-    why). `keep` is the run's `testlog.Kept`, None to keep nothing."""
+    the files in `as_left` and `beside` as they are now (`lay_out_now`) when
+    `now`, or (None, why). `keep` is the run's `testlog.Kept`, None to keep
+    nothing."""
     if not base:
         return None, NO_PYTEST
     try:
         with worktree.temporary(start.root, start.start) as tree:
             if now:
-                lay_out_now(start, tree, as_left)
+                lay_out_now(start, tree, as_left, beside)
             else:
                 start.lay_out(tree, [])
             return run_tests(base, files, start.place_in(tree), timeout,
@@ -504,16 +511,75 @@ def replay(start, cmd=None, timeout=TIMEOUT, green=None, known=None,
                 held))
         if not red:
             return Replay(Result(NAME, True, ok_line(again) + " (run again:"
-                                 " the first run failed on " + fault + ")"))
+                                 " the first run failed on " + fault + ")"),
+                          after=again)
     if not red:
-        return Replay(Result(NAME, True, ok_line(after)))
+        return Replay(Result(NAME, True, ok_line(after)), after=after)
     if not primed and not any(s in RED for s, _ in after.values()):
         said = said_of(red)
         out = Result(NAME, True, OBSERVED + said, skipped=True)
         out.would = [NAME + ": " + said]
         return Replay(out)
     return Replay(Result(NAME, False, said_of(red, after)),
-                  [(t, testlog.hidden(said)) for t, said in red])
+                  [(t, testlog.hidden(said)) for t, said in red], after)
+
+
+def moved_beside(start, as_left=()):
+    """-> the test files, and the test runner's own files that are no product
+    (a conftest.py, a pytest.ini), as paths from the top of the repo, that
+    are not as the run started: what `lay_out_now` sets out as it was then."""
+    since = (_git(start.place, "diff", "--no-relative", "--name-only", "-z",
+                  start.start, "--", ".") or "").split("\0")
+    own = {rel for rel in since + start._dirty() + list(start.loose)
+           if rel.rpartition("/")[2] in TOOLING_NAMES
+           and not start.as_loose(rel)}
+    return sorted(rel for rel in own.union(changed(start.tests,
+                                                   start.hashes()[0]))
+                  if not is_litter(rel)
+                  and start.from_place(rel) not in as_left)
+
+
+def leaning(start, tests, cmd=None, timeout=TIMEOUT, as_left=(), keep=None,
+            but=()):
+    """-> ([a line for each that passes now for what changed on the test side
+    alone], [a line for each not known]) for `tests`, ids or files of start
+    tests red as the run started. they run on the product as it
+    is now twice, each time in a checkout of its own: with the test side as
+    it was, then with it as it is now. one red in the first passes, every
+    case of it, in the second; where it does not, or nothing ran, a checkout
+    cannot tell. a test in `but`, or whose file is, is left out."""
+    moved = moved_beside(start, as_left)
+    if not moved:
+        return [], []
+    was, now = [tests_in(start, tests, base_of(cmd), timeout, True, as_left,
+                         keep, beside)[0] or {} for beside in ((), moved)]
+    files = [start.from_place(rel) for rel in moved]
+    by = files[0] if len(files) == 1 else "what changed on the test side (" \
+        + ", ".join(files[:5] + ["..."] * bool(files[5:])) + ")"
+    coded = changed(start.product, start.product_now())
+    found, unknown = [], []
+    for test in sorted({i for t in map(testread._norm, tests) for i in (
+            "::" not in t and {i.split("[")[0] for i, _ in testread.cases(
+                {**was, **now}, t)} or [t])}):
+        file = test.partition("::")[0]
+        red = [said or s.lower() for s, said in [was.get(file, ("", ""))] + [
+            c for _, c in testread.cases(was, test)] if s in RED]
+        if test in but or file in but or was and not red:
+            continue
+        if not red or {s for _, (s, _) in testread.cases(now, test)} != {
+                "PASSED"}:
+            unknown.append("not known whether the code alone turns " + test
+                           + " green: a checkout does not show it red with the"
+                           " test files as they were and green with them as"
+                           " they are now")
+        elif coded:
+            found.append(test + " passes only because of " + by + ". with the"
+                         " test files as they were when it failed, the final"
+                         " code still fails it: " + testlog.hidden(red[0]))
+        else:
+            found.append(test + " passes because of " + by + " alone: this"
+                         " run changed no product code")
+    return found, unknown
 
 
 def ok_line(after):

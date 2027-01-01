@@ -21,7 +21,7 @@ from agentweft.guardrails import (baseline, boundary, briefing, defaults,
                                   suites, testedits, testledger, testlog,
                                   worktree)
 from agentweft.guardrails import writes as bounds
-from agentweft.guardrails.gates.base import Result
+from agentweft.guardrails.gates.base import OBSERVED, Result
 from agentweft.guardrails.gates.redtest_gate import named_test, truth
 from agentweft.guardrails import factsguard, factsread
 from agentweft.guardrails.shellwrite import other_share
@@ -704,12 +704,12 @@ class Run(object):
         if self.writes_for(step) != "product" or self.order.skip:
             return None, None
         known = None if self.suite == baseline.OFF else self.known_at_start
+        as_left = self.as_left(output)
         found = starttests.replay(self.start, redorder.test_command(self.fm),
                                   green=self.start_green, known=known,
-                                  as_left=self.as_left(output),
-                                  keep=self.tests_kept())
+                                  as_left=as_left, keep=self.tests_kept())
         if not found.red:
-            return found.result, None
+            return self.leans(found.result, found, as_left), None
         decided = self.spec_rulings()
         claims = self.answered(output)
         edits = testedits.changes(getattr(self, "start", None))
@@ -734,11 +734,41 @@ class Run(object):
             else:
                 ruled.append(test + " (ruling " + summary.stamp(d) + ")")
         if not left:
-            return Result(starttests.NAME, True, "red now, each covered by a"
-                          " ruling: " + ", ".join(ruled)), None
+            return self.leans(Result(
+                starttests.NAME, True, "red now, each covered by a ruling: "
+                + ", ".join(ruled)), found, as_left), None
         line = Result(starttests.NAME, False, starttests.said_of(left))
         return line, ("spec conflict: " + line.detail,
                       ruling.question_of_start_tests(step, left))
+
+    def leans(self, line, found, as_left):
+        """-> `line`, the start tests' own for the record, with what the
+        replay `found` says of the red tests the run was given
+        (`Order.given`): the ones that only what changed on the test side
+        turned green (`starttests.leaning`) go in its `would`, observed only.
+        a run that changed no product file has no line and no replay, so it
+        gets one when there is something to say. a test the run turned red or
+        changed itself is the replay's and the test-edits check's."""
+        given, cmd = self.order.given()[0], redorder.test_command(self.fm)
+        tests = [t for t in given and self.order.proof.get("named") or given
+                 if t.partition("::")[0].endswith(".py")]
+        files = {redorder.norm(t.partition("::")[0]) for t in tests}
+        if not tests or not starttests.base_of(cmd) or line is not None \
+                and not any(s in starttests.RED and redorder.norm(
+                    t.partition("::")[0]) in files
+                    for t, (s, _) in (found.after or {}).items()):
+            return line
+        said, unknown = starttests.leaning(
+            self.start, tests, cmd, as_left=as_left, keep=self.tests_kept(),
+            but={t.split("[")[0] for t, _ in found.red}.union(
+                t for e in testedits.changes(self.start) for t, _ in e.items))
+        if said or unknown:
+            if line is None:
+                line = Result(starttests.NAME, True, OBSERVED + "no product"
+                              " code changed", skipped=True)
+            line.detail = "; ".join([line.detail] + said + unknown)
+            line.would = [starttests.LEANS + s for s in said]
+        return line
 
     def spec_held(self, step, ok=True):
         """-> (the spec files' line for the record or None, (why, question,

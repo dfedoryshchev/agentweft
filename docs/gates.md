@@ -1406,6 +1406,24 @@ records it as a `start-tests` line in `gates.md`:
   answer of `request:` keeps the tests and covers nothing, and so does a
   decision of the flow's lead. covered tests pass as `red now, each covered
   by a ruling`.
+- a red test the run was given (supplied with the report, or carried by
+  `--continue`) that is still red there is read once more, observed only: the
+  code should have turned it green. its tests, and no other red one, run
+  twice on the product as it is now, each time in a new checkout: with the
+  test files, the conftest.py files and the pytest.ini as the run started,
+  then with them as they are now. red in the first and passed in the second,
+  every case of it, the line passes with `leans-on: <test> passes only because
+  of <file>. with the test files as they were when it failed, the final code
+  still fails it: <assertion>` in `would`, and the handoff opens on it. with
+  more than one such file changed it lists them (`what changed on the test
+  side (...)`) and picks none. when the run changed no product file the same
+  two runs are made if one of those files changed, and it reads `<test> passes
+  because of <file> alone: this run changed no product code`. one that does
+  not pass in the second is `not known whether the code alone turns <test>
+  green` on the line and nowhere else: that checkout may lack what the test
+  needs, such as a file git ignores. a test the run changed itself is the
+  `test-edits` check's, and on a declared suite, which has no replay, nothing
+  is read.
 
 a place outside git has no start commit and says `not replayed`. a checkout
 that cannot be made, or a pytest that cannot start, fails the line like a

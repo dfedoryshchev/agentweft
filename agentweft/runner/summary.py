@@ -36,7 +36,8 @@ from agentweft.guardrails.suitegates import NOT_SHOWN, READ
 from agentweft.guardrails.snapshot import is_runners
 from agentweft.guardrails.snapshot import is_spec as spec_path
 from agentweft.guardrails.snapshot import test_ids
-from agentweft.guardrails import budget, skips, snapshot, specfiles, testedits
+from agentweft.guardrails import (budget, skips, snapshot, specfiles,
+                                  starttests, testedits)
 from agentweft.guardrails.gates import base
 from agentweft.providers.route import FELL, OWN_MODEL
 
@@ -3288,11 +3289,21 @@ def would_stop(passes):
             observed = (g.get("detail") or "").startswith(base.OBSERVED) \
                 or g.get("gate") in ("red-test", "command")
             newest[(p.get("step"), g.get("gate"), nth[g.get("gate")])] = \
-                list(g.get("would") or []) if observed else []
+                [w for w in g.get("would") or []
+                 if not w.startswith(starttests.LEANS)] if observed else []
     seen = list(red)
     for said in newest.values():
         seen += [s for s in said if s not in seen]
     return seen
+
+
+def leans(passes):
+    """-> what the newest start-tests line of `passes` says of a test the run
+    was given that passes for the test side alone (`starttests.leaning`)."""
+    newest = [g for p in passes for g in p.get("gates") or []
+              if g.get("gate") == starttests.NAME][-1:]
+    return [w[len(starttests.LEANS):] for g in newest
+            for w in g.get("would") or [] if w.startswith(starttests.LEANS)]
 
 
 APART_SAID = re.compile(r"^\d+ calls? \((\d+) on " + re.escape(budget.FOUND)
@@ -3366,7 +3377,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     `proof_gone` its files and tests no longer in the place (`Order.gone`),
     `proof_idle` its tests switched off inside their file (`Order.idle`).
     `unseen` is a line for each test written again once the code was there and
-    never seen red (`Order.unseen`), the first of the head.
+    never seen red (`Order.unseen`), the first of the head, with `leans`
+    under them.
     `shadowed` is every tripwire hit of a run with `police: shadow`, a line
     each, and `police` that run's police section (`police.handoff_lines`),
     empty in any other mode. `told` is a line per passage addressed to an
@@ -3401,6 +3413,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     headed = "# " + flow_name + " " + (origin or run_id) + ": " + ended(
         stopped, unsure, part or own_defect)
     out = [headed, ""]
+    unseen = list(unseen) + leans(every)
     out.extend(unseen)
 
     ran = " -> ".join(p["step"] + (" (sent back)" if p["outcome"] == "redo"
