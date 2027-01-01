@@ -31,6 +31,8 @@ OLD, NEW = "api/tests/OldTests.cs", "api/tests/TotalTests.cs"
 CODE = "api/src/Total.cs"
 RED = "exit 1 (by exit code). the runner said: Error: TotalTests.cs asks for" \
     " discount"
+WITH = "the command of api-unit was red with {} there"
+WAS_RED = WITH + " before the code, and ends in exit 0 now"
 
 
 def command(**more):
@@ -184,8 +186,7 @@ def test_red_then_green_by_three_readings_of_one_command(api):
     assert api.order.before("worker.md", "product") == ""
     put(api.place, CODE, "old discount")
     r = api.gate("red-first")
-    assert r.ok and r.detail == "1 test file red before the code and green" \
-        " now: " + NEW
+    assert r.ok and r.detail == WAS_RED.format(NEW)
     test, = r.tests
     assert test["before"] == "red" and test["after"] == "green"
     assert test["kind"] == RED and "in api" in test["run"]
@@ -213,8 +214,67 @@ def test_several_files_are_one_start_and_one_reading(api):
     r = api.proves(NEW, "api/tests/ZeroTests.cs")
     assert len(r.files) == 2 and len(api.ran()) == 2
     put(api.place, CODE, "old discount")
-    assert "2 test files red" in api.gate("red-first").detail
+    assert api.gate("red-first").detail == WAS_RED.format(
+        NEW + ", api/tests/ZeroTests.cs")
     assert len(api.ran()) == 3
+
+
+def test_a_test_added_once_the_command_is_red_is_not_shown_red(api):
+    """its exit was not 0 before that test was there."""
+    put(api.place, NEW, "discount")
+    api.proves()
+    more = "api/tests/ZeroTests.cs"
+    put(api.place, more, "old")
+    r = api.red(more)
+    late = more + " is not shown red: the command of api-unit was red before" \
+        " it was there, so its exit says nothing of it"
+    assert r.ok and not r.files and r.detail == late
+    assert r.would == ["to read: " + late]
+    assert not api.order.joins("tester.md", [r])
+    put(api.place, CODE, "old discount")
+    r = api.gate("red-first")
+    assert {t["test"]: t["before"] for t in r.tests} == {
+        NEW: "red", more: "not shown red"}
+    assert r.detail.startswith(WAS_RED.format(NEW) + "; not shown red")
+    # with the first one gone, the red is of the one that is there
+    (api.place / NEW).unlink()
+    put(api.place, CODE, "old")
+    put(api.place, more, "discount")
+    assert list(api.red(more).files) == [more]
+
+
+def test_a_helper_on_the_test_line_is_no_test(api):
+    helper = "api/tests/Fixture.cs"
+    none = helper + " is no test file of api-unit (files:" \
+        " api/tests/**/*Tests.cs), so no exit shows a red of it"
+    put(api.place, helper, "discount")
+    r = api.red(helper)
+    assert not r.ok and not r.broke and r.detail == none + ". name the test" \
+        " file on the TEST: line"
+    assert len(api.ran()) == 1
+    put(api.place, NEW, "discount")
+    r = api.red(helper)
+    assert r.ok and list(r.files) == [NEW] and "to read: " + none in r.would
+
+
+def test_an_exit_that_changed_with_no_product_file_moved_is_not_counted(
+        tmp_path, monkeypatch):
+    """a command that is red once in a while."""
+    count = tmp_path / "n.txt"
+    put(tmp_path, "flicker.py", NL.join((
+        "import pathlib, sys", "p = pathlib.Path(sys.argv[1])",
+        "n = int(p.read_text()) if p.exists() else 0",
+        "p.write_text(str(n + 1))", "sys.exit(n == 1)")))
+    api = Api(tmp_path, monkeypatch, run=[
+        sys.executable, str(tmp_path / "flicker.py"), str(count)])
+    put(api.place, NEW, "old")
+    api.proves()
+    r = api.gate("red-first")
+    assert r.ok and [t["before"] for t in r.tests] == ["not shown red"]
+    assert r.would[0] == (
+        "to read: " + NEW + " is not counted as red then green: no product"
+        " file has moved since the run started, so nothing here shows what"
+        " turned the command")
 
 
 def test_a_second_reading_that_is_still_0_is_no_red(tmp_path, monkeypatch):
@@ -257,6 +317,19 @@ def test_a_test_file_changed_after_the_second_reading_voids_the_proof(api):
         "to read: " + NEW + " is not counted as red then green: it has changed"
         " since the red was read, and an exit says nothing of which test"
         " failed then")
+
+
+def test_the_head_calls_a_file_changed_since_no_red_test_either(api):
+    put(api.place, NEW, "discount")
+    api.proves()
+    put(api.place, CODE, "old discount")
+    passes = [{"gates": [{"gate": "red-first", "ok": True, "tests": api.gate(
+        "red-first").tests}]}]
+    put(api.place, NEW, "old")
+    gate, = summary.uncounted(passes, api.order.not_counted())[0]["gates"]
+    assert summary.red_counts(gate, api.order.proof) == (
+        "0 written first and red; " + NEW + " changed since the command of"
+        " api-unit was red with it there, so not counted")
 
 
 def test_lines_only_added_later_void_it_too_and_as_the_run_ends(api):
@@ -319,12 +392,11 @@ def test_a_helper_moved_before_the_code_has_the_red_shown_again(api, beside,
     more = "api/tests/ZeroTests.cs"
     put(api.place, more, "discount")
     r = api.red(more)
-    assert r.ok and list(r.files) == [more, NEW]
+    assert r.ok and list(r.files) == [NEW]
     assert api.order.proven("tester.md", [r], said(more))
     put(api.place, CODE, "old discount")
-    r = api.gate("red-first")
-    assert not r.would and {t["test"]: t["before"] for t in r.tests} == {
-        NEW: "red", more: "red"}
+    assert {t["test"]: t["before"] for t in api.gate("red-first").tests} == {
+        NEW: "red", more: "not shown red"}
 
 
 def test_a_test_called_wrong_ends_the_proof_of_the_files_beside_it(api):
@@ -396,7 +468,7 @@ def test_an_existing_test_that_was_updated_is_red_then_green_too(api):
     r = api.gate("red-first")
     assert r.ok and [t["before"] for t in r.tests] == ["red"]
     assert summary.red_counts({"tests": r.tests}, api.order.proof) == \
-        "1 written first and red"
+        WITH.format(OLD)
 
 
 def test_a_program_that_is_not_there_is_never_red(tmp_path, monkeypatch):
@@ -519,8 +591,8 @@ def test_a_failing_test_that_is_given_is_the_red_and_its_exit_0_the_green(api):
     r = api.gate("red-first")
     assert r.ok and [(t["before"], t["kind"]) for t in r.tests] == [
         ("red", GIVEN)]
-    assert r.detail == "1 test file red before the code and green now: " \
-        + NEW + "; red as given, by exit code: " + NEW
+    assert r.detail == WAS_RED.format(NEW) + "; red as given, by exit code: " \
+        + NEW
 
 
 def test_a_given_test_that_is_green_as_the_run_starts_is_no_red(api):
@@ -733,7 +805,8 @@ def test_such_a_run_ends_done_and_its_head_says_by_exit_code(
     gates = read(web.folder() / "gates.md")
     assert "FAIL command - " + ("api-unit: " if beside else "") + "exit 1" \
         in gates
-    assert "PASS red-first - 1 test file red before the code and green now: " \
-        + NEW in gates
+    assert "PASS red-first - " + WAS_RED.format(NEW) in gates
+    assert WITH.format(NEW) in head and "written first and red" not in page \
+        and "test file red" not in page
     assert "PASS red-test - red, " + NEW + ": exit 1 (by exit code)" in gates
     assert asked.count("worker.md") == 2

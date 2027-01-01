@@ -792,11 +792,24 @@ def red(gate, cmd, files, place):
     if later:
         still.append("not shown red: " + at_the_end(cmd, later))
         would.append(still[0])
-    for f in [f for f in asked + extra if f not in later]:
+    aside = [no_test_of(of_file(cmd, f)[0], f) for f in files]
+    aside = [w for w in aside if w]
+    still += aside
+    would += aside
+    for f in [f for f in asked + extra if f not in later
+              and not no_test_of(of_file(cmd, f)[0], f)]:
         suite, ran = look(f)
         if suite.by_exit and ran.outcome.state == suites.RED and not code:
             began = (start.exits or {}).get(suite.name) \
                 if start is not None and start.hashed else None
+            if began == suites.GREEN and f not in proof and any(
+                    of_file(cmd, p)[0] is suite and sha_now(place, p)
+                    for p in proof):
+                still.append(f + " is not shown red: the command of "
+                             + suite.name + " was red before it was there, so"
+                             " its exit says nothing of it")
+                would.append(still[-1])
+                continue
             # a suite of the end is not read as the run starts
             if proof and began != suites.GREEN and (
                     began or suite.when == suites.END):
@@ -864,6 +877,9 @@ def red(gate, cmd, files, place):
                          " code in a suite that runs after each step: "
                          + ", ".join(s.name for s in every_of(cmd)
                                      if not suites.waits(s)))
+    if not proof and not shown and not code and aside:
+        return gate.fail("; ".join(aside) + ". name the test file on the "
+                         + LINE + " line")
     if not proof and not shown and not code:
         deaf = list(dict.fromkeys(s.name for s in (
             of_file(cmd, f)[0] for f in files) if s.by_exit))
@@ -892,6 +908,14 @@ def red(gate, cmd, files, place):
             (titles[f],) if titles.get(f) else ()) for f, s in shown.items()}
     out.files = shown or None
     return naming(out, files)
+
+
+def no_test_of(suite, f):
+    """-> why the exit of a suite that is only a command shows no red of the
+    file `f`, "" for one it does and for any other suite."""
+    return "" if not suite.by_exit or runs(suite, f) else (
+        f + " is no test file of " + suite.name + " (files: "
+        + ", ".join(suite.files) + "), so no exit shows a red of it")
 
 
 def moved_since(order, cmd, place):
@@ -1551,12 +1575,16 @@ def red_first(gate, cmd):
                 "after": "green" if state == suites.GREEN else said}
         if suite.folder or suite.by_exit or len(every_of(cmd)) > 1:
             test["run"] = typed(suite, f) + inside(suite)
+        if suite.by_exit:
+            test["by_exit"] = suite.name
         seen = (seen_in(proof).get("seen") or {}).get(f) or []
         edited = f in proved and sha_now(place, f) != proved[f]
         mended = f in proved and state == suites.GREEN
         lost, beside = "", ""
         if mended and suite.by_exit:
-            beside = not_by_exit(suite, f, seen, beside_of(f), edited)
+            beside = not_by_exit(suite, f, seen, beside_of(f), edited) or (
+                "" if moved(start) else "no product file has moved since the"
+                " run started, so nothing here shows what turned the command")
         elif mended:
             lost = not_mended(seen, ran.outcome, edited)
             beside = "" if lost else moved_beside(
@@ -1603,10 +1631,17 @@ def red_first(gate, cmd):
         would.append("no test of this run is shown red before the code and"
                      " green now, so nothing here shows that the change is what"
                      " makes one pass")
+    named = [t["test"] for t in record if t["before"] == "red"
+             and "by_exit" not in t]
     out = failed(gate, *bad[1:], bad[0]) if bad else gate.ok(
-        (str(len(red)) + " test file" + ("" if len(red) == 1 else "s")
-         + " red before the code and green now: " + ", ".join(red) if red
-         else "no test file is shown red before the code and green now")
+        "; ".join(([str(len(named)) + " test file"
+                    + ("" if len(named) == 1 else "s")
+                    + " red before the code and green now: " + ", ".join(named)]
+                   if named else [])
+                  + [w + " before the code, and ends in exit 0 now"
+                     for w in red_with(record)]
+                  or ["no test file is shown red before the code and green"
+                      " now"])
         + ("; " + GIVEN + ", ".join(given) if given else "")
         + ("; not counted as red then green: " + "; ".join(uncounted)
            if uncounted else "")
@@ -1617,6 +1652,18 @@ def red_first(gate, cmd):
         f + ", shown red before the code, is gone from the place"
         for f in gone]]
     return out
+
+
+def red_with(record):
+    """-> the words on each command whose exit was the red of tests of
+    `record`, a red-first gate's: which one of them failed is not known, so
+    none is counted as a red test."""
+    by = {}
+    for t in record:
+        if t["before"] == "red" and t.get("by_exit"):
+            by.setdefault(t["by_exit"], []).append(t["test"])
+    return ["the command of " + name + " was red with " + ", ".join(files)
+            + " there" for name, files in by.items()]
 
 
 def stands(order, f):

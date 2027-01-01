@@ -480,7 +480,10 @@ fails, so the start's exit is taken as its red, the same command's exit 0 with t
 change as its green, and the head says `red as given, by exit code`. a changed file of
 the tests that `files:` does not name shows no red, so it refuses that start, as a helper
 does on any suite: give it in an earlier commit. a test written
-beside a given one is `not shown red`, since the command was red before it, and a helper
+once the command is red, by a later go or beside a given one, is `not shown red`, since
+its exit was not 0 before that test was there. the head counts no red test by an exit: it
+says that the command was red with those files there. an exit that turns 0 with no product
+file moved is not counted. a helper
 that moves has the given one not counted, before the code too: no later start of the
 command can show it red alone. `--continue <run>` takes another run's proof on.
 

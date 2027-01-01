@@ -31,6 +31,7 @@ from pathlib import Path
 from agentweft.flow.spec import lead_of, step_id
 from agentweft.guardrails.redact import redact
 from agentweft.guardrails.snapshot import TEST_PATH, is_test  # noqa: F401
+from agentweft.guardrails import suitegates
 from agentweft.guardrails.suitegates import NOT_SHOWN, READ
 from agentweft.guardrails.snapshot import is_runners
 from agentweft.guardrails.snapshot import is_spec as spec_path
@@ -1350,13 +1351,18 @@ def red_counts(g, proof, passes=None):
             written and any(_tail(t["test"].split("::")[0], f)
                             for f in whole))
 
-    since = sum(1 for t in tests if t.get("since") == CHANGED_RED)
-    unshown = sum(1 for t in tests if t["before"] == NOT_SHOWN) - since
-    tests =[t for t in tests if t["before"] != NOT_SHOWN]
+    moved = [t for t in tests if t.get("since") == CHANGED_RED]
+    unshown = sum(1 for t in tests if t["before"] == NOT_SHOWN) - len(moved)
+    by_exit = [t["test"] + " changed since the command of " + t["by_exit"]
+               + " was red with it there, so not counted"
+               for t in moved if t.get("by_exit")]
+    since = len(moved) - len(by_exit)
+    out = suitegates.red_with(tests)
+    tests = [t for t in tests if t["before"] != NOT_SHOWN
+             and not t.get("by_exit")]
     early = [t for t in tests if first(t)]
     late = [t for t in tests if not first(t)]
-    out = []
-    if early or written:
+    if early or written and not out:
         out.append(str(sum(1 for t in early if t["before"] == "red"))
                    + " written first and red")
         green = sum(1 for t in early if t["before"] != "red")
@@ -1364,13 +1370,14 @@ def red_counts(g, proof, passes=None):
             out.append(str(green) + " written first that "
                        + ("passes" if green == 1 else "pass")
                        + " without the fix")
-    else:
+    elif not out:
         out.append("0 written first (the " + (proof.get("source") or "given")
                    + " test" + (" is" if len(files) == 1 else "s are")
                    + " the proof: " + ", ".join(files) + ")")
     if since:
         out.append(str(since) + " red before the code and changed since, so"
                    " not counted")
+    out += by_exit
     cover = sum(1 for t in late if t["before"] == "red")
     pins = len(late) - cover
     if cover:
