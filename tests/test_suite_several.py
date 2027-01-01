@@ -118,6 +118,13 @@ def test_one_declared_suite_starts_what_it_started_before(
          "worker.md": [[(CODE[0], "export const other = 2")],
                        [CODE, (B, "other")]]})
     assert seen.text() == RECORDED.read_text(encoding="utf-8")
+    # and the two lines its head has since
+    head = read(web.folder() / "handoff.md").split("## ")[0].splitlines()
+    assert [l for l in head if l.startswith(("- unit ", "- this run's"))] == [
+        "- unit on vitest, green on the final state: 6 tests ran in 3 files,"
+        " none failed",
+        "- this run's own tests (2 files), to run again: agentweft tests "
+        + web.folder().name + " --own"]
 
 
 # --- what the project file may say

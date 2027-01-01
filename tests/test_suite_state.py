@@ -206,6 +206,30 @@ def test_a_snapshot_the_start_itself_stores_is_of_its_green(shop, monkeypatch):
     assert shop.gate("command").skipped
 
 
+def test_a_command_green_on_these_files_is_not_started_again_for_its_proof(
+        tmp_path, monkeypatch):
+    """the command gate and red-first ask it on the same files."""
+    shop = Kept(tmp_path, monkeypatch)
+    put(shop.place, CODE, "old")
+    put(shop.place, "api/tests/OldTests.cs", "old")
+    commit(shop.place)
+    shop.entries[1:] = [command(run=[sys.executable, STUB, str(
+        tmp_path / "api.txt")])]
+    shop.begin()
+    suitegates.keep_start(shop.start, shop.ready())
+    put(shop.place, NEW, "discount")
+    shop.proves(NEW)
+    put(shop.place, CODE, "old discount")
+    assert shop.gate("command").ok
+    ran = len(shop.lines())
+    r = shop.gate("red-first")
+    assert r.ok and [t["before"] for t in r.tests] == ["red"]
+    assert r.files[NEW] == (suites.GREEN, "exit 0 (by exit code)")
+    assert len(shop.lines()) == ran
+    put(shop.place, CODE, "old")
+    assert not shop.gate("red-first").ok and len(shop.lines()) == ran + 1
+
+
 # --- a red by an exit stands beside those files alone
 
 
@@ -258,6 +282,32 @@ def test_a_test_of_another_suite_leaves_a_red_by_exit_alone(tmp_path,
 
 
 # --- a run
+
+
+@pytest.mark.parametrize("later, starts", [
+    # as the run starts, for its red, and once with the change
+    ((), 3),
+    # a file the first go adds is a test beside a red that is counted
+    ((("api/tests/MoreTests.cs", "old"),), 3)])
+def test_a_shipped_run_starts_a_command_once_on_the_same_files(
+        tmp_path, monkeypatch, later, starts):
+    run = Whole(tmp_path, monkeypatch)
+    put(run.place, CODE, "old")
+    put(run.place, "api/tests/OldTests.cs", "old")
+    log = tmp_path / "api.txt"
+    (run.tmp / "web.yml").write_text(json.dumps({
+        "project": {"name": "shop"}, "tests": [
+            entry("web-unit", "web", control="web/src/old.test.ts", start=[
+                sys.executable, VITEST, str(run.tmp / "web.txt")]),
+            command(run=[sys.executable, STUB, str(log)])]}),
+        encoding="utf-8")
+    commit(run.place)
+    code, _ = run.goes([(CODE, "old discount"), *later], test=NEW,
+                       text="discount")
+    assert code == stops.EXIT_OK, run.page()
+    assert "the command of api-unit was red with " + NEW + " there before the" \
+        " code, and ends in exit 0 now" in run.page("gates.md")
+    assert len(log.read_text(encoding="utf-8").splitlines()) == starts
 
 
 def test_a_go_that_breaks_the_conftest_of_a_green_suite_is_stopped(

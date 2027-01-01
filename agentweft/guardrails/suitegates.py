@@ -717,14 +717,18 @@ def homeless(gate, cmd, files):
 
 def looking(gate, cmd, place, side):
     """-> a function from a test file to (its Suite, the Ran of it). a suite
-    that is only a command is started once for all of its files."""
+    that is only a command is started once for all of its files, and with the
+    change not at all when it ended green on these very files."""
     whole = {}
 
     def look(f):
         suite, _ = of_file(cmd, f)
         if suite.name in whole:
             return suite, whole[suite.name]
-        ran = one(suite, f, place, seconds_of(gate, suite), keeper(gate, side))
+        held = suite.ledger.green(suite, place) if suite.by_exit \
+            and suite.ledger is not None and side == "with" else None
+        ran = Ran(suites.Outcome(suites.GREEN, held["said"])) if held else one(
+            suite, f, place, seconds_of(gate, suite), keeper(gate, side))
         if suite.by_exit:
             whole[suite.name] = ran
         return suite, ran

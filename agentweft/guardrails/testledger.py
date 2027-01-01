@@ -134,6 +134,15 @@ class Ledger(object):
         as they are now."""
         return guarded(self.found or [suite], suite, self.shot(place).every())
 
+    def green(self, suite, place):
+        """-> the line of the newest whole run of `suite` in this leg when it
+        is green on the files of `place` as they are now, None for any
+        other."""
+        now, lines = state_of(self.now(suite, place), {})[0], self.this_leg()
+        return [l for l in lines if l["suite"] == suite.name
+                and l["whole"]][-1] \
+            if suites.green_on(lines, suite.name, now) else None
+
     def state(self, suite, place, before):
         """-> `state_of` the files `before` a start of `suite`, with the
         stored snapshots as they are after it: a runner writes one for a test
