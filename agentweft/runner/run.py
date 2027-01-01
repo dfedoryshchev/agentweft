@@ -747,28 +747,41 @@ class Run(object):
         (`Order.given`): the ones that only what changed on the test side
         turned green (`starttests.leaning`) go in its `would`, observed only.
         a run that changed no product file has no line and no replay, so it
-        gets one when there is something to say. a test the run turned red or
-        changed itself is the replay's and the test-edits check's."""
+        gets one when there is something to say. what the read raises is on
+        the line too and goes no further."""
+        try:
+            said, unknown = self.leaning(line, found, as_left)
+        except Exception as e:
+            said, unknown = [], [starttests.not_known(
+                "the red test the run was given", testlog.hidden(
+                    type(e).__name__ + ": " + " ".join(str(e).split())))]
+        if said or unknown:
+            if line is None:
+                line = Result(starttests.NAME, True, OBSERVED + "nothing to"
+                              " replay", skipped=True)
+            line.detail = "; ".join([line.detail] + said + unknown)
+            line.would = [starttests.LEANS + s for s in said]
+        return line
+
+    def leaning(self, line, found, as_left):
+        """-> what `starttests.leaning` says of the red tests the run was
+        given, ([], []) with no start commit to lay out, or where the replay
+        behind `line` has none of their files red. a test the run turned red
+        or changed itself is the replay's and the test-edits check's."""
         given, cmd = self.order.given()[0], redorder.test_command(self.fm)
         tests = [t for t in given and self.order.proof.get("named") or given
                  if t.partition("::")[0].endswith(".py")]
         files = {redorder.norm(t.partition("::")[0]) for t in tests}
-        if not tests or not starttests.base_of(cmd) or line is not None \
-                and not any(s in starttests.RED and redorder.norm(
-                    t.partition("::")[0]) in files
+        if not tests or not self.start.start or not starttests.base_of(cmd) \
+                or line is not None and not any(
+                    s in starttests.RED and redorder.norm(
+                        t.partition("::")[0]) in files
                     for t, (s, _) in (found.after or {}).items()):
-            return line
-        said, unknown = starttests.leaning(
+            return [], []
+        return starttests.leaning(
             self.start, tests, cmd, as_left=as_left, keep=self.tests_kept(),
             but={t.split("[")[0] for t, _ in found.red}.union(
                 t for e in testedits.changes(self.start) for t, _ in e.items))
-        if said or unknown:
-            if line is None:
-                line = Result(starttests.NAME, True, OBSERVED + "no product"
-                              " code changed", skipped=True)
-            line.detail = "; ".join([line.detail] + said + unknown)
-            line.would = [starttests.LEANS + s for s in said]
-        return line
 
     def spec_held(self, step, ok=True):
         """-> (the spec files' line for the record or None, (why, question,

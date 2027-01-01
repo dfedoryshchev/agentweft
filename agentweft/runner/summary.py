@@ -3297,13 +3297,34 @@ def would_stop(passes):
     return seen
 
 
-def leans(passes):
+# how many of the lines of `leans` the head has room for
+LEANS_MOST = 3
+
+
+def leans(passes, gone=()):
     """-> what the newest start-tests line of `passes` says of a test the run
-    was given that passes for the test side alone (`starttests.leaning`)."""
-    newest = [g for p in passes for g in p.get("gates") or []
-              if g.get("gate") == starttests.NAME][-1:]
-    return [w[len(starttests.LEANS):] for g in newest
-            for w in g.get("would") or [] if w.startswith(starttests.LEANS)]
+    was given that passes for the test side alone (`starttests.leaning`),
+    while that is so of the tree the run leaves: nothing once a later go of
+    its step, or a later step, left the tests red, and nothing of a test in
+    `gone`, or whose file is, or that a later gate says did not run."""
+    from agentweft.guardrails.gates.redfirst_gate import NOT_NAMED, SKIPPED
+
+    last = {p.get("step"): n for n, p in enumerate(passes)}
+    at, line = next(((n, g) for n, p in reversed(list(enumerate(passes)))
+                     for g in p.get("gates") or []
+                     if g.get("gate") == starttests.NAME), (None, {}))
+    later = [g for n in last.values() if at is not None and n > at
+             for g in passes[n].get("gates") or []]
+    if at not in last.values() or any(
+            not g.get("ok") and g.get("gate") in trace.HOLDS + (
+                "red-test", "red-first") for g in later):
+        return []
+    off = [w[:-len(s)].strip() for g in later for w in g.get("would") or []
+           for s in (SKIPPED, NOT_NAMED) if w.endswith(s)] + list(gone)
+    said = [w[len(starttests.LEANS):] for w in line.get("would") or []
+            if w.startswith(starttests.LEANS)]
+    return [w for w in said if not {w.partition(" passes ")[0],
+                                    w.partition("::")[0]}.intersection(off)]
 
 
 APART_SAID = re.compile(r"^\d+ calls? \((\d+) on " + re.escape(budget.FOUND)
@@ -3413,8 +3434,12 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     headed = "# " + flow_name + " " + (origin or run_id) + ": " + ended(
         stopped, unsure, part or own_defect)
     out = [headed, ""]
-    unseen = list(unseen) + leans(every)
-    out.extend(unseen)
+    leant = leans(every, proof_gone)
+    out.extend(list(unseen) + leant[:LEANS_MOST])
+    if leant[LEANS_MOST:]:
+        out.append("and " + str(len(leant) - LEANS_MOST) + " more, in the"
+                   " full record below under tests and checks")
+    unseen = list(unseen) + leant
 
     ran = " -> ".join(p["step"] + (" (sent back)" if p["outcome"] == "redo"
                                     else "") for p in passes)

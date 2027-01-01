@@ -58,6 +58,7 @@ import posixpath
 import re
 import subprocess
 import tempfile
+import time
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 
 from agentweft.guardrails import hostfault, testlog, testread, worktree
@@ -543,43 +544,77 @@ def leaning(start, tests, cmd=None, timeout=TIMEOUT, as_left=(), keep=None,
             but=()):
     """-> ([a line for each that passes now for what changed on the test side
     alone], [a line for each not known]) for `tests`, ids or files of start
-    tests red as the run started. they run on the product as it
-    is now twice, each time in a checkout of its own: with the test side as
-    it was, then with it as it is now. one red in the first passes, every
-    case of it, in the second; where it does not, or nothing ran, a checkout
-    cannot tell. a test in `but`, or whose file is, is left out."""
+    tests red as the run started. they run on the product as it is now, each
+    time in a checkout of its own: with the test side as it was, then, for one
+    red there, with it as it is now, then, for one that passes there, every
+    case of it, as it was once more, since a test that fails now and then
+    gives a red and a green by itself. where a start does not come to an
+    outcome, a checkout cannot tell. `timeout` is for all the starts
+    together. a test in `but`, or whose file is, is left out."""
     moved = moved_beside(start, as_left)
     if not moved:
         return [], []
-    was, now = [tests_in(start, tests, base_of(cmd), timeout, True, as_left,
-                         keep, beside)[0] or {} for beside in ((), moved)]
+    until = time.monotonic() + timeout
+
+    def ran(beside=()):
+        left = until - time.monotonic()
+        if left <= 0:
+            return None, "its starts took the " + str(timeout) + "s they" \
+                " have together"
+        return tests_in(start, tests, base_of(cmd), max(1, round(left)), True,
+                        as_left, keep, beside)
+
+    names = sorted(set(map(testread._norm, tests)))
+    was, why = ran()
+    if was is None:
+        return [], [not_known(t, why) for t in names]
+    red = {}
+    for test in sorted({i for t in names for i in (
+            "::" not in t and {i.split("[")[0] for i, _ in testread.cases(
+                was, t)} or [t])}):
+        said = reds(was, test)
+        if said and test not in but and test.partition("::")[0] not in but:
+            red[test] = testlog.hidden(said[0])
+    if not red:
+        return [], []
+    now, why = ran(moved)
+    green = {t for t in red if now and {s for _, (s, _) in testread.cases(
+        now, t)} == {"PASSED"}}
+    again, late = ran() if green else ({}, "")
     files = [start.from_place(rel) for rel in moved]
     by = files[0] if len(files) == 1 else "what changed on the test side (" \
         + ", ".join(files[:5] + ["..."] * bool(files[5:])) + ")"
-    coded = changed(start.product, start.product_now())
+    _, specs, product = start.hashes()
+    outside = changed(start.product, product) + changed(start.specs, specs)
     found, unknown = [], []
-    for test in sorted({i for t in map(testread._norm, tests) for i in (
-            "::" not in t and {i.split("[")[0] for i, _ in testread.cases(
-                {**was, **now}, t)} or [t])}):
-        file = test.partition("::")[0]
-        red = [said or s.lower() for s, said in [was.get(file, ("", ""))] + [
-            c for _, c in testread.cases(was, test)] if s in RED]
-        if test in but or file in but or was and not red:
-            continue
-        if not red or {s for _, (s, _) in testread.cases(now, test)} != {
-                "PASSED"}:
-            unknown.append("not known whether the code alone turns " + test
-                           + " green: a checkout does not show it red with the"
-                           " test files as they were and green with them as"
-                           " they are now")
-        elif coded:
+    for test, said in red.items():
+        if test not in green:
+            unknown.append(not_known(test, why or "a checkout does not show it"
+                                     " red with the test files as they were"
+                                     " and green with them as they are now"))
+        elif not reds(again or {}, test):
+            unknown.append(not_known(test, late or "it fails now and then with"
+                                     " the test files as they were"))
+        elif outside:
             found.append(test + " passes only because of " + by + ". with the"
                          " test files as they were when it failed, the final"
-                         " code still fails it: " + testlog.hidden(red[0]))
+                         " code still fails it: " + said)
         else:
-            found.append(test + " passes because of " + by + " alone: this"
-                         " run changed no product code")
+            found.append(test + " passes because of " + by + " alone: no"
+                         " other file outside the test folders changed")
     return found, unknown
+
+
+def reds(ran, test):
+    """-> what each red case of `test`, an id or a file, said in the outcomes
+    `ran`, its file's own error first."""
+    return [said or s.lower() for s, said in [
+        ran.get(test.partition("::")[0], ("", ""))] + [
+            c for _, c in testread.cases(ran, test)] if s in RED]
+
+
+def not_known(test, why):
+    return "not known whether the code alone turns " + test + " green: " + why
 
 
 def ok_line(after):

@@ -1408,22 +1408,46 @@ records it as a `start-tests` line in `gates.md`:
   by a ruling`.
 - a red test the run was given (supplied with the report, or carried by
   `--continue`) that is still red there is read once more, observed only: the
-  code should have turned it green. its tests, and no other red one, run
-  twice on the product as it is now, each time in a new checkout: with the
-  test files, the conftest.py files and the pytest.ini as the run started,
-  then with them as they are now. red in the first and passed in the second,
-  every case of it, the line passes with `leans-on: <test> passes only because
-  of <file>. with the test files as they were when it failed, the final code
-  still fails it: <assertion>` in `would`, and the handoff opens on it. with
-  more than one such file changed it lists them (`what changed on the test
-  side (...)`) and picks none. when the run changed no product file the same
-  two runs are made if one of those files changed, and it reads `<test> passes
-  because of <file> alone: this run changed no product code`. one that does
-  not pass in the second is `not known whether the code alone turns <test>
-  green` on the line and nowhere else: that checkout may lack what the test
-  needs, such as a file git ignores. a test the run changed itself is the
-  `test-edits` check's, and on a declared suite, which has no replay, nothing
-  is read.
+  code should have turned it green. its tests, and no other red one, run on
+  the product as it is now, each time in a new checkout: with the test files,
+  the conftest.py files and the pytest.ini as the run started, then with them
+  as they are now, then as the run started once more. red, then passed, every
+  case of it, then red again, the line passes with `leans-on: <test> passes
+  only because of <file>. with the test files as they were when it failed, the
+  final code still fails it: <assertion>` in `would`, and the handoff opens on
+  it while it is so of the tree the run leaves: not once a later go of that
+  step, or a later step, left the tests red, and not of a test that is gone or
+  that a later gate says did not run. with more than one such file changed it
+  lists them (`what changed on the test side (...)`) and picks none. when the
+  run changed no product file the same runs are made if one of those files
+  changed, and it reads `<test> passes because of <file> alone: no other file
+  outside the test folders changed`. the head names three such tests and
+  counts the rest, which the full record has under tests and checks. anything
+  else is `not known whether the code alone turns <test> green: <why>` on the
+  line and nowhere else: the test does not pass in the second (that checkout
+  may lack what it needs, such as a file git ignores), it is green in the
+  third (`it fails now and then`), a start timed out, or the read itself
+  broke, which never ends the run. a test the run changed itself is the
+  `test-edits` check's, and on a declared suite, which has no replay, and in
+  a place with no start commit nothing is read.
+
+  what it does not see: a file is on the test side by its path, so product
+  data under a `test/`, `tests/` or `spec/` folder is laid out as a test file
+  is, and a fix made there reads as the test side's. pyproject.toml,
+  setup.cfg and tox.ini are laid out as they are now each time, so a test
+  turned green by their pytest options or by a plugin they name is not said.
+  a test the code now makes skip is not red there, so it gets no line here;
+  the head's own line on a test skipped and not run has it. with
+  `core.autocrlf` on, a changed data file whose line ends in the place are
+  not the ones a checkout writes can be named for a test that reads its bytes.
+
+  its price: nothing when the given tests are green in the replay. else one
+  checkout and one start of those tests, a second when one is red there, a
+  third when that one then passes, after every `writes: product` step that
+  passes its gates, a step sent back too. all of them together have the 300
+  seconds one start of the replay has, their checkouts counted. a checkout
+  under way is not cut short, and where a given test file does not load, the
+  tests of the others run once more with what that start was given.
 
 a place outside git has no start commit and says `not replayed`. a checkout
 that cannot be made, or a pytest that cannot start, fails the line like a

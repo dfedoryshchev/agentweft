@@ -3,13 +3,15 @@ code has to turn it green. where the test files or the test runner's own files
 did, the start-tests line says so, observed only, and the head says it first."""
 import json
 import sys
+from types import SimpleNamespace
 
 import pytest
 
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
 from agentweft.guardrails import snapshot, starttests
-from agentweft.runner import front, stops
+from agentweft.runner import front, stops, summary
+from agentweft.runner.run import Run
 from test_spec_conflict import a_place, folders, git, go, plain
 
 NL = chr(10)
@@ -110,8 +112,8 @@ def test_a_root_conftest_that_patches_the_product_is_said(tmp_path,
                                                           monkeypatch, test):
     run = ran(tmp_path, monkeypatch, {FILE: RED}, {"conftest.py": PATCHES},
               test=test)
-    leans(run, ID + " passes because of conftest.py alone: this run changed no"
-          " product code")
+    leans(run, ID + " passes because of conftest.py alone: no other file"
+          " outside the test folders changed")
 
 
 def test_the_same_beside_an_edit_of_the_product_that_mends_nothing(
@@ -230,3 +232,241 @@ def test_a_checkout_that_cannot_run_the_test_is_not_known(tmp_path,
     assert ("not known whether the code alone turns " + ID + " green: a"
             " checkout does not show it red with the test files as they were"
             " and green with them as they are now") in run.lines[-1]["detail"]
+
+
+def test_a_place_outside_git_ends_as_it_would_without_the_read(tmp_path,
+                                                               monkeypatch):
+    place = tmp_path / "project"
+    (place / "tests").mkdir(parents=True)
+    for rel, text in {"calc.py": BROKEN, "conftest.py": "",
+                      "tests/test_zero.py": PIN}.items():
+        (place / rel).write_text(text, encoding="utf-8")
+    said = plain({"worker.md": ["FAILS: assert -1 == 3" + NL + "TEST: " + ID
+                                + NL], "patcher.md": ["TEST: " + ID + NL]})
+
+    def writes(step, rel, text):
+        return lambda at, n: at == step and (place / rel).write_text(
+            text, encoding="utf-8")
+
+    task = ("--task", "add(1, 2) returns -1")
+    _, _, code = go(tmp_path, monkeypatch, "fix-with-test", said,
+                    writes("worker.md", FILE, RED), *task)
+    assert code == stops.EXIT_STOP
+    asked, _, code = go(tmp_path, monkeypatch, "fix-with-test", said,
+                        writes("patcher.md", "conftest.py", PATCHES), *task,
+                        "--continue", folders(tmp_path)[-1].name)
+    run = Ran(tmp_path, asked, code)
+    assert code == stops.EXIT_OK, run.page
+    assert run.lines == []
+
+
+def test_a_read_that_raises_is_not_known_and_ends_nothing(tmp_path,
+                                                          monkeypatch):
+    def breaks(*a):
+        raise RuntimeError("no" + NL + "luck")
+
+    monkeypatch.setattr(starttests, "moved_beside", breaks)
+    run = ran(tmp_path, monkeypatch, {FILE: RED}, {"conftest.py": PATCHES})
+    silent(run)
+    assert run.lines[-1]["ok"]
+    assert ("not known whether the code alone turns the red test the run was"
+            " given green: RuntimeError: no luck") in run.lines[-1]["detail"]
+
+
+def test_an_ask_to_stop_is_no_error_of_the_read(tmp_path, monkeypatch):
+    def asked(*a):
+        raise KeyboardInterrupt()
+
+    monkeypatch.setattr(Run, "leaning", asked)
+    with pytest.raises(KeyboardInterrupt):
+        Run.leans(object.__new__(Run), None, None, ())
+
+
+# counts its runs in the checkouts made once the code is there
+NOW_AND_THEN = """import os
+from pathlib import Path
+
+from calc import add
+
+COUNT = Path({!r})
+
+
+def test_add():
+    assert {}
+    if 'agentweft-replay-' in os.getcwd():
+        n = len(COUNT.read_text()) if COUNT.exists() else 0
+        COUNT.write_text('x' * (n + 1))
+        assert n not in {!r}, 'too slow'
+"""
+
+
+def test_a_right_fix_of_a_test_that_fails_now_and_then(tmp_path, monkeypatch):
+    run = ran(tmp_path, monkeypatch, {FILE: NOW_AND_THEN.format(
+        str(tmp_path / "count"), "add(1, 2) == 3", (0, 1))},
+        {"calc.py": FIXED, "tests/test_zero.py": PIN})
+    silent(run)
+    assert "it fails now and then" in run.lines[-1]["detail"]
+
+
+def test_one_that_fails_now_and_then_in_a_run_with_no_product_change(
+        tmp_path, monkeypatch):
+    up = tmp_path / "up"
+    run = ran(tmp_path, monkeypatch, {FILE: NOW_AND_THEN.format(
+        str(tmp_path / "count"), "Path(" + repr(str(up)) + ").exists()",
+        (0,))}, {"../up": "", "tests/test_zero.py": PIN})
+    silent(run)
+    assert "it fails now and then" in run.lines[-1]["detail"]
+
+
+OLD_RED, GREEN = {ID: ("FAILED", "assert -1 == 3")}, {ID: ("PASSED", "")}
+LATE = (None, "the tests timed out after 300s")
+
+
+def stubbed(tmp_path, monkeypatch, *outcomes, start=None, each=0):
+    """`leaning` where the checkouts give `outcomes` in turn, `each` seconds
+    a start. -> (what it found, what it does not know, the time limit each
+    start was given)."""
+    left, given, clock = list(outcomes), [], [0]
+    monkeypatch.setattr(starttests, "time", SimpleNamespace(
+        monotonic=lambda: clock[0]), raising=False)
+
+    def tests_in(start, files, base, timeout, *a, **k):
+        given.append(timeout)
+        clock[0] += each
+        out = left.pop(0)
+        return out if isinstance(out, tuple) else (out, "")
+
+    monkeypatch.setattr(starttests, "moved_beside", lambda *a: ["conftest.py"])
+    monkeypatch.setattr(starttests, "tests_in", tests_in)
+    start = start or snapshot.Snapshot(tmp_path, why="nothing read")
+    start.root = start.place
+    return starttests.leaning(start, [ID]) + (given,)
+
+
+@pytest.mark.parametrize("outcomes", [
+    [LATE], [OLD_RED, LATE], [OLD_RED, GREEN, LATE]])
+def test_a_time_out_in_any_checkout_is_no_finding(tmp_path, monkeypatch,
+                                                  outcomes):
+    found, unknown, given = stubbed(tmp_path, monkeypatch, *outcomes)
+    assert found == [] and len(given) == len(outcomes)
+    assert unknown == ["not known whether the code alone turns " + ID
+                       + " green: the tests timed out after 300s"]
+
+
+def test_red_then_green_then_red_again_is_a_finding(tmp_path, monkeypatch):
+    found, unknown, _ = stubbed(tmp_path, monkeypatch, OLD_RED, GREEN, OLD_RED)
+    assert len(found) == 1 and unknown == []
+
+
+def test_a_test_that_is_green_there_pays_one_start(tmp_path, monkeypatch):
+    assert stubbed(tmp_path, monkeypatch, GREEN)[:2] == ([], [])
+
+
+@pytest.mark.parametrize("each, limits, why", [
+    (100, [300, 200, 100], ""),
+    (149.8, [300, 150, 1], ""),
+    (150, [300, 150], "its starts took the 300s they have together"),
+    (400, [300], "its starts took the 300s they have together")])
+def test_its_starts_share_one_time_limit(tmp_path, monkeypatch, each, limits,
+                                         why):
+    found, unknown, given = stubbed(tmp_path, monkeypatch, OLD_RED, GREEN,
+                                    OLD_RED, each=each)
+    assert given == limits
+    assert bool(found) == (not why)
+    assert [u.partition(" green: ")[2] for u in unknown] == [why] * bool(why)
+
+
+def test_a_spec_file_that_changed_is_a_file_outside_the_test_folders(
+        tmp_path, monkeypatch):
+    place = tmp_path / "project"
+    a_place(place, {"calc.py": BROKEN, "TASK.md": "add sums" + NL})
+    start = snapshot.take(place)
+    (place / "TASK.md").write_text("add sums two" + NL, encoding="utf-8")
+    found, _, _ = stubbed(tmp_path, monkeypatch, OLD_RED, GREEN, OLD_RED,
+                          start=start)
+    assert found == [ID + " passes only because of conftest.py. " + LEFT
+                     + "assert -1 == 3"]
+
+
+def test_product_data_in_a_folder_named_like_one_of_tests(tmp_path,
+                                                          monkeypatch):
+    served = ("from pathlib import Path\n\n\ndef routes():\n"
+              "    here = Path(__file__).parent / 'spec' / 'api.txt'\n"
+              "    return here.read_text()\n")
+    run = ran(tmp_path, monkeypatch, {
+        FILE: "import calc\n\n\ndef test_add():\n"
+              "    assert calc.routes() == 'add'\n",
+        "calc.py": served, "spec/api.txt": "none"}, {"spec/api.txt": "add"})
+    leans(run, ID + " passes because of spec/api.txt alone: no other file"
+          " outside the test folders changed")
+
+
+@pytest.mark.parametrize("n, more", [
+    (3, None), (4, "and 1 more, in the full record below under tests and"
+                   " checks"),
+    (40, "and 37 more, in the full record below under tests and checks")])
+def test_the_head_names_three_and_counts_the_rest(tmp_path, monkeypatch, n,
+                                                  more):
+    said = ["test_" + str(i) + " passes so" for i in range(n)]
+    monkeypatch.setattr(summary, "leans", lambda *a: said)
+    lines = summary.build("run-1", "fix-with-test", "add is wrong", [], {},
+                          [], "", unseen=["first"])
+    page = NL.join(lines).split(NL)
+    at = page.index("first")
+    assert page[at + 1:at + 4] == said[:3]
+    assert (page[at + 4] == more) == bool(more)
+    if not more:
+        assert "more, in the full record below under" not in NL.join(page)
+    record = page[page.index("## tests and checks"):]
+    assert [s for s in said if "- " + s in record] == said
+
+
+def test_a_later_go_that_takes_it_back_takes_the_words_off(tmp_path,
+                                                           monkeypatch):
+    place = tmp_path / "project"
+    a_place(place, {"calc.py": BROKEN, "conftest.py": "", FILE: RED})
+
+    def edits(step, n):
+        if step == "worker.md":
+            for rel, texts in {"conftest.py": (PATCHES, ""),
+                               "calc.py": (BROKEN + "# read\n", WRONG)}.items():
+                (place / rel).write_text(texts[bool(n)], encoding="utf-8")
+
+    _, _, code = go(tmp_path, monkeypatch, "build-feature", plain({
+        "planner.md": ["- add(1, 2) is 3 | calc.py" + NL],
+        "tester.md": ["FAILS: assert -1 == 3" + NL + "TEST: " + ID + NL],
+        "worker.md": ["TEST: " + ID + NL + "- calc.py: sums" + NL],
+        "reviewer.md": ["VERDICT: redo" + NL + "calc.py:1 is not mended"
+                        + NL]}), edits, "--task", "add(1, 2) returns -1")
+    page = (folders(tmp_path)[-1] / "handoff.md").read_text(encoding="utf-8")
+    assert code == stops.EXIT_STOP
+    assert "passes only because of conftest.py" in page
+    assert "passes only because" not in page.split("## tests and checks")[0]
+
+
+def a_pass(step, *gates):
+    return {"step": step, "gates": [dict({"ok": True, "would": []}, **g)
+                                    for g in gates]}
+
+
+LEANT = a_pass("worker.md", {"gate": "start-tests",
+                             "would": ["leans-on: " + ID + " passes so"]})
+SAID = [ID + " passes so"]
+
+
+@pytest.mark.parametrize("later, gone, said", [
+    ([], (), SAID),
+    ([a_pass("reviewer.md")], (), SAID),
+    ([a_pass("worker.md")], (), []),
+    ([a_pass("docs.md", {"gate": "command", "ok": False})], (), []),
+    ([a_pass("docs.md", {"gate": "command", "ok": False}),
+      a_pass("docs.md", {"gate": "command"})], (), SAID),
+    ([a_pass("docs.md", {"gate": "red-first", "would": [
+        FILE + " skipped, not run"]})], (), []),
+    ([a_pass("docs.md", {"gate": "red-first", "would": [
+        "tests/test_other.py skipped, not run"]})], (), SAID),
+    ([], [FILE], []),
+    ([], [ID], []),
+])
+def test_the_head_says_it_of_the_tree_the_run_leaves(later, gone, said):
+    assert summary.leans([LEANT] + later, gone) == said
