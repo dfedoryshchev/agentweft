@@ -118,6 +118,24 @@ def test_a_start_kept_before_the_tooling_was_hashed_still_reads(shop):
     assert was.at_start() == shop.start.at_start()
 
 
+@pytest.mark.parametrize("then", ["product", "specs"])
+def test_a_start_whose_test_files_had_another_side_then_holds_no_move(shop,
+                                                                      then):
+    """a run an earlier version started, which read the files of a .NET test
+    project as product code: nobody wrote them since."""
+    fixture = "api/Shop.UnitTests/Fixture.cs"
+    put(shop.place, fixture, "x")
+    said = snapshot.take(shop.place).to_json()
+    said[then][fixture] = said["tests"].pop(fixture)
+    (shop.folder / snapshot.FILE).write_text(json.dumps(said),
+                                             encoding="utf-8")
+    was = snapshot.load(shop.folder)
+    assert (was.product_changed(), was.test_changes()) == ([], [])
+    put(shop.place, fixture, "y")
+    assert was.product_changed() == []
+    assert [rel for rel, _ in was.test_changes()] == [fixture]
+
+
 def test_a_secret_that_is_in_the_path_of_a_config_is_not_hidden(shop):
     """the start's record names the file, and a later leg reads it by that."""
     put(shop.place, "web/Shop4all99/conftest.py", "")

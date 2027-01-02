@@ -2,6 +2,7 @@
 as the run saw it before the code, and green now.
 """
 import copy
+import json
 import sys
 
 import pytest
@@ -200,31 +201,40 @@ def read_of(web, f):
     # another test file is read by this one only when it names it
     ("'./b.test'", B, False), ("'./b.test.ts'", B, False),
     ("nothing", B, True)])
-@pytest.mark.parametrize("there", [False, True])
+@pytest.mark.parametrize("at_start", [None, "!pass and as it was", "!pass"])
 def test_a_file_the_test_names_counts_from_the_moment_it_is_there(
-        web, asks, beside, counted, there):
-    if there:
-        put(web.place, beside, "!pass and as it was")
+        web, asks, beside, counted, at_start):
+    if at_start:
+        put(web.place, beside, at_start)
         web.begin()
+    if at_start == "!pass":
+        # taken out as the test was red, and put back as it was
+        (web.place / beside).unlink()
     put(web.place, A, "count " + asks)
     web.proves(said(A))
     put(web.place, UTIL, "export const count = 1 // count " + asks)
     put(web.place, beside, "!pass")
     r = first(web)
     # any helper that was there and moved may be one it uses
-    counted = counted and not (there and beside != B)
+    counted = counted and (at_start != "!pass and as it was" or beside == B)
     assert r.ok and (r.tests[0]["before"] == "red") is counted
     assert (r.would[:1] == [not_counted(beside)]) is not counted
 
 
-@pytest.mark.parametrize("how, beside, counted", [
+@pytest.mark.parametrize("how, beside, put_back, counted", [
     # what it lacked may be the helper, under an alias of any name
-    ("!load count from '@kit'", HELPER, False),
-    ("!load count from '@kit'", "src/kit.ts", True),
-    ("!load count from '@kit'", B, True),
-    ("count from '@kit'", HELPER, True)])
+    ("!load count from '@kit'", HELPER, False, False),
+    # and so it may when the helper was there as the run started
+    ("!load count from '@kit'", HELPER, True, False),
+    ("!load count from '@kit'", "src/kit.ts", False, True),
+    ("!load count from '@kit'", B, False, True),
+    ("count from '@kit'", HELPER, False, True)])
 def test_a_helper_added_since_a_red_that_did_not_load_may_be_what_it_lacked(
-        web, how, beside, counted):
+        web, how, beside, put_back, counted):
+    if put_back:
+        put(web.place, beside, "!pass")
+        web.begin()
+        (web.place / beside).unlink()
     put(web.place, A, how)
     web.proves(said(A))
     put(web.place, UTIL, "export const count = 1 // " + how)
@@ -232,6 +242,35 @@ def test_a_helper_added_since_a_red_that_did_not_load_may_be_what_it_lacked(
     r = first(web)
     assert r.ok and (r.tests[0]["before"] == "red") is counted
     assert (r.would[:1] == [not_counted(beside)]) is not counted
+
+
+@pytest.mark.parametrize("beside", ["api/Shop.UnitTests/Fixture.cs",
+                                    "src/Shop.WebTests/helper.ts"])
+@pytest.mark.parametrize("earlier, more", [(True, False), (False, False),
+                                           (False, True)])
+def test_a_red_that_lacks_a_helper_once_read_as_product_code_is_not_counted(
+        web, tmp_path, beside, earlier, more):
+    """on a start an `earlier` version kept: its own red says nothing of that
+    file, and a red of this version lacks the file when it was out then."""
+    put(web.place, beside, "x")
+    if more:
+        put(web.place, "api/Shop.UnitTests/More.cs", "x")
+    web.begin()
+    kept = web.start.to_json()
+    kept["product"][beside] = kept["tests"].pop(beside)
+    put(tmp_path, "old/" + snapshot.FILE, json.dumps(kept))
+    web.start = web.order.start = snapshot.load(tmp_path / "old")
+    if not earlier:
+        (web.place / beside).unlink()
+    put(web.place, A, "!load count")
+    web.proves(said(A))
+    if earlier:
+        del web.order.proof["seen"][A][3][beside]
+    put(web.place, UTIL, "export const count = 1")
+    put(web.place, beside, "x")
+    r = first(web)
+    assert r.ok and r.tests[0]["before"] == "not shown red"
+    assert r.would == [not_counted(beside), NOTHING]
 
 
 def test_one_file_that_shows_red_first_is_enough_for_the_run(web):

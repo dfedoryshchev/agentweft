@@ -1096,6 +1096,10 @@ def load(folder):
         shot.product = dict((rel, sha) for rel, sha
                             in (data.get("product") or {}).items()
                             if not shot.runners(rel))
+        # an earlier version may have read one of today's test files as another
+        for held in (shot.specs, shot.product):
+            for rel in [rel for rel in held if is_test(rel)]:
+                shot.tests[rel] = held.pop(rel)
         shot.loose = dict((rel, shot._from_disk(rel, said))
                           for rel, said in (data.get("loose") or {}).items())
         if shot.root is not None:
