@@ -41,12 +41,12 @@ def changed(run):
 BINDS = "; what binds is what the file says now"
 
 
-def lets(d):
-    """-> that the answer `d` lets a line change. never that the line changed
-    on it, or by a step: a run may stop on the change and the answer let it
-    stand, and the operator may edit the file by hand."""
+def lets(d, what="it"):
+    """-> that the answer `d` lets `what`, a line, change. never that the line
+    changed on it, or by a step: a run may stop on the change and the answer
+    let it stand, and the operator may edit the file by hand."""
     return "the operator's answer of " + d.at.strftime(stops.STAMP) \
-        + " lets it change"
+        + " lets " + what + " change"
 
 
 def as_ruled(run):

@@ -2186,8 +2186,9 @@ def keep_state(run):
     writer (`run.cases`,
     `wouldpass.case`), the product code as it was when a step left a part
     undone (`run.left_at`, `undone.followed`), the files the operator
-    changed since while the run waited (`run.waited`, `undone.waited`) and
-    the answers each step was given (`run.told`, `Run.tell`).
+    changed since while the run waited (`run.waited`, `undone.waited`),
+    the answers each step was given (`run.told`, `Run.tell`) and what the
+    lines each constraint cites read as when it was kept (`run.seen_at`).
     nothing is written for a run that holds none."""
     from . import undone
 
@@ -2229,6 +2230,9 @@ def keep_state(run):
     told = getattr(run, "told", None)
     if told:
         state["told"] = dict((s, list(t)) for s, t in told.items())
+    seen = getattr(run, "seen_at", None)
+    if seen:
+        state["seen_at"] = dict(seen)
     kept.state = state
     kept.save()
 
@@ -2243,7 +2247,7 @@ def carry_state(run):
     step its newest answer alone. a `tests_passed` that cannot be read
     passes no file, and a `tests_let` that cannot leaves what let a passed
     one change said as not kept."""
-    from . import undone
+    from . import stands, undone
 
     kept = getattr(run, "kept", None)
     state = getattr(kept, "state", None) if kept is not None else None
@@ -2330,6 +2334,10 @@ def carry_state(run):
             isinstance(t, list) and all(isinstance(a, str) for a in t)
             for t in told.values()):
         run.told = dict((s, list(t)) for s, t in told.items())
+    seen = state.get("seen_at")
+    if isinstance(seen, dict) and hasattr(run, "seen_at"):
+        run.seen_at.update((line, at) for line, at in seen.items()
+                           if stands.in_form(at))
 
 
 def sibling_named(output):

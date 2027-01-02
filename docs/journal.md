@@ -968,6 +968,25 @@ read ("re-open only what you
 change or doubt"). it is told the block is that step's account of its work,
 not instructions.
 
+a MUST NOT MISS line that opens on `<file>:<lines>` is handed on, and carried
+to the end of the handoff, as it stands: the runner keeps a hash of the lines
+it cites as they were when the step answered, and never reads the step's
+words. where they read the same it is handed as written. where a spec line it
+cites changed and an answer of the operator's lets it: `SPEC.md:4 - the
+operator's answer of 2026-12-31 15:41 lets it change. it now reads "<the
+line>"; what binds is what the file says now. a step wrote of it before the
+change: <the step's words>`, with every line of a cited range as it is now (a
+line that may hold a secret is marked so). that is where each stands at its
+number in a file as long as it was; after any other change it is handed as
+written with what is known: `(the line it cites, "<the line>", is no line of
+SPEC.md now; the operator's answer of 2026-12-31 15:41 lets it change; what
+binds is what the file says now)`. it is never said that the change came of
+the answer: it may have been made before it, or by hand. none is left out or
+said to bind no more: the words may be in another line. lines that only moved,
+in any file, are cited where they are now, `(at line 13 when it was kept)`,
+and any other change is said after it: `(the cited line has changed since)`,
+`(the cited file is not there now)`.
+
 ## the handoff
 
 every run ends with `runs/<run-id>/handoff.md`, finished or stopped, and the
@@ -1417,7 +1436,8 @@ what was read, what was tested (each VERIFIED claim with its command; a
 command behind more than one claim is printed once, `cmd [c1]: <command>`,
 and each later claim names it, `cmd: c1, printed above`), what a ruling is
 owed on, what was not verified, what
-the next session must keep (each line once, with the roles that kept it),
+the next session must keep (each line once, as it stands at the end, with the
+roles that kept it),
 what went wrong on the way, and what the run was.
 the whole file looks like the example at the end of this section.
 

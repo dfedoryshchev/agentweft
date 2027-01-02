@@ -524,7 +524,7 @@ def go(leg):
                                   run.order.not_counted)[0],
                               found_ends=lambda every, end: ends,
                               own_defect=run.own_defect, named=named,
-                              spec_ruled=spec_ruled)
+                              spec_ruled=spec_ruled, stands=run.stands)
         summary.under(lines, "tests and checks", acceptance.on_record(judged))
         path = summary.write(state.RUNS / run_id, lines)
         if retro.on(fm):

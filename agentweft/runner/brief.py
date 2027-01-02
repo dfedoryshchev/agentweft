@@ -479,6 +479,8 @@ class Brief(object):
         self.loose = untracked(self.where)
         # the tickets a step's `fold:` line took into this run's plan
         self.folded = set()
+        # gives the rules as they stand now (`Run.stands`)
+        self.stands = lambda rules: rules
 
     def fold(self, ids):
         with self.lock:
@@ -571,42 +573,47 @@ class Brief(object):
         return repr(self.entries(before)) + (repr(said) if said else "") \
             + (repr(list(docs)) if docs else "")
 
-    def quote(self, path, first, last):
-        """-> the lines as the place has them now, numbered, or [] for a
-        file outside the place or not there; for one that may hold a
-        credential, tracked by git or not, one line that says so
-        (`withheld`), and so for each line that holds a token
-        (`token_lines`)."""
+    def shown(self, path):
+        """-> (each line of `path` as the place has it now, NOT_QUOTED for
+        one that holds a token (`token_lines`), ""), or (None, the words
+        said in place of its lines for a file that may hold a credential,
+        tracked by git or not (`withheld`), "" for one outside the place,
+        not there or not `quotable`)."""
         from agentweft.guardrails.shellwrite import share_of
 
         if self.where is None:
-            return []
+            return None, ""
         root = self.where.resolve()
         if share_of(path) not in ("", share_of(str(root))):
-            return []
+            return None, ""
         try:
             target = (root / path.replace("\\", "/")).resolve()
             target.relative_to(root)
             if not target.is_file():
-                return []
+                return None, ""
         except (ValueError, OSError):
-            return []
+            return None, ""
         kept_back = withheld(root, path)
-        if kept_back:
-            return ["    " + kept_back]
-        if not self.quotable(target):
-            return []
+        if kept_back or not self.quotable(target):
+            return None, kept_back
         try:
             text = target.read_text(encoding="utf-8", errors="replace")
         except OSError:
-            return []
-        lines = text.removesuffix("\n").split("\n")
+            return None, ""
         held = token_lines(text, path.replace("\\", "/"))
+        return [NOT_QUOTED if n in held else line for n, line in enumerate(
+            text.removesuffix("\n").split("\n"), 1)], ""
+
+    def quote(self, path, first, last):
+        """-> the lines as `shown` gives them, numbered and cut at
+        LINE_WIDTH, or the one line said in their place, [] for neither."""
+        lines, kept_back = self.shown(path)
+        if lines is None:
+            return ["    " + kept_back] if kept_back else []
         first = max(first, 1)
         last = min(max(first, last), len(lines))
         stop = min(last, first + QUOTE_LINES - 1)
-        out = ["    " + str(n) + ": " + (
-            NOT_QUOTED if n in held else lines[n - 1][:LINE_WIDTH])
+        out = ["    " + str(n) + ": " + lines[n - 1][:LINE_WIDTH]
                for n in range(first, stop + 1)]
         if out and stop < last:
             out.append("    (" + str(last - stop) + " more lines not quoted)")
@@ -749,6 +756,8 @@ class Brief(object):
         project's facts for the files the step is handed, nearest first, and
         `docs` the lines on the project's docs for them, already capped."""
         rules, facts, read = self.entries(before)
+        rules = [(role, item) for item, role in self.stands(
+            [(item, role) for role, item in rules])]
         kept = self.kept_facts(handed)
         if docs:
             kept = kept + ([""] if kept else []) + [DOCS_HEAD] + list(docs)

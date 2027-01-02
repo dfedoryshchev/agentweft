@@ -142,7 +142,8 @@ every step's rules carry it as `{BRIEF}`, with the words to start from it and
 open a file only for what it does not show, for lines about to change, or for
 a quote in doubt:
 
-- rules: each MUST NOT MISS line, with the `path:line` it names quoted
+- rules: each MUST NOT MISS line as it stands now (`docs/journal.md`), with
+  the `path:line` it names quoted
 - facts: each step's first DID line, and each VERIFIED claim the step's
   transcript backs, with the command it was checked with; a claim with no
   transcript to check it against, or with no output quoted, is not a fact

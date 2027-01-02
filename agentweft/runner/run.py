@@ -40,6 +40,7 @@ from . import commits
 from . import (acceptance, cachelife, considered, consult, fan, levels,
                manifest, models, retro, ruling, warm)
 from . import settings
+from . import stands
 from . import state
 from . import summary
 from . import testmap
@@ -222,11 +223,15 @@ class Run(object):
         # every MUST NOT MISS line any step handed over, as (role, line): a
         # constraint read from the spec by the first step binds the last
         self.constraints = []
+        # what the lines each of them cites read as when it was handed over
+        # (`stands.seen`), by the constraint
+        self.seen_at = {}
         # every QUESTION line any step asked, as (role, question)
         self.questions = []
         # those of them an earlier leg stopped on and the operator answered
         self.answered_asks = []
         self.brief = kept.Brief(self.workdir, [step_id(s) for s in fm.steps])
+        self.brief.stands = self.stands
         # the step that first wrote each test file, by path from the place
         self.authors = {}
         self.test_seen = {}
@@ -1643,10 +1648,18 @@ class Run(object):
                  testedits.WHOLE)
         return tags, [(counts[g], g) for g in shown if counts.get(g)]
 
+    def stands(self, kept):
+        """-> the constraints `kept` as they stand now (`stands.said`), for
+        the step they are handed to and for the handoff that carries them."""
+        return stands.said(self, kept)
+
     def keep(self, role, block):
         for line in block.get("must_not_miss", []):
             if (role, line) not in self.constraints:
                 self.constraints.append((role, line))
+            seen = stands.seen(self.workdir, line)
+            if seen:
+                self.seen_at[line] = seen
         for q in block.get("questions", []):
             if (role, q["question"]) not in self.questions:
                 self.questions.append((role, q["question"]))
@@ -2569,9 +2582,9 @@ class Run(object):
         elif block and previous.role == investigate.INVESTIGATOR:
             # the investigator's findings are handed as its labelled lines;
             # its account of how it got them still travels
-            prompt = prompt + previous.as_brief()
+            prompt = prompt + previous.as_brief(self.stands)
         elif previous:
-            prompt = prompt + previous.as_prompt()
+            prompt = prompt + previous.as_prompt(self.stands)
         else:
             ruled = on_record(self.rulings())
             if ruled:

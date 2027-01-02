@@ -112,6 +112,11 @@ def test_a_line_changed_before_the_answer_is_not_said_to_follow_from_it(
     now, was = (t.split(NL)[2] for t in (sa.REWRITTEN, sa.SPEC))
     assert parts(sent_to_acceptance(list(zip(asked, sent))), "TASK.md")[0][
         2:] == [now, before(was)]
+    handed = re.sub(r"\d{4}-\d\d-\d\d \d\d:\d\d", "<then>",
+                    dict(zip(asked, sent))["reviewer.md"])
+    assert NL + "- TASK.md:3 - " + LETS.partition(";")[0] + '. it now reads "' \
+        + now + '"; what binds is what the file says now. a step wrote of it' \
+        " before the change: commas only (from planner)" + NL in handed
 
 
 def test_a_run_nobody_answered_is_sent_what_it_always_was(tmp_path,

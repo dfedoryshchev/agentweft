@@ -3336,7 +3336,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           project_file="", unseen=(), beside_lines=None, beyond=(),
           suites_said=(),
           found_ends=None, own_defect=False, named=((), ()), changed_red=(),
-          empty="", home=False, spec_ruled=(), place_moved=False):
+          empty="", home=False, spec_ruled=(), place_moved=False,
+          stands=None):
     """-> the lines of handoff.md, titled with the run's id: `origin`, the
     id its first leg took, for a leg that carries a run on, else `run_id`.
 
@@ -3355,6 +3356,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     they counted nothing (`acceptance.counted_nothing`), "" when they did.
     `home` says that the change of a run that got through is to be taken home
     with `agentweft patch`, which the head then ends on (`front.TAKE_HOME`).
+    `stands` gives a constraint a step handed on as it stands at the end
+    (`Run.stands`), None for each as written.
 
     `passes` is this run's passes in order and `before` the ones of the run
     it picked up, if any; `changes` is `Tree.changes()`; `decided` is every
@@ -3950,10 +3953,10 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     if goal:
         out.append("- goal: " + goal.strip().split("\n")[0] + " (all of it in"
                    " runs/" + run_id + "/goal.md)")
+    keep = handoff.keeps((role, i) for role, b in blocks if _present(b)
+                         for i in b["must_not_miss"])
     out.extend("- keep: " + line + " (" + ", ".join(roles) + ")"
-               for line, roles in handoff.keeps(
-                   (role, i) for role, b in blocks if _present(b)
-                   for i in b["must_not_miss"]))
+               for line, roles in (stands(keep) if stands else keep))
     for label in ("CAUSE", "SITES", "FEEDS", "RULED OUT"):
         lines = dug.get(label, [])
         if not lines:
