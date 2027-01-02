@@ -1432,7 +1432,9 @@ never as a hit (below).
 neither is a security boundary: they do not see every write a shell can make
 outside the place or into a skipped path (the shell-write hook reads the
 shell's write syntax, not a program that writes on the way to something
-else), nor a write by a step on another provider. the gates a step runs are commands in the same place, and
+else; it knows the place in a git call by other spellings such as `/d/x`, not
+in a variable, a script file or an alias of the shell: `providers.md`), nor a
+write by a step on another provider. the gates a step runs are commands in the same place, and
 what they touch shows up at the next step's check, and after the last step at
 none.
 

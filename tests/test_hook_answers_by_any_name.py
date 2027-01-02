@@ -32,7 +32,9 @@ def answered(monkeypatch):
         return whole[:2] + whole[2:].replace("\\\\", "\\")
 
     def there(p):
-        return real(p).lower().endswith(("\\repo", "\\repo\\a.py"))
+        whole = real(p).lower()
+        return "\\d\\repo" not in whole and whole.endswith(
+            ("\\repo", "\\repo\\a.py"))
 
     monkeypatch.setattr(os.path, "realpath", real)
     monkeypatch.setattr(os.path, "lexists", there)
@@ -64,7 +66,16 @@ CASES = [
     ("D:/repo", "D:/repo", "git checkout //127.0.0.1/D$/repo/a.py", 2),
     ("D:/repo", "D:/repo", "cd //localhost/D$/repo && git checkout .", 2),
     ("D:/repo", "D:/repo", "git -C //localhost/D$/repo stash", 0),
-    ("D:/repo", "D:/repo", "git -C /d/repo stash", 0),
+    ("D:/repo", "D:/repo", "git -C /d/other stash", 0),
+    ("D:/repo", "D:/repo", "git -C /mnt/d/other reset --hard", 0),
+    ("D:/repo", "D:/repo", "git -C //?/D:/other stash", 0),
+    ("D:/repo", "D:/repo", "git -C /d/repo status", 0),
+    ("D:/repo", "D:/repo", "git -C /d/repo checkout main", 0),
+    ("D:/repo", "D:/repo", "git -C /d stash", 0),
+    ("D:/repo", "D:/repo", "git -C /d -C repo stash", 2),
+    ("D:/repo", "C:/", "git -C ~/repo stash", 2),
+    (None, "D:/repo", "git -C /d/repo checkout a.py", 2),
+    ("D:/d/repo", "D:/d/repo", "git -C /d/repo stash", 2),
     ("D:/a/repo", "D:/a/repo", "git -C /a/repo stash", 2),
     ("D:/repo", "D:/repo", "cat D:/repo/*.py", 2),
     ("D:/repo", "D:/repo", "cat //host.invalid/s/*.py", 0),
@@ -84,7 +95,8 @@ CASES = [
 
 @pytest.mark.parametrize("place, cwd, command, code", CASES)
 def test_the_hook_answers_for_the_place_by_any_name_of_it(
-        place, cwd, command, code):
+        place, cwd, command, code, monkeypatch):
+    monkeypatch.setenv("USERPROFILE", "D:\\")
     args = [shellwrite.DENY_READS] + (
         [shellwrite.PLACE, place] if place else [])
     assert shellwrite.decide(args, json.dumps({
@@ -92,9 +104,27 @@ def test_the_hook_answers_for_the_place_by_any_name_of_it(
         "tool_input": {"command": command}}))[0] == code
 
 
+@pytest.mark.parametrize("cwd", ["D:/repo", "C:/"])
+@pytest.mark.parametrize("command", [
+    "git -C '{}' stash", "git --work-tree='{}' reset --hard",
+    "git --git-dir='{}/.git' clean -fd", "GIT_WORK_TREE='{}' git restore a.py",
+    "GIT_DIR='{}/.git' git stash", "git -C '{}' checkout a.py",
+    "git -C D:/repo checkout '{}/a.py'"])
+@pytest.mark.parametrize("name", [
+    "/d/repo", "/D/Repo/", "/./d/repo", "/d/../d/repo", "/cygdrive/d/repo",
+    "/proc/cygdrive/d/repo", "/mnt/d/repo", "//?/D:/repo", "/??/D:/repo",
+    "//?/Volume{9-9}/repo", "//?/UNC/../D:/repo", "\\\\?\\D:\\repo"])
+def test_git_is_refused_in_the_place_by_each_spelling_of_it(
+        name, command, cwd):
+    assert shellwrite.undoes(command.format(name), cwd, ["D:/repo"])
+
+
 @pytest.mark.parametrize("path", [
-    "D:/repo", "//./Volume{9-9}/repo", "//./HarddiskVolume9/repo"])
-def test_a_kept_file_is_held_by_any_name_of_it_with_no_place_handed(path):
+    "D:/repo", "//./Volume{9-9}/repo", "//./HarddiskVolume9/repo",
+    "/mnt/d/repo", "//?/D:/repo", "//?/Volume{9-9}/repo", "~/repo"])
+def test_a_kept_file_is_held_by_any_name_of_it_with_no_place_handed(
+        path, monkeypatch):
+    monkeypatch.setenv("USERPROFILE", "D:\\")
     assert shellwrite.decide(
         [shellwrite.KEEP, "D:/repo/decisions.md"], json.dumps({
             "tool_name": "Write", "cwd": "D:/repo",

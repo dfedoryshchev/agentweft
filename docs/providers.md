@@ -1288,7 +1288,12 @@ alias already in the place's git config is not read, and git run by `eval`,
 `iex` or a script file is not read. the reason names the edit tool. git whose
 work tree is outside the place passes; with no place named, every such call
 is refused. the hook looks at the paths a command names, one on a network share
-among them, before the command runs.
+among them, before the command runs. on Windows a path that can be read more
+than one way (Git Bash's `/d/x`, `/mnt/d/x`, `//?/D:/x`) is read each way, and
+the call is refused when any reading is in the place. a variable in a path is
+not filled in, git run by an alias or a function of the shell is not seen, and
+the place is not known by a share of this machine (`//localhost/D$`) or by a
+folder Git Bash mounts (`/tmp`).
 
 a write into the system's temp folder is outside the place like any other
 and is refused with a reason that names the run's own `runs/<run-id>/tmp/`

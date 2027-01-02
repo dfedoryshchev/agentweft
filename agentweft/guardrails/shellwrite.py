@@ -1416,21 +1416,45 @@ LAUNCHERS = {"nice", "timeout", "stdbuf", "ionice", "nohup", "chrt",
 FEEDERS = {"xargs", "find", "parallel"}
 
 
+DRIVE_SPELT = re.compile(r"^(?:/(?:(?:proc/)?cygdrive/|mnt/)?([A-Za-z])|"
+                         r"(?://[?.]|/\?\?)/(?:.*/)?([A-Za-z]):)(?=/|$)")
+KEPT_DEVICE = re.compile(r"^(?://\?|/\?\?)/")
+
+
+def readings(tops, path):
+    """-> [each path `path` can mean, read from each folder of `tops`], as it
+    is written first. the words do not say who reads them: on windows Git Bash
+    hands git `/d/x` as `D:/x`, PowerShell as a folder `d` of the drive it is
+    on, and `realpath` gives a `//?/` name back as another path than the
+    disk's own."""
+    ways, said = [path], path.replace("\\", "/")
+    if said.startswith("~"):
+        ways.append(os.path.expanduser(path))
+    if PLATFORM == "win32":
+        m = DRIVE_SPELT.match(posixpath.normpath(said)) \
+            or DRIVE_SPELT.match(said)
+        if m:
+            ways.append((m[1] or m[2]) + ":" + (m.string[m.end():] or "/"))
+        elif KEPT_DEVICE.match(said):
+            ways.append(KEPT_DEVICE.sub("//./", said))
+    return list(dict.fromkeys(os.path.join(t, w) for t in tops for w in ways))
+
+
 def git_verb(args, cwd, env=None):
-    """-> (the folder a git call works in, its verb, the words after it, the
-    `-c` settings it carries) of git's arguments `args`; the verb "" when
-    there is none. the work tree named by `--work-tree` or GIT_WORK_TREE,
-    else the git folder's parent by `--git-dir` or GIT_DIR, is the folder
-    over `-C`."""
+    """-> ([the folders a git call can work in] (`readings`), its verb, the
+    words after it, the `-c` settings it carries) of git's arguments `args`;
+    the verb "" when there is none. the work tree named by `--work-tree` or
+    GIT_WORK_TREE, else the git folder's parent by `--git-dir` or GIT_DIR, is
+    the folder over `-C`."""
     env = env or {}
-    where, k, tree, gitdir, settings = cwd, 0, None, None, []
+    where, k, tree, gitdir, settings = [cwd], 0, None, None, []
     while k < len(args) and unquoted(args[k]).startswith("-"):
         flag = unquoted(args[k])
         key, _, value = flag.partition("=")
         if key in GIT_VALUED and not value and k + 1 < len(args):
             value = unquoted(args[k + 1])
         if key == "-C" and value:
-            where = os.path.join(where, value)
+            where = readings(where, value)
         elif key == "-c":
             settings.append(value)
         elif key == "--work-tree":
@@ -1441,9 +1465,10 @@ def git_verb(args, cwd, env=None):
     tree = tree or env.get("GIT_WORK_TREE")
     gitdir = gitdir or env.get("GIT_DIR")
     if tree:
-        where = os.path.join(where, tree)
+        where = readings(where, tree)
     elif gitdir:
-        where = os.path.dirname(os.path.join(where, gitdir).rstrip("/\\"))
+        where = [os.path.dirname(w.rstrip("/\\"))
+                 for w in readings(where, gitdir)]
     if k >= len(args):
         return where, "", [], settings
     return (where, unquoted(args[k]).lower(),
@@ -1501,8 +1526,8 @@ def throws_away(verb, rest, where, fed):
         return False
     if fed:
         return True
-    return any(not a.startswith("-") and os.path.lexists(
-        os.path.join(where, a)) for a in rest)
+    return any(not a.startswith("-") and any(
+        os.path.lexists(p) for p in readings([where], a)) for a in rest)
 
 
 def undoes(command, cwd=None, places=()):
@@ -1536,14 +1561,14 @@ def undoes(command, cwd=None, places=()):
             if not re.match(r"^[A-Za-z_]\w*=", w):
                 break
             env[w.split("=", 1)[0]] = unquoted(w.split("=", 1)[1])
-        where, verb, rest, settings = git_verb(program(call)[1], cwd, env)
+        folders, verb, rest, settings = git_verb(program(call)[1], cwd, env)
         alias = any(s.lower().startswith("alias.") for s in settings)
-        if not alias and not throws_away(verb, rest, where, fed):
-            continue
-        if places and not any(same(where, p, cwd) or inside(where, p, cwd)
-                              for p in places):
-            continue
-        return " ".join(words)
+        for where in folders:
+            if (alias or throws_away(verb, rest, where, fed)) and (
+                    not places or any(same(where, p, cwd)
+                                      or inside(where, p, cwd)
+                                      for p in places)):
+                return " ".join(words)
     return ""
 
 
@@ -1719,11 +1744,13 @@ def edited(data, kept):
     if not isinstance(path, str) or not path:
         raise TypeError("no file path")
     cwd = data.get("cwd") or os.getcwd()
+    ways = readings([cwd], path)
     for k in kept:
         if k.endswith(("/", "\\")):
-            if inside(path, k, cwd) and path.lower().endswith(".md"):
+            if path.lower().endswith(".md") and any(
+                    inside(w, k, cwd) for w in ways):
                 return path, k
-        elif same(path, k, cwd):
+        elif any(same(w, k, cwd) for w in ways):
             return path, k
     return "", ""
 
@@ -1736,8 +1763,9 @@ def held(data, whole):
     if not isinstance(path, str) or not path:
         raise TypeError("no file path")
     cwd = data.get("cwd") or os.getcwd()
+    ways = readings([cwd], path)
     for top in whole:
-        if same(path, top, cwd) or inside(path, top, cwd):
+        if any(same(w, top, cwd) or inside(w, top, cwd) for w in ways):
             return path, top
     return "", ""
 
