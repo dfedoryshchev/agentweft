@@ -508,11 +508,13 @@ head says `not run: nothing it guards changed`. what runs when goes by that:
   the step back; it stops nothing yet.
 
 a command may write files, as a backend's build writes the client a frontend is tested
-on. so after the last start of either gate what is due is asked once more, and a suite
-whose files a start of another suite moved is started again, once. one whose files are
-still moved so after that is said as `green, before <files> moved`, and not as green. a
-run that is carried on starts each suite that is due again: a green counts only in the
-leg that made it, since an sdk or a database may have moved between the two.
+on. so after the last start of either gate what is due is asked again, and a suite whose
+files a start of another suite moved is started once more. that is asked until no file
+moves, and no more times than the project has suites, which is enough for a chain of
+them. one whose files are still moved so after that is said as `green, before <files>
+moved`, and not as green, and one never started as `not run: no step started it`. a step
+of a run that is carried on starts each suite that is due again: a green counts only in
+the leg that made it, since an sdk or a database may have moved between the two.
 
 an `end` suite that is only a command takes no file alone, so no test of it is shown
 red and no step starts it: the test that is red first goes in a suite that runs after

@@ -1315,10 +1315,12 @@ def due_now(cmd, moment, start, order, known=True):
 
 
 def in_turn(found, start, whole, ask, still):
-    """-> each Due of `whole`, then once more each suite of `found` that a
-    start of another made due: a command may write a file that one before it
-    was run on. `ask()` gives what is due then. `still` gets {suite: the files
-    that moved so} for the ones that are due yet after that."""
+    """-> each Due of `whole`, then, round by round, each suite of `found` that
+    a start of another made due: a command may write a file that one before it
+    was run on. `ask()` gives what is due then. a chain of them ends within as
+    many rounds as there are suites, so there are no more. `still` gets
+    {suite: the files that moved so} for the ones that are due yet after
+    that."""
     def now():
         files = start.every()
         return {s.name: testledger.guarded(found, s, files) for s in found}
@@ -1328,7 +1330,7 @@ def in_turn(found, start, whole, ask, still):
         return
     then = now()
     last = dict(then)
-    for _ in range(2):
+    for _ in found:
         for due in whole:
             yield due
             then = now()
@@ -1342,12 +1344,21 @@ def in_turn(found, start, whole, ask, still):
     still.update((d.suite.name, moved[d.suite.name]) for d in whole)
 
 
-def not_settled(still):
-    """-> {suite: what is said in place of its green} for `in_turn`'s
-    `still`."""
-    return {name: name + ": green, before " + testledger.files_said(files)
-            + " moved, which a start of another suite wrote"
-            for name, files in still.items()}
+def not_settled(still, ran, found, start):
+    """-> {suite: what is said of it} for `in_turn`'s `still`: in place of its
+    green for one of `ran`, and the head's own words for one that was not
+    started. `start` is None when it is not the run's own."""
+    out = {name: name + ": green, before " + testledger.files_said(files)
+           + " moved, which a start of another suite wrote"
+           for name, files in still.items() if name in ran}
+    for s in found:
+        if s.name in still and s.name not in ran:
+            out[s.name] = s.name + ": " + (
+                "not run: no step started it" if s.ledger is None else
+                testledger.stands(found, s, s.ledger, *(
+                    (None, {}) if start is None
+                    else (start.at_start(), start.every()))).words)
+    return out
 
 
 def own_tests(cmd, start, order):
@@ -1438,15 +1449,20 @@ def every(gate, cmd, why):
             return failed(gate, ran, called + ran.outcome.said + why, suite)
         of_each[suite.name] = called + ran.outcome.said
         ran_one, off[suite.name] = True, ran.outcome.skipped
-    of_each.update(not_settled(still))
-    said += [*of_each.values(), *not_started(all_of, whole, moved_now)]
+    unsettled = not_settled(
+        {name: files for name, files in still.items()
+         if name in off or name not in of_each}, off, all_of,
+        start if known else None)
+    of_each.update(unsettled)
+    said += [*of_each.values(), *not_started(
+        [s for s in all_of if s.name not in unsettled], whole, moved_now)]
     if not ran_one:
         out = gate.ok("nothing was run: " + "; ".join(said) + why)
         out.skipped = True
         return out
     out = gate.ok("; ".join(said) + why)
     many = sum(off.values())
-    would = [READ + w for w in not_settled(still).values()]
+    would = [READ + w for w in unsettled.values()]
     if start.skipped is not None and many > start.skipped:
         would.append(READ + "tests skipped by the whole suite: " + str(many)
                      + " now, " + str(start.skipped) + " as the run started, so"
@@ -1529,9 +1545,9 @@ def at_end(run, step):
             suite.name] = words
         needs = needs or ran.needs
     if not bad and not broke:
+        good.update(not_settled(still, set(good), every_of(cmd), start))
         already = [s.name + ": green on these files already" for s in ends
                    if s.name not in good]
-        good.update(not_settled(still))
         return Result(AT_END, True, "; ".join([*already, *good.values()]))
     out = Result(AT_END, False, "; ".join([*bad.values(),
                                            *broke.values()]) + (

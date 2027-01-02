@@ -247,6 +247,20 @@ def standing(name, lines, now, touched, earlier=0):
         else Standing(BEFORE, "green" + moved)
 
 
+def stands(found, suite, ledger, was, now):
+    """-> the Standing of `suite`, one of `found`, by `ledger`: `was` and `now`
+    are every file of the place as the run started and as it is, {path:
+    sha256}, `was` None when that is not known."""
+    if was is None:
+        return standing(suite.name, ledger.known(suite), None, None,
+                        ledger.earlier)
+    return standing(
+        suite.name, ledger.known(suite),
+        state_of(guarded(found, suite, now), guarded(found, suite, was)),
+        [f for f in changed(was, now) if suites.guarding([suite], f)],
+        ledger.earlier)
+
+
 def files_said(files, most=3):
     files = sorted(files)
     return "files it guards" if not files else ", ".join(files[:most]) + (
@@ -265,15 +279,9 @@ def head(found, ledger, start):
     was, now = (start.at_start(), start.every()) if known else ({}, {})
     moved = changed(was, now) if known else None
     ledger.save()
-    out = []
-    for suite in found:
-        out.append("- " + suites.line(suite, standing(
-            suite.name, ledger.known(suite),
-            state_of(guarded(found, suite, now), guarded(found, suite, was))
-            if known else None,
-            None if moved is None else [
-                f for f in moved if suites.guarding([suite], f)],
-            ledger.earlier).words))
+    out = ["- " + suites.line(suite, stands(
+        found, suite, ledger, was if known else None, now).words)
+        for suite in found]
     out += ["- " + s.name + ": its files: (" + ", ".join(s.files) + ") name no"
             " file of the place, though tests of it ran: a glob is from the"
             " top of the place" for s in found if known and not s.by_exit

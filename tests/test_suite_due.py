@@ -187,7 +187,7 @@ def test_a_suite_with_no_test_yet_beside_a_green_one_stops_nothing(shop):
     r = shop.gate("command")
     assert r.ok and r.detail.startswith("web-unit: exit 0: ") \
         and r.detail.endswith("; " + left)
-    r =shop.gate("command")
+    r = shop.gate("command")
     assert r.ok and r.skipped and r.detail == (
         "nothing was run: " + left + "; web-unit: green on these files already")
     assert shop.head()[1] == "- admin-unit on vitest in admin, not run: no" \
@@ -334,6 +334,12 @@ def writing(shop, name, *files):
         str(shop.tmp / (name + "-ran.txt")), *files], **{"in": name})
 
 
+def commit(place):
+    git(place, "add", ".")
+    git(place, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
+        "--allow-empty", "-qm", "suites")
+
+
 def wholes(shop, moment="step"):
     return [l["suite"] for l in shop.lines()
             if l["whole"] and l["moment"] == moment]
@@ -384,6 +390,64 @@ def test_two_commands_that_never_leave_the_files_alone_are_not_said_green(
     assert r.would == ["to read: " + left]
     assert shop.head()[1] == "- two by exit code in two, green, before" \
         " one/n.txt, two/n.txt moved"
+
+
+@pytest.mark.parametrize("web, starts", [
+    # web may read the schema too, so it is asked after that moved as well
+    (True, ["web-unit", "gen", "api", "web-unit", "gen", "web-unit"]),
+    # nothing web guards has changed until a command writes it
+    (False, ["api", "gen", "web-unit"])])
+def test_a_chain_of_commands_is_followed_to_the_suite_at_its_end(shop, web,
+                                                                 starts):
+    """api writes a schema, gen writes the client of it, web is tested on
+    that."""
+    other = "export const other = 1"
+    shop.entries[1:] = [
+        writing(shop, "gen", "../" + WEB_CODE + "=<schema.txt"),
+        writing(shop, "api", "../gen/schema.txt=<total.txt")]
+    put(shop.place, "web/src/more.test.ts", "other")
+    for at in (WEB_CODE, "gen/schema.txt", "api/total.txt"):
+        put(shop.place, at, other)
+    commit(shop.place)
+    shop.begin()
+    put(shop.place, "api/total.txt", COUNT)
+    if web:
+        put(shop.place, WEB_CODE, other + "; " + COUNT)
+        put(shop.place, "gen/schema.txt", other + "; " + COUNT)
+    r = shop.gate("command")
+    assert not r.ok and r.detail.startswith("web-unit: exit 1: ")
+    assert wholes(shop) == starts
+
+
+@pytest.mark.parametrize("file, words", [
+    ("web/n.txt", "web-unit: not run: no step started it"),
+    ("admin/n.txt", "admin-unit: no test file of it is there, so it was not"
+     " started")])
+def test_a_suite_that_was_never_started_is_not_said_green(shop, file, words):
+    """the last start of all writes a file of it, and none is left for it."""
+    if file.startswith("web"):
+        shop.entries[1:] = []
+    else:
+        (shop.place / "admin/src/old.test.ts").unlink()
+        shop.entries[:1] = []
+    shop.entries += [writing(shop, "one", "../two/n.txt"),
+                     writing(shop, "two", "../one/n.txt", "../" + file)]
+    (shop.place / file).write_text("1")
+    commit(shop.place)
+    shop.begin()
+    put(shop.place, "one/total.cs", "2")
+    put(shop.place, "two/total.cs", "2")
+    if file.startswith("admin"):
+        put(shop.place, ADMIN_CODE, COUNT)
+    r = shop.gate("command")
+    assert [s for s in wholes(shop) if s in ("one", "two")] == [
+        "one", "two", "one", "two"]
+    assert r.ok and "; " + words in "; " + r.detail, r.detail
+    name = words.partition(":")[0]
+    assert r.detail.count(name) == 1
+    assert not [w for w in r.would if name + ": green" in w]
+    head, = [l for l in shop.head() if l.startswith("- " + name)]
+    assert ", not run: no " in head
 
 
 def test_a_suite_green_before_is_due_once_another_command_moved_its_file(shop):
