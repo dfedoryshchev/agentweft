@@ -569,9 +569,10 @@ hidden as they are written, never in what the runner compares:
   a settings file git is told to ignore (`.env.local`, `deploy.local.yml`),
   which is read for that and never copied. one in a folder ignored whole is not
   read, and one over a megabyte is not. the value has eight characters or more
-  with a digit or a sign in it, is not a test file's own, and stands in no
-  path of the place: a later leg reads those paths back, so such a value is
-  hidden only where its name stands by it
+  with a digit or a sign in it, is not a test file's own (one git ignores is
+  read in a test folder too), and stands in no path of the place: a later leg
+  reads those paths back, so such a value is hidden only where its name stands
+  by it
 
 two questions, quoted lines or findings that are the same but for two such values
 read the same once hidden, so an answer to one is taken for the other too.

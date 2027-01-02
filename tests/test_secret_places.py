@@ -161,6 +161,21 @@ def test_the_bytes_of_an_ignored_file_are_never_kept(tmp_path):
     assert redact.redact("type " + MARK) == "type <hidden>"
 
 
+@pytest.mark.parametrize("folder", ["api/Shop", "api/Shop.Tests", "api/tests",
+                                    "web/__tests__", "spec"])
+def test_an_ignored_settings_file_is_hidden_whatever_folder_it_is_in(tmp_path,
+                                                                     folder):
+    place = a_place(tmp_path / "repo")
+    put(place, ".gitignore", "*.Local.json" + NL)
+    put(place, folder + "/old.json", "{}")
+    git(place, "add", ".")
+    git(place, "commit", "-qm", "folder")
+    put(place, folder + "/appsettings.Local.json", json.dumps(
+        {"Db": {"Password": MARK}}))
+    snapshot.take(place)
+    assert redact.redact("type " + MARK) == "type <hidden>"
+
+
 def test_the_retros_patch_and_what_it_saves_hold_none(tmp_path):
     set_ = LINE.replace("=", " = '") + "'" + NL
     where = retro_place(tmp_path, {

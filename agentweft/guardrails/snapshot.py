@@ -535,14 +535,16 @@ class Snapshot(object):
             self._hide(rel, data)
         self._hide_ignored()
 
-    def _hide(self, rel, data):
+    def _hide(self, rel, data, ignored=False):
         """have the record hide each secret a loose file sets a name to,
         wherever a test or a step prints it. a test's own made-up values are
-        left: they stand in the ids its tests are found by. so is one that is
-        in the path of the place or of a file: a later leg reads those."""
+        left: they stand in the ids its tests are found by, and git holds
+        those, so a file it is told to ignore (`ignored`) has none. one that
+        is in the path of the place or of a file is left too: a later leg
+        reads those."""
         from agentweft.guardrails import redact
 
-        if isinstance(data, bytes) and not is_test(rel):
+        if isinstance(data, bytes) and (ignored or not is_test(rel)):
             paths = "\n".join([str(self.place), str(self.root), *self.tests,
                                *self.specs, *self.product,
                                *(self.rest or ())])
@@ -573,7 +575,7 @@ class Snapshot(object):
                     continue
             except OSError:
                 continue
-            self._hide(rel, _read(path))
+            self._hide(rel, _read(path), ignored=self.ingit)
 
     def _mine(self, rel):
         return bool(self.own) and rel.startswith(self.own)
