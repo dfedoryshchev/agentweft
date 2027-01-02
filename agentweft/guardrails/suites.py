@@ -102,7 +102,10 @@ STRAYS = "vitest unhandled errors"
 WITHIN = " > "
 LONGEST = 200
 PROLOG = re.compile(r"\s*(?:<\?.*?\?>\s*|<!--.*?-->\s*)*", re.S)
-SPOKE = re.compile(r"\s*[\w.]*(?:Error|Exception)\b|.*\berror [A-Z]+\d+:")
+# `dotnet test` names a failed test on the line before `Error Message:`
+SPOKE = re.compile(r"[Ff]ailed \S.* [\[(](?:< )?\d[\dhms ]{0,20}[hms][\])]$"
+                   r"|\s*[\w.]*(?:Error|Exception)\b(?! Message:)"
+                   r"|.*\berror [A-Z]+\d+:")
 NO_FILE = "no results file"
 REFUSES = " is refused by vitest: "
 ELSEWHERE = "JUNIT report written to "

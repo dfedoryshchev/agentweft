@@ -5,6 +5,7 @@ then green is three readings of that one command.
 """
 import json
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -692,6 +693,59 @@ def test_of_a_build_that_failed_the_error_is_said_and_not_the_last_line():
         "  Determining projects to restore...", line, "Build FAILED.",
         "    1 Error(s)", "", "Time Elapsed 00:00:01.23"])).said == \
         "exit 1 (by exit code). the runner said: " + line
+
+
+VSTEST = """  Shop -> /shop/api/bin/Debug/net10.0/Shop.dll
+Test run for /shop/api/bin/Debug/net10.0/Shop.UnitTests.dll (.NETCoreApp)
+Starting test execution, please wait...
+[xUnit.net 00:00:00.35]     Shop.TotalTests.Is_red [FAIL]
+  {}
+  Error Message:
+   Assert.Equal() Failure: Values differ
+  Stack Trace:
+     at Shop.TotalTests.Is_red() in /shop/api/TotalTests.cs:line 21
+
+Failed!  - Failed:     1, Passed:     2, Skipped:     0, Total:     3
+"""
+TESTING_PLATFORM = """Running tests from /shop/api/bin/Shop.UnitTests.dll (net10.0)
+{}
+  Assert.Equal() Failure: Values differ
+/shop/api/bin/Shop.UnitTests.dll (net10.0) failed with 1 error(s) (649ms)
+Test run completed with non-success exit code: 2
+"""
+
+
+@pytest.mark.parametrize("printed, line", [
+    (VSTEST, "Failed Shop.TotalTests.Is_red [12 ms]"),
+    (VSTEST, "Failed Shop.TotalTests.Sums(a: 1, b: 2) [< 1 ms]"),
+    (VSTEST, "Failed Shop.TotalTests.Is_red [1 s]"),
+    (VSTEST, "Failed Shop.TotalTests.Is_red [2 m]"),
+    (TESTING_PLATFORM, "failed Shop.TotalTests.Is_red (35ms)"),
+    (TESTING_PLATFORM, "failed Shop.TotalTests.Is_red (1m 02s 345ms)")],
+    ids=["vstest", "cases", "seconds", "minutes", "testing platform", "long"])
+def test_of_a_dotnet_test_that_failed_its_name_is_said(printed, line):
+    """in the shapes its two runners print."""
+    assert suites.by_exit(1, printed.format(line)).said == \
+        "exit 1 (by exit code). the runner said: " + line
+
+
+@pytest.mark.parametrize("before", [
+    "failed to fetch fonts (using fallbacks)",
+    "Failed to load an optional plugin (tried 3 times)"])
+def test_a_line_that_only_opens_as_a_failed_test_hides_no_error(before):
+    line = "TypeError: x is not a function"
+    assert suites.by_exit(1, before + NL + line).said == \
+        "exit 1 (by exit code). the runner said: " + line
+
+
+@pytest.mark.parametrize("again", [" (", " [", " (1 ms", " (1 1 1 1 1 1 1 1"])
+def test_a_long_line_that_opens_as_a_failed_test_is_read_at_once(again):
+    """a tool may print the whole source line it failed on. read in the square
+    of its length, this one takes the better part of a minute."""
+    line = "failed x" + again * (80000 // len(again))
+    began = time.monotonic()
+    assert suites.by_exit(1, line + NL + "Error: no").said.endswith("Error: no")
+    assert time.monotonic() - began < 10
 
 
 def test_every_step_is_told_how_the_command_is_read():
