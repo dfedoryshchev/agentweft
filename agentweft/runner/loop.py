@@ -552,7 +552,10 @@ def go(leg):
                                     added=len(trail.closed) - went,
                                     ticketed=getattr(run, "ticketed", ()),
                                     clock=dict(timed, wall=record.data[
-                                        "runner"]["wall_with_retro"]))
+                                        "runner"]["wall_with_retro"]),
+                                    changes=(observed_or_why(lambda: [
+                                        run.tree.changes()])[0]
+                                        or [None])[0])
                 lines = observed_or_why(lambda: manifest.newest_handoff(
                     path.parent).read_text(encoding="utf-8").split(
                         NEWLINE))[0] or lines

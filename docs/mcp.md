@@ -635,7 +635,9 @@ left out), each spec line changed where the operator's answer lets it, as it
 was and is, for a run that got through the last line each gate
 that ran tests printed, whole (`the runner says: ...`) and never added up,
 since one counts cases and another functions, and how many tests the run added
-and changed, five at most by name, and last, for a run that got
+and changed, five at most by name, then what agentweft changed in the project
+beside the change (`decisions.md`, `facts/`), as the head says this run wrote
+it, and last, for a run that got
 through, the first command the handoff gives to see it by hand (`to see it:
 ...`), with no claim beside it and none where its test is gone. none of it
 says that a defect is fixed: the runner has no such word. then under `waits on you:`

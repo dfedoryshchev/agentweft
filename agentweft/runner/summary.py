@@ -1141,6 +1141,66 @@ def run_files(changes):
     return ours, len(before - set(ours))
 
 
+COUNTED_HERE = " (from git, below)"
+OWN_FILES = "; beside them agentweft wrote its own records in the project: "
+OWN_SAID = re.compile(re.escape(OWN_FILES) + r"[^;]*?(?=;|\.?$)")
+
+
+def own_files(changes):
+    """-> what the head adds to its count of files for the runner's own
+    records in the place, which that count leaves out: `decisions.md` and
+    `facts/`, each where git shows this run wrote it; "" for neither."""
+    from agentweft.orchestrate import decisions, facts
+
+    names = []
+    for f in changes.get("files") or []:
+        path = f[0].replace("\\", "/")
+        name = path if path == decisions.FILE else facts.FOLDER + "/"
+        how = (f[3] or "") if len(f) > 3 else ""
+        if is_runners(path) and name not in names and not (
+                BEFORE_RUN in how and BY_RUN not in how):
+            names.append(name)
+    return OWN_FILES + ", ".join(sorted(names)) if names else ""
+
+
+BY_RETRO = ", by the retro"
+LISTED = re.compile(r"- (.+) \+\S+ -\S+ \([^()]*\)(?:, lines .*?)?"
+                    r"( \(by the retro\))?$")
+COMMITS = re.compile(r"(\d+) commits?" + re.escape(COUNTED_HERE))
+
+
+def written_since(lines, changes):
+    """say in the handoff's `lines`, in place, what git shows now, once the
+    retro has written its facts and edits: the runner's own files and how
+    many commits more on the head, and the changed section, with what git
+    status and git log print and each file the head did not count marked as
+    the retro's."""
+    head = next((n for n, l in enumerate(lines) if l.startswith("## ")), 0)
+    for n in range(head):
+        if lines[n].startswith("changed: ") and COUNTED_HERE in lines[n]:
+            line = re.sub(r"; \d+ commits? more" + BY_RETRO, "",
+                          OWN_SAID.sub("", lines[n]))
+            more = len(changes.get("commits") or ()) - int(
+                COMMITS.search(line).group(1))
+            lines[n] = line.replace(COUNTED_HERE, COUNTED_HERE + own_files(
+                changes) + ("; " + budget.plural(more, "commit") + " more"
+                            + BY_RETRO if more > 0 else ""), 1)
+    found = section(lines, "changed")
+    if not found or not changes.get("git"):
+        return
+    end = next((n + 1 for n in range(*found)
+                if lines[n].startswith("- git log")), None)
+    while end and end < found[1] and lines[end].startswith("    "):
+        end += 1
+    if end:
+        was = [m.group(1) for m in map(LISTED.match, lines[found[0]:end])
+               if m and not m.group(2)]
+        now = [(l, LISTED.match(l)) for l in changed_lines(changes)]
+        lines[found[0]:end] = [l + (" (by the retro)" if m and m.group(
+            1) not in was and not is_runners(m.group(1)) else "")
+            for l, m in now]
+
+
 MINUTE = 60
 
 
@@ -3114,7 +3174,7 @@ def _before_edits(lines, passes):
 
 
 def after_retro(path, every, spend, police=None, added=1, ticketed=(),
-                clock=None):
+                clock=None, changes=None):
     """the handoff the retro read, once the retro has run: the retro's pass
     in the retro section with the sums taken again over every pass, the
     cites past a file's end of the `added` passes the retro added at the end
@@ -3128,8 +3188,9 @@ def after_retro(path, every, spend, police=None, added=1, ticketed=(),
     seconds in its wall. a
     broken fact check on the head whose matched file the retro kept a
     nice-to-do on (`ticketed`, the files of its tickets) leaves the head: it
-    is carried by the ticket. a handoff that cannot be read is said and
-    left."""
+    is carried by the ticket. `changes` is `Tree.changes()` read after the
+    retro (`written_since`), None when it was not. a handoff that cannot be
+    read is said and left."""
     try:
         lines = manifest.newest_handoff(Path(path).parent).read_text(
             encoding="utf-8").split("\n")
@@ -3144,6 +3205,8 @@ def after_retro(path, every, spend, police=None, added=1, ticketed=(),
         old = said[-1 if done else 0]
         lines[n] = lines[n][:old.start()] + cost(clock, spend) \
             + lines[n][old.end():]
+    if changes:
+        written_since(lines, changes)
     found = section(lines, "the one decision")
     if found and ticketed:
         first, end = found
@@ -3478,7 +3541,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
         out.append("changed: " + files_said(changes)
                    + ", " + str(len(changes["commits"])) + " commit"
                    + ("" if len(changes["commits"]) == 1 else "s")
-                   + " (from git, below)"
+                   + COUNTED_HERE + own_files(changes)
                    + ("; " + leftred.count(left) if leftred.count(left)
                       else "") + ".")
     else:

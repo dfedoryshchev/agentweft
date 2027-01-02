@@ -268,7 +268,7 @@ def test_what_a_test_run_writes_on_its_own_is_never_the_run_s_change(
     assert rel not in changes["names"]
 
 
-def test_files_dirty_before_the_run_and_the_runner_s_records_are_left_out():
+def test_files_dirty_before_the_run_and_the_runner_s_records_are_not_counted():
     before = summary.BEFORE_RUN
     files = [("README.md", 1, 0, "uncommitted, " + before),
              ("notes.txt", 3, 0, "untracked, " + before),
@@ -280,9 +280,10 @@ def test_files_dirty_before_the_run_and_the_runner_s_records_are_left_out():
         "1 file (calc.py) (and 2 changed before the run)"
     lines = summary.build("f-1", "f", "t", [], changes, [], "1 call")
     assert lines[0] == "# f f-1: done - t. nothing staged, 0 commits"
-    assert any(l.startswith("changed: 1 file (calc.py) (and 2 changed before"
-                            " the run), 0 commits") for l in lines)
-    assert not any("decisions.md" in l for l in lines[:6])
+    [said] = [l for l in lines[:6] if "decisions.md" in l]
+    assert said == ("changed: 1 file (calc.py) (and 2 changed before the run),"
+                    " 0 commits (from git, below)" + summary.OWN_FILES
+                    + "decisions.md.")
 
 
 def test_a_stopped_run_heads_with_where_it_stopped_as_before():

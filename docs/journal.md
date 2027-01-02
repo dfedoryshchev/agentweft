@@ -1095,7 +1095,9 @@ it answers, in order:
   gates and the red-first proof) and the `changed:` line, what git shows
   the run changed: how many files, three by name and how many more
   (`changed: 2 files (calc.py, test_calc.py), 0 commits`), the runner's own
-  records (`decisions.md`, the facts) left out and a file dirty or untracked
+  records (`decisions.md`, `facts/`) not in the count but named after it
+  where the run wrote them (`; beside them agentweft wrote its own records in
+  the project: decisions.md, facts/`), and a file dirty or untracked
   before the run counted apart (`(and 2 changed before the run)`); a place
   that is not a git checkout says so there. a `tooling:` line names each test
   runner's own file the run changed (a `conftest.py`, `pytest.ini`,
@@ -1519,8 +1521,11 @@ five sections are written by the runner alone:
   the change covers (from `git diff --unified=0`; an untracked file is all of
   its lines), then what `git status --short` and `git log --oneline
   <start>..HEAD` print, line for line. "nothing is committed" is a claim about
-  a moment; the two commands' output, taken when the handoff is written, is
-  the record. then a line per `def` or `class` the run added to a python
+  a moment; the two commands' output, taken when the handoff is written and
+  again once the retro has written its facts, is
+  the record; a file the retro changed past the ones the head counts ends on
+  `(by the retro)`, and the head says `1 commit more, by the retro`. then a
+  line per `def` or `class` the run added to a python
   file that is not a test and that nothing in the product's python refers
   to by name, one its own decorator may hand on (a route, a command, a
   handler) left out: `- not called from the product: calc.py:9 def unused, nothing

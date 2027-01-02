@@ -64,6 +64,16 @@ def tests(parts, lines):
                                <= NAMES_MOST else "")]
 
 
+def own(parts):
+    """-> the line on what agentweft itself wrote in the project, in the
+    head's own words: the changed section lists an earlier run's too."""
+    from agentweft.runner import summary
+
+    found = next(filter(None, map(summary.OWN_SAID.search, parts[""])), None)
+    return ["- also changed in the project: " + found.group()[
+        len(summary.OWN_FILES):]] if found else []
+
+
 def shows(record):
     """-> the first command the record gives to see it by hand, none where
     it says that its test is gone or no longer runs."""
@@ -79,7 +89,7 @@ def block(parts, record, completed):
     for a run that got through alone: a stop may stand on a test gone red."""
     lines = record.split("\n")
     ran, how = (tests(parts, lines), shows(record)) if completed else ([], [])
-    out = said(parts) + spec(parts) + ran + how
+    out = said(parts) + spec(parts) + ran + own(parts) + how
     return [DONE] + out if out else []
 
 
