@@ -459,6 +459,12 @@ place of `runner:` and `start:`:
         files: ["api/tests/*.UnitTests/**/*Tests.cs"]
         suite_timeout: 600
 
+a fixture or a project file beside a .NET test is a test's own under `tests/` or in a
+folder of a usual name (`X.Tests/`, `X.UnitTests/`, `X.IntegrationTests/`). in `X/Tests/`,
+`X.Specs/` or `X.Tests.Integration/` it reads as product code, whatever `in:` and
+`files:` say, and a step that writes tests is sent back for it: keep such helpers in a
+folder of a usual name.
+
 green is its exit 0, any other exit is not green, and a program that is not there is
 the machine's fault. nothing else is known of it, so red then green is three readings
 of the whole command: exit 0 as the run starts, not 0 once the tests are written and

@@ -41,7 +41,7 @@ RUNNER_CONFIG = TOOLING_NAMES + (".pytest.ini", "pytest.toml", ".pytest.toml",
                                  "sitecustomize.py", "usercustomize.py",
                                  ".coveragerc")
 
-TEST_PATH = re.compile(r"(^|/)(tests?|spec|__tests__|[^/]+\.Tests?)/"
+TEST_PATH = re.compile(r"(^|/)(tests?|spec|__tests__|[^/]+\.\w*Tests?)/"
                        r"|(^|/)test_[^/]*\.py$"
                        r"|_tests?\.py$|\.(test|spec)\.[cm]?[jt]sx?$"
                        r"|Tests?\.cs$|_test\.go$"

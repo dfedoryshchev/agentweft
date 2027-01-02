@@ -879,11 +879,12 @@ from that commit, one that may hold a secret by its sha256 alone (below;
 file whose content is not what it was is one the run wrote or changed; it
 does not matter whether a step committed it. a test file is one under a test
 path (`tests/`, `test/`, `spec/`, `__tests__/`, or a .NET test project's own
-folder, `X.Tests/` or `X.Test/`) or named like one (`test_x.py`, `x_test.py`, `x.test.ts`, `XTests.cs`), or the snapshot a js
-test keeps beside it (`__snapshots__/x.test.ts.snap`), never one of the
-runner's own `.md` files under `facts/` (`facts/tests/test_x.py.md` is the
-store's, not a test). a python test in it is
-new when its name was not in the file at the start or its code is not what it
+folder by its usual names, `X.Tests/`, `X.Test/`, `X.UnitTests/`,
+`X.IntegrationTests/`) or named like one (`test_x.py`, `x_test.py`,
+`x.test.ts`, `XTests.cs`), or the snapshot a js test keeps beside it
+(`__snapshots__/x.test.ts.snap`), never one of the runner's own `.md` files
+under `facts/` (`facts/tests/test_x.py.md` is the store's, not a test). a
+python test in it is new when its name was not in the file at the start or its code is not what it
 was, and its id is the one pytest takes: `file::name`, `file::Class::name`,
 nested classes included, a class counted when it is named `Test*` or derives
 from a `...TestCase`. a class that only inherits its tests gives the ids it

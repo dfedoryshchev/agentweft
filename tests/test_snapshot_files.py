@@ -91,6 +91,12 @@ def test_a_snapshot_kept_beside_a_test_is_a_test_file(rel, test):
     ("Shop.Api.Tests/Helpers/Build.cs", True),
     ("api/Shop.Test/Shop.Test.csproj", True),
     ("Shop.Tests/appsettings.json", True),
+    ("api/Shop.UnitTests/Fixture.cs", True),
+    ("api/Shop.IntegrationTests/Shop.IntegrationTests.csproj", True),
+    ("Shop.Api.FunctionalTest/Host.cs", True),
+    ("api/Shop.Tests.Integration/Fixture.cs", False),
+    ("api/Shop/Tests/Fixture.cs", False), ("api/Shop.Specs/a.cs", False),
+    ("api/Shop.Latest/a.cs", False), ("api/Shop.Testing/a.cs", False),
     # the folder's name says it, and nothing else does
     ("api/Shop/Shop.Tests.csproj", False), ("Shop.Tests.sln", False),
     ("api/Shop.TestsData/a.cs", False), ("api/ShopTests/Fixture.cs", False),

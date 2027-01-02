@@ -1087,7 +1087,8 @@ def _entry(said, many):
                    " here, as " + p + " would be, so a tests step would fail"
                    " for writing one. a test file's name ends in .test.ts or"
                    " .spec.ts (or .js, .tsx and so on), or a folder over it"
-                   " is test, tests or __tests__, or ends in .Tests"
+                   " is test, tests or __tests__, or ends in .Tests or"
+                   " .UnitTests"
                    for g in globs if not _out_of_place(g)
                    for p in _no_tests(g)[:1])
         bad.extend("files: " + g + " is not read here, so which suite a test"

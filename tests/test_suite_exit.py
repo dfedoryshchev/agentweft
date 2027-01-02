@@ -744,26 +744,29 @@ def test_a_whole_run_on_a_given_failing_test_ends_done(tmp_path, monkeypatch,
     assert "red as given, by exit code" in head
 
 
-@pytest.mark.parametrize("beside, write, counts", [
-    ([("api/Shop.Tests/Fixture.cs", "x")], (CODE, "old discount"), True),
-    ([("api/Shop.Tests/Shop.Tests.csproj", "<P/>")], (CODE, "old discount"),
-     True),
+@pytest.mark.parametrize("folder, beside, write, counts", [
+    ("Shop.Tests", [("api/Shop.Tests/Fixture.cs", "x")],
+     (CODE, "old discount"), True),
+    ("Shop.UnitTests", [("api/Shop.UnitTests/Fixture.cs", "x")],
+     (CODE, "old discount"), True),
+    ("Shop.Tests", [("api/Shop.Tests/Shop.Tests.csproj", "<P/>")],
+     (CODE, "old discount"), True),
     # a green the fixture alone gives shows nothing of the code
-    ([], ("api/Shop.Tests/Fixture.cs", "discount"), False)])
+    ("Shop.Tests", [], ("api/Shop.Tests/Fixture.cs", "discount"), False)])
 def test_the_files_of_a_dotnet_test_project_are_no_product_code(
-        tmp_path, monkeypatch, beside, write, counts):
+        tmp_path, monkeypatch, folder, beside, write, counts):
     web = Web(tmp_path, monkeypatch)
     put(web.place, CODE, "old")
-    put(web.place, "api/Shop.Tests/OldTests.cs", "old")
+    put(web.place, "api/" + folder + "/OldTests.cs", "old")
     git(web.place, "add", ".")
     git(web.place, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
         "-qm", "api")
     (web.tmp / "web.yml").write_text(json.dumps({
         "project": {"name": "shop"}, "tests": [command(
-            files=["api/Shop.Tests/**/*Tests.cs"], run=[
-                sys.executable, STUB, str(tmp_path / "api.txt"),
-                "Shop.Tests"])]}), encoding="utf-8")
-    new = "api/Shop.Tests/TotalTests.cs"
+            files=["api/" + folder + "/**/*Tests.cs"], run=[
+                sys.executable, STUB, str(tmp_path / "api.txt"), folder])]}),
+        encoding="utf-8")
+    new = "api/" + folder + "/TotalTests.cs"
     code, asked = web.run("build-feature", {
         "planner.md": [PLAN], "tester.md": [said(new)],
         "worker.md": ["- " + write[0] + ": discount" + NL],
