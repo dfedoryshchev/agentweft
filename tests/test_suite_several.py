@@ -711,6 +711,20 @@ def test_the_setup_check_looks_in_each_entrys_own_folder(shop):
         "tools/run.py is not in " + str(shop.place / "web"))
 
 
+def test_the_docs_block_of_three_suites_is_one_a_place_bears_out(tmp_path):
+    docs = read(Path(__file__).resolve().parents[1] / "docs/orchestrate.md")
+    at = docs.index("    project:" + NL + "      name: shop" + NL)
+    block = docs[at:docs.index(NL * 2, at)]
+    for file in ("web/src/util/format.test.ts", "api/src/Total.cs",
+                 "api/tests/Shop.UnitTests/TotalTests.cs",
+                 "e2e/tests/order.spec.ts"):
+        put(tmp_path, file, "x")
+    found = suites.declared(project.Held("shop.yml", block))
+    assert [s.name for s in found] == ["web-unit", "api-unit", "e2e"]
+    assert suitegates.unplaced(found, tmp_path) == ""
+    assert suites.unnamed(found, snapshot.take(tmp_path)) == ""
+
+
 def test_the_setup_check_says_what_would_refuse_the_run(shop):
     shop.entries[1]["in"] = "admn"
     line, = doctor.suite_lines(held(*shop.entries), shop.place)

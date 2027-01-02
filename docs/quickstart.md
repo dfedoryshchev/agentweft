@@ -192,8 +192,9 @@ check failed, at the first FAIL line. `--json`
 prints the same checks for a program, the gates' python under
 `gates_python`.
 
-the coding flows' gates run `python -m pytest` in the project, or vitest where
-its project file says so ("a project that is not on pytest", below). a bare
+the coding flows' gates run `python -m pytest` in the project, or vitest or a
+test command of its own where its project file says so ("a project that is not
+on pytest", below). a bare
 `python` (or `python3`, `python3.N`) as a gate's first word starts, by its
 full path, the first of:
 

@@ -451,13 +451,34 @@ suite's own: one that only another suite guards counts where the test, or a help
 may read, names it.
 
 tests on any other runner are named by the command that runs them all, `run:`, in
-place of `runner:` and `start:`:
+place of `runner:` and `start:`. a vitest frontend, a .NET backend and the
+end-to-end tests over both, whole:
 
+    project:
+      name: shop
+    tests:
+      - name: web-unit
+        in: web
+        runner: vitest
+        files: ["web/src/**/*.test.ts", "web/src/**/*.test.tsx"]
+        start: [node, node_modules/vitest/vitest.mjs]
+        control: web/src/util/format.test.ts
+        suite_timeout: 900
       - name: api-unit
         in: api
-        run: [dotnet, test, tests/Application.UnitTests, --no-restore]
-        files: ["api/tests/*.UnitTests/**/*Tests.cs"]
+        run: [dotnet, test, tests/Shop.UnitTests]
+        files: ["api/tests/Shop.UnitTests/**/*Tests.cs"]
         suite_timeout: 600
+      - name: e2e
+        in: e2e
+        when: end                           # after the code step
+        guards: ["web/**", "api/**"]        # what it is started for
+        run: [node, node_modules/@playwright/test/cli.js, test]
+        files: ["e2e/tests/**/*.spec.ts"]
+        suite_timeout: 1800
+
+`files:` name the tests that very command runs and no others: a test it does not take
+in reads as red whenever another one there is.
 
 a fixture or a project file beside a .NET test is a test's own under `tests/` or in a
 folder of a usual name (`X.Tests/`, `X.UnitTests/`, `X.IntegrationTests/`). in `X/Tests/`,

@@ -111,8 +111,10 @@ spec: [TASK.md, docs/architecture.md, docs/api]
 # `start` is how the runner starts here, the runner itself and no npx; the words
 # for one file, the whole suite and a results file are agentweft's to add.
 # `control` is a small test file that passes today: it is run before the first
-# step, and a run whose control is not green is refused with nothing spent. one
-# suite, and vitest is the only runner there is. see docs/orchestrate.md.
+# step, and a run whose control is not green is refused with nothing spent.
+# vitest is the only runner whose results are read. tests on any other are named
+# by the command that runs them all, `run:`, and a project may name several
+# suites, each in its own folder (`in:`). see docs/orchestrate.md.
 #
 # tests:
 #   - name: unit
