@@ -4544,6 +4544,9 @@ def lead_own_decisions(decided, passes, run_id, gates=(), edits=None):
 
 DECIDED_FOR = re.compile(r"^(\S+) decided for (\S+): ")
 NUMBERED = re.compile(r"^\d+\.\s+")
+# what the runner writes after a finding of a step before the one it asks at
+# (`ownpath.to_ask`)
+FOUND_BEFORE = re.compile(r" \(found by (\S+) before (\S+) ran\)$")
 # the lines of the step the head opens "why" with that it had no room for
 DID_MORE = "## did, beside what the head says"
 SUPERSEDED = ("## said by an earlier pass of its step and not repeated by its"
@@ -4906,7 +4909,10 @@ def decided_asks(decided, passes, run_id, gates=(), edits=None):
             p["step"] == asker and (p.get("run") or run_id) == found[0]
             and any(a.needs for a in [p["verbs"]] + list(p.get("asks") or []))
             for p in passes)
-        rung = (asker + (" found it" if found_it else " asked")
+        first = FOUND_BEFORE.search(question)
+        rung = ((first.group(1) if first and first.group(2) == asker
+                 else asker) + " found it" if found_it else asker + " asked")
+        rung = (rung
                 + ", then the lead, " + lead_step
                 + (", after asking the " + consulted.group(1)
                    if consulted else "") + ", decided it")
