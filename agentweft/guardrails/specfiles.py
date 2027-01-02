@@ -167,13 +167,16 @@ def texts_at_start(start):
         if start is not None and start.hashed else []
 
 
-def at_start(start):
+def at_start(start, said=None):
     """-> every spec file as the run found it, each under its path from the
     place, read from the start commit or the snapshot and never from the
-    work tree."""
+    work tree. `said` is {(path, line number): what stands there instead}."""
     if start is None or not start.hashed:
         return NO_START
-    out = ["--- " + rel + "\n" + text.rstrip("\n")
+    said = said or {}
+    out = ["--- " + rel + "\n" + "\n".join(
+        said.get((rel, n), line) for n, line in enumerate(
+            text.rstrip("\n").split("\n"), 1))
            for rel, text in texts_at_start(start)]
     if not out:
         return "(the place had no spec file when the run started)"

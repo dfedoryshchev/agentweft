@@ -1,8 +1,10 @@
 """`acceptance: true` on a flow: one call the runner makes itself after the
 last step of a run that got through, never a step of the route. its model is
 handed the request and the spec as the run found them (the flow's own
-`acceptance.md`), nothing a step wrote or ran, and writes, for each item the
-request asks for, the item's own words and one check under it:
+`acceptance.md`) and what the operator answered in the run, with each spec line
+changed where an answer lets it as it is now, nothing else a step wrote or
+ran, and writes, for each item the request asks for, the item's own words and
+one check under it:
 
     ITEM: "<the request's words, word for word>"
     ```python
@@ -72,6 +74,12 @@ COLLECT = "red, did not collect (exit 2)"
 UNRUN = "could not run"
 HELD = "already held at the run's start"
 REQUEST_HEAD = "the request, as the run was given it:"
+ANSWERS_HEAD = ("what the operator answered in this run, oldest first. each"
+                " settles what it was asked: where the request or a spec line"
+                " says otherwise or leaves it open, the answer holds, and the"
+                " later of two on one thing. write each check so that it holds"
+                " under them. an ITEM still quotes the request above, never an"
+                " answer:")
 
 
 def on(fm):
@@ -394,15 +402,42 @@ def not_run(why):
                   issue="checks not counted: " + why)
 
 
+def answers(run):
+    """-> [(the question, the answer, its stamp)] (`summary.answers_given`) of
+    what the operator answered in this run. left out: a hand-back and the
+    lead's pick under it, and a `request:` answer, whose words are in the
+    request already."""
+    from . import manifest, summary
+
+    folder = getattr(getattr(run, "record", None), "folder", None)
+    if folder is None:
+        return []
+    request = getattr(run, "task_text", None) or ""
+    given = [d for d in run.decided() if not ruling.picked(d)
+             and not ruling.handed_back(ruling.answered(d))
+             and not (ruling.kind_of(ruling.answered(d)) == ruling.REQUEST
+                      and ruling.AMENDED in request)]
+    return summary.answers_given(given, [
+        {"run": leg.name} for leg in manifest.legs(folder)[0]], folder.name)
+
+
 def prompt(run):
     """-> what the call is sent: the flow's own words with the spec as the
-    run found it, then the request. nothing a step wrote, no brief."""
-    from . import prompts
+    run found it, then the request. in a run the operator answered, the
+    answers after it, and in the spec each line changed where an answer lets
+    it as it is now, the old words under it (`ruledspec.as_ruled`): the only
+    words of a step it holds. no brief."""
+    from . import prompts, ruledspec
 
+    ruled = answers(run)
     text = prompts.flow_path(run.flow, STEP).read_text(encoding="utf-8")
-    text = prompts.fill(text, prompts.spec_of(text, run.start))
+    text = prompts.fill(text, prompts.spec_of(
+        text, run.start, ruledspec.as_ruled(run) if ruled else None))
     return (text.rstrip("\n") + "\n\n" + REQUEST_HEAD + "\n\n"
-            + (getattr(run, "task_text", None) or "").rstrip("\n") + "\n")
+            + (getattr(run, "task_text", None) or "").rstrip("\n") + "\n"
+            + ("\n" + ANSWERS_HEAD + "\n\n" + "".join(
+                "- asked: " + q + "\n  answered: " + a + "\n"
+                for q, a, _ in ruled) if ruled else ""))
 
 
 def ask(run, text, used):

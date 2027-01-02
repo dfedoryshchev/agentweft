@@ -952,7 +952,11 @@ it; a flow that says nothing makes no such call). after the last step of a
 run that got through, before the retro, the runner makes one call of its
 own, never a step of the route: its model is handed the flow's
 `acceptance.md` with the spec as the run found it, and the request, never
-the brief or what a step wrote or ran, and writes `ITEM: "<the request's
+the brief or what a step wrote or ran. in a run the operator answered it is
+also handed each answer, which settles what it was asked, and each spec line
+changed where an answer lets it: the line now in its place with the one before,
+or that the file has no such line now, and each time that what binds is what
+the file says now, never that a rule is gone. it writes `ITEM: "<the request's
 words>"` with a fenced test file under it per item. the runner counts the
 items itself (each ITEM whose quote, three words or more, is in the request,
 plus each numbered or bulleted request line no ITEM claims, said as not

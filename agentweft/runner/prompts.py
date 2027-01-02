@@ -31,16 +31,16 @@ def reads_spec(text):
     return SPEC_AT_START in text or SPEC_DIFF in text
 
 
-def spec_of(text, start):
+def spec_of(text, start, said=None):
     """-> {SPEC_AT_START: .., SPEC_DIFF: ..} from the run's start snapshot,
     read as the step is called, {} for a prompt that names neither: a step
     after an edit to the spec gets the spec the edit moved away from, and
-    what moved."""
+    what moved. `said` is as `specfiles.at_start` takes it."""
     if not reads_spec(text):
         return {}
     from agentweft.guardrails import specfiles
 
-    return {SPEC_AT_START: specfiles.at_start(start),
+    return {SPEC_AT_START: specfiles.at_start(start, said),
             SPEC_DIFF: specfiles.diff(start)}
 
 

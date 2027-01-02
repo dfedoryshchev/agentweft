@@ -1,6 +1,7 @@
 """what a run made of the lines of a read-only spec an answer of the
 operator's opened (`Run.spec_opened`), said on its handoff's head."""
 import re
+from collections import Counter
 
 from agentweft.guardrails import specfiles
 
@@ -12,6 +13,53 @@ OPENS = (' an answer that opens with "override:" to a spec conflict that cites'
          " it lets it change, or edit it by hand. it says: ")
 PUT_BACK = ": {} changed it and it was put back." + OPENS
 ASKED = ": a question of {} names it, and it was not changed." + OPENS
+
+
+def changed(run):
+    """-> {(spec file, line number at the start): (the operator's answer in
+    decisions.md that rules the line, the line put in its place, None for
+    none)} for each spec line the run started with that such an answer let
+    change and that did. never one the file still says, and never under the
+    lead's pick or a hand-back: what changed there is the lead's word."""
+    opened, out = run.spec_opened(), {}
+    for rel, was, has in specfiles.changes(getattr(run, "start", None)):
+        before, after = (Counter(l.rstrip() for l in text.split("\n"))
+                         for text in (was, has))
+        for n, line, new in specfiles.lost(was, has):
+            if after[line] and (before[line] == 1 or new is None):
+                continue
+            d = (opened.get((rel, n)) or (run.spec_line_covered(rel, line),))[0]
+            if d is not None and ruling.answered(d) and not (
+                    ruling.picked(d)
+                    or ruling.handed_back(ruling.answered(d))):
+                out[(rel, n)] = (d, new)
+    return out
+
+
+# never that a line's rule is gone, or that the line in its place is the rule:
+# the words may have gone into another line
+BINDS = "; what binds is what the file says now"
+
+
+def lets(d):
+    """-> that the answer `d` lets a line change. never that the line changed
+    on it, or by a step: a run may stop on the change and the answer let it
+    stand, and the operator may edit the file by hand."""
+    return "the operator's answer of " + d.at.strftime(stops.STAMP) \
+        + " lets it change"
+
+
+def as_ruled(run):
+    """-> {(spec file, line number at the start): what is sent for the line in
+    the spec as the run found it} for each line of `changed`: the line now in
+    its place, and the words before."""
+    was = dict(((rel, n), '"' + line.rstrip() + '"') for rel, text in
+               specfiles.texts_at_start(getattr(run, "start", None))
+               for n, line in enumerate(text.split("\n"), 1))
+    return dict((at, ("  (the line " + was[at] + " is no line of " + at[0]
+                      + " now; " if new is None else new + "\n  (in its place"
+                      " before: " + was[at] + ". ") + lets(d) + BINDS + ")")
+                for at, (d, new) in changed(run).items())
 
 
 def named_by(run, passes, removed):
