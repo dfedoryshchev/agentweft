@@ -6,6 +6,7 @@ import json
 import ntpath
 import os
 import sys
+import time
 
 import pytest
 
@@ -117,6 +118,26 @@ def test_the_hook_answers_for_the_place_by_any_name_of_it(
 def test_git_is_refused_in_the_place_by_each_spelling_of_it(
         name, command, cwd):
     assert shellwrite.undoes(command.format(name), cwd, ["D:/repo"])
+
+
+@pytest.mark.parametrize("command, code", [
+    ("git " + "-C ~ " * 4000 + "-C D:/repo stash", 2),
+    ("git " + "-C ~x " * 3300 + "stash", 2),
+    ("git -C D:/other " + "-C ~ " * 60 + "-C x " * 3900 + "stash", 0),
+    ("git " + "-C ~ " * 60 + "checkout " + "x " * 9800, 0)],
+    ids=["home", "a user's home", "folders after home", "words"])
+def test_a_long_command_is_answered_before_the_hook_is_timed_out(command,
+                                                                 code):
+    start = time.process_time()
+    assert shellwrite.decide([shellwrite.PLACE, "D:/repo"], json.dumps({
+        "tool_name": "Bash", "cwd": "D:/repo",
+        "tool_input": {"command": command}}))[0] == code
+    assert time.process_time() - start < 1
+
+
+def test_a_share_by_its_device_name_is_looked_at_once():
+    name = "//?/UNC/host.invalid/s/repo"
+    assert shellwrite.readings(["D:/repo"], name) == [name]
 
 
 @pytest.mark.parametrize("path", [

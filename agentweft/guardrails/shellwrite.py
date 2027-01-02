@@ -1418,26 +1418,29 @@ FEEDERS = {"xargs", "find", "parallel"}
 
 DRIVE_SPELT = re.compile(r"^(?:/(?:(?:proc/)?cygdrive/|mnt/)?([A-Za-z])|"
                          r"(?://[?.]|/\?\?)/(?:.*/)?([A-Za-z]):)(?=/|$)")
-KEPT_DEVICE = re.compile(r"^(?://\?|/\?\?)/")
+KEPT_DEVICE = re.compile(r"^(?:[\\/]{2}\?|[\\/]\?\?)[\\/](?!UNC(?:[\\/]|$))",
+                         re.I)
 
 
 def readings(tops, path):
-    """-> [each path `path` can mean, read from each folder of `tops`], as it
-    is written first. the words do not say who reads them: on windows Git Bash
-    hands git `/d/x` as `D:/x`, PowerShell as a folder `d` of the drive it is
-    on, and `realpath` gives a `//?/` name back as another path than the
-    disk's own."""
-    ways, said = [path], path.replace("\\", "/")
-    if said.startswith("~"):
-        ways.append(os.path.expanduser(path))
-    if PLATFORM == "win32":
+    """-> [`path` as it is written, read from the first folder of `tops`,
+    `path` as a shell or windows can mean it, read from the last]. the words
+    do not say who reads them: on windows Git Bash hands git `/d/x` as `D:/x`,
+    PowerShell as a folder `d` of the drive it is on, and `realpath` gives a
+    `//?/` name back as another path than the disk's own. never more than two:
+    a list that grew with each such word would outlast the hook, and the cli
+    lets a call run then."""
+    meant = path
+    if path.startswith("~"):
+        meant = os.path.expanduser(path)
+    elif PLATFORM == "win32":
+        said = path.replace("\\", "/")
         m = DRIVE_SPELT.match(posixpath.normpath(said)) \
             or DRIVE_SPELT.match(said)
-        if m:
-            ways.append((m[1] or m[2]) + ":" + (m.string[m.end():] or "/"))
-        elif KEPT_DEVICE.match(said):
-            ways.append(KEPT_DEVICE.sub("//./", said))
-    return list(dict.fromkeys(os.path.join(t, w) for t in tops for w in ways))
+        meant = (m[1] or m[2]) + ":" + (m.string[m.end():] or "/") if m \
+            else KEPT_DEVICE.sub("//./", path)
+    return list(dict.fromkeys([os.path.join(tops[0], path),
+                               os.path.join(tops[-1], meant)]))
 
 
 def git_verb(args, cwd, env=None):
@@ -1540,6 +1543,7 @@ def undoes(command, cwd=None, places=()):
     cannot be read."""
     cwd = cwd or os.getcwd()
     found, bodies = segments(command)
+    tops = []
     for words in found:
         name, args = program(words)
         if name in SHELLS:
@@ -1563,11 +1567,11 @@ def undoes(command, cwd=None, places=()):
             env[w.split("=", 1)[0]] = unquoted(w.split("=", 1)[1])
         folders, verb, rest, settings = git_verb(program(call)[1], cwd, env)
         alias = any(s.lower().startswith("alias.") for s in settings)
+        tops = tops or [full(p, cwd) for p in places]
         for where in folders:
             if (alias or throws_away(verb, rest, where, fed)) and (
-                    not places or any(same(where, p, cwd)
-                                      or inside(where, p, cwd)
-                                      for p in places)):
+                    not tops or any(under(at, t) for at in [full(where, cwd)]
+                                    for t in tops)):
                 return " ".join(words)
     return ""
 
