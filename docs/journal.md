@@ -1409,7 +1409,9 @@ it answers, in order:
 then `## full record`, which names `runs/<run-id>/steps/` and
 `steps.jsonl`, and every section in the runner's order: what it needs from
 you (a `NEEDS:` or `REFUSED:` a step wrote, with its cites and options, and on
-any stop what ran, what is left and the command to carry on), what the steps
+any stop what ran, what is left and the command to carry on), what the step
+the head opens "why" with did that the head had no room for (`## did, beside
+what the head says`, only when there is such a line), what the steps
 assumed (each as a question), the open questions the default view does not
 print in full (`## open questions`, when there are any: each wording once
 with the roles that asked it, so a question joined to another by its spec

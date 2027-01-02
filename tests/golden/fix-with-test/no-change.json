@@ -139,6 +139,8 @@
     "whose task says what to change.",
     "ran",
     "  worker.md       <secs>s",
+    "## did, beside what the head says",
+    "- worker: wrote no test: the code already does the ask",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",

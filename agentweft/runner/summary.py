@@ -3610,12 +3610,11 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                            + [p for p, by in later if not by])
     front.argued(found, every)
     later = [(p, by) for p, by in later if by]
-    if last and stopped:
-        why = [(last["role"] + " handed over this before the stop, not taken"
-                " as done:", did_of(every, last["role"]))]
-    elif last:
-        by = (built_by(every) or last)["role"]
-        why = [(by + " did:", did_of(every, by))]
+    teller = last and ((None if stopped else built_by(every)) or last)["role"]
+    if last:
+        why = [(teller + (" handed over this before the stop, not taken as"
+                          " done:" if stopped else " did:"),
+                did_of(every, teller))]
     else:
         why = [(None, ["no step handed over a block, so what was done is"
                        " only what git and the gates show in the full"
@@ -3820,6 +3819,13 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                 out.append("to run again from there")
                 out.append("  " + command)
     out.extend(worktree)
+
+    short = [i for i in did_of(every, teller) if "- " + i not in view
+             and not front.templated(i, spans)] if teller else []
+    if short:
+        out.append("")
+        out.append(DID_MORE)
+        out.extend("- " + teller + ": " + i for i in short)
 
     out.append("")
     out.append("## assumed - tell me if wrong")
@@ -4538,6 +4544,8 @@ def lead_own_decisions(decided, passes, run_id, gates=(), edits=None):
 
 DECIDED_FOR = re.compile(r"^(\S+) decided for (\S+): ")
 NUMBERED = re.compile(r"^\d+\.\s+")
+# the lines of the step the head opens "why" with that it had no room for
+DID_MORE = "## did, beside what the head says"
 SUPERSEDED = ("## said by an earlier pass of its step and not repeated by its"
               " last pass")
 

@@ -44,6 +44,8 @@
     "  planner.md      <secs>s",
     "  tester.md       <secs>s",
     "  tester.md       <secs>s",
+    "## did, beside what the head says",
+    "- tester: wrote no test: the code already does the ask",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",

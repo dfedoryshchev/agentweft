@@ -148,6 +148,8 @@
     "to carry on",
     "  agentweft build-feature --resume build-feature-<run> --answer \"close: the request already holds\"",
     "  agentweft build-feature --resume build-feature-<run> --answer \"override: <the new rule>\"",
+    "## did, beside what the head says",
+    "- tester: wrote no test: the code already does the ask",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
