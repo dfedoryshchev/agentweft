@@ -3297,34 +3297,26 @@ def would_stop(passes):
     return seen
 
 
-# how many of the lines of `leans` the head has room for
 LEANS_MOST = 3
 
 
-def leans(passes, gone=()):
+def leans(passes, moved=0):
     """-> what the newest start-tests line of `passes` says of a test the run
-    was given that passes for the test side alone (`starttests.leaning`),
-    while that is so of the tree the run leaves: nothing once a later go of
-    its step, or a later step, left the tests red, and nothing of a test in
-    `gone`, or whose file is, or that a later gate says did not run."""
-    from agentweft.guardrails.gates.redfirst_gate import NOT_NAMED, SKIPPED
-
-    last = {p.get("step"): n for n, p in enumerate(passes)}
-    at, line = next(((n, g) for n, p in reversed(list(enumerate(passes)))
-                     for g in p.get("gates") or []
-                     if g.get("gate") == starttests.NAME), (None, {}))
-    later = [g for n in last.values() if at is not None and n > at
-             for g in passes[n].get("gates") or []]
-    if at not in last.values() or any(
-            not g.get("ok") and g.get("gate") in trace.HOLDS + (
-                "red-test", "red-first") for g in later):
-        return []
-    off = [w[:-len(s)].strip() for g in later for w in g.get("would") or []
-           for s in (SKIPPED, NOT_NAMED) if w.endswith(s)] + list(gone)
-    said = [w[len(starttests.LEANS):] for w in line.get("would") or []
-            if w.startswith(starttests.LEANS)]
-    return [w for w in said if not {w.partition(" passes ")[0],
-                                    w.partition("::")[0]}.intersection(off)]
+    was given that passed for the test side alone (`starttests.leaning`), as
+    its step left the place, [] when a newer pass of that step has no such
+    line. the place has changed since the first `moved` of them."""
+    newer = set()
+    for n, p in reversed(list(enumerate(passes))):
+        for g in p.get("gates") or []:
+            if g.get("gate") == starttests.NAME:
+                return [] if p["step"] in newer else [
+                    "as " + p["step"] + " left the place, "
+                    + w[len(starttests.LEANS):]
+                    + ("; the place has changed since" if n < moved else "")
+                    for w in g.get("would") or []
+                    if w.startswith(starttests.LEANS)]
+        newer.add(p["step"])
+    return []
 
 
 APART_SAID = re.compile(r"^\d+ calls? \((\d+) on " + re.escape(budget.FOUND)
@@ -3344,7 +3336,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           project_file="", unseen=(), beside_lines=None, beyond=(),
           suites_said=(),
           found_ends=None, own_defect=False, named=((), ()), changed_red=(),
-          empty="", home=False, spec_ruled=()):
+          empty="", home=False, spec_ruled=(), place_moved=False):
     """-> the lines of handoff.md, titled with the run's id: `origin`, the
     id its first leg took, for a leg that carries a run on, else `run_id`.
 
@@ -3399,7 +3391,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     `proof_idle` its tests switched off inside their file (`Order.idle`).
     `unseen` is a line for each test written again once the code was there and
     never seen red (`Order.unseen`), the first of the head, with `leans`
-    under them.
+    under them. `place_moved` is whether the place had changed since the
+    passes of `before` when this leg took them up.
     `shadowed` is every tripwire hit of a run with `police: shadow`, a line
     each, and `police` that run's police section (`police.handoff_lines`),
     empty in any other mode. `told` is a line per passage addressed to an
@@ -3434,7 +3427,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     headed = "# " + flow_name + " " + (origin or run_id) + ": " + ended(
         stopped, unsure, part or own_defect)
     out = [headed, ""]
-    leant = leans(every, proof_gone)
+    leant = leans(every, len(before) if place_moved else 0)
     out.extend(list(unseen) + leant[:LEANS_MOST])
     if leant[LEANS_MOST:]:
         out.append("and " + str(len(leant) - LEANS_MOST) + " more, in the"

@@ -496,6 +496,7 @@ def go(leg):
                               or bool(run.order.skip or run.order.proof),
                               proof=run.order.proof,
                               unseen=run.order.unseen(),
+                              place_moved=getattr(run, "place_moved", False),
                               unproved=unproved,
                               proof_gone=observed_or_why(run.order.gone)[0],
                               proof_idle=observed_or_why(run.order.idle)[0],

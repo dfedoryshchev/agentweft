@@ -1231,6 +1231,7 @@ def set_up(unrecorded):
                                    run.workdir if end_cut else None)
             unread = not (readable(last) and readable(now))
             unmoved = not moved and not unread
+            run.place_moved = bool(moved) and not unread
             if moved and unread:
                 print("the place could not be read through git, then or now,"
                       " so whether it changed since " + pick_up + " stopped"

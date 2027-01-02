@@ -542,7 +542,7 @@ def moved_beside(start, as_left=()):
 
 def leaning(start, tests, cmd=None, timeout=TIMEOUT, as_left=(), keep=None,
             but=()):
-    """-> ([a line for each that passes now for what changed on the test side
+    """-> ([a line for each that passed for what changed on the test side
     alone], [a line for each not known]) for `tests`, ids or files of start
     tests red as the run started. they run on the product as it is now, each
     time in a checkout of its own: with the test side as it was, then, for one
@@ -574,7 +574,7 @@ def leaning(start, tests, cmd=None, timeout=TIMEOUT, as_left=(), keep=None,
                 was, t)} or [t])}):
         said = reds(was, test)
         if said and test not in but and test.partition("::")[0] not in but:
-            red[test] = testlog.hidden(said[0])
+            red[test] = testlog.hidden(said[0])[:200]
     if not red:
         return [], []
     now, why = ran(moved)
@@ -584,24 +584,24 @@ def leaning(start, tests, cmd=None, timeout=TIMEOUT, as_left=(), keep=None,
     files = [start.from_place(rel) for rel in moved]
     by = files[0] if len(files) == 1 else "what changed on the test side (" \
         + ", ".join(files[:5] + ["..."] * bool(files[5:])) + ")"
-    _, specs, product = start.hashes()
-    outside = changed(start.product, product) + changed(start.specs, specs)
+    coded = changed(start.product, start.product_now())
     found, unknown = [], []
     for test, said in red.items():
         if test not in green:
-            unknown.append(not_known(test, why or "a checkout does not show it"
+            unknown.append(not_known(test, why or "a checkout did not show it"
                                      " red with the test files as they were"
-                                     " and green with them as they are now"))
+                                     " and green with them as the step left"
+                                     " them"))
         elif not reds(again or {}, test):
-            unknown.append(not_known(test, late or "it fails now and then with"
-                                     " the test files as they were"))
-        elif outside:
-            found.append(test + " passes only because of " + by + ". with the"
-                         " test files as they were when it failed, the final"
-                         " code still fails it: " + said)
+            unknown.append(not_known(test, late or "it failed now and then"
+                                     " with the test files as they were"))
+        elif coded:
+            found.append(test + " passed only because of " + by + ": with the"
+                         " test files as they were when it failed, that code"
+                         " failed it (" + said + ")")
         else:
-            found.append(test + " passes because of " + by + " alone: no"
-                         " other file outside the test folders changed")
+            found.append(test + " passed because of " + by + " alone: no"
+                         " product file the runner compares had changed")
     return found, unknown
 
 
@@ -614,7 +614,7 @@ def reds(ran, test):
 
 
 def not_known(test, why):
-    return "not known whether the code alone turns " + test + " green: " + why
+    return "not known whether the code alone turned " + test + " green: " + why
 
 
 def ok_line(after):

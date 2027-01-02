@@ -1412,28 +1412,31 @@ records it as a `start-tests` line in `gates.md`:
   the product as it is now, each time in a new checkout: with the test files,
   the conftest.py files and the pytest.ini as the run started, then with them
   as they are now, then as the run started once more. red, then passed, every
-  case of it, then red again, the line passes with `leans-on: <test> passes
-  only because of <file>. with the test files as they were when it failed, the
-  final code still fails it: <assertion>` in `would`, and the handoff opens on
-  it while it is so of the tree the run leaves: not once a later go of that
-  step, or a later step, left the tests red, and not of a test that is gone or
-  that a later gate says did not run. with more than one such file changed it
-  lists them (`what changed on the test side (...)`) and picks none. when the
-  run changed no product file the same runs are made if one of those files
-  changed, and it reads `<test> passes because of <file> alone: no other file
-  outside the test folders changed`. the head names three such tests and
-  counts the rest, which the full record has under tests and checks. anything
-  else is `not known whether the code alone turns <test> green: <why>` on the
-  line and nowhere else: the test does not pass in the second (that checkout
-  may lack what it needs, such as a file git ignores), it is green in the
-  third (`it fails now and then`), a start timed out, or the read itself
-  broke, which never ends the run. a test the run changed itself is the
-  `test-edits` check's, and on a declared suite, which has no replay, and in
-  a place with no start commit nothing is read.
+  case of it, then red again, the line passes with `leans-on: <test> passed
+  only because of <file>: with the test files as they were when it failed,
+  that code failed it (<assertion>)` in `would`. with more than one such file
+  changed it lists them (`what changed on the test side (...)`) and picks
+  none. when the run changed no product file the same runs are made if one of
+  those files changed, and it reads `<test> passed because of <file> alone: no
+  product file the runner compares had changed`. the handoff opens on it with
+  the moment it speaks of, `as <step> left the place, <test> passed ...`, read
+  off the newest pass of that step: one that ran again and had nothing to say
+  takes it off, and nothing else does. on a run carried on over a place that
+  has changed since the leg before stopped it ends `; the place has changed
+  since`. the head names three such tests and counts the rest, which the full
+  record has under tests and checks. anything else is `not known whether the
+  code alone turned <test> green: <why>` on the line and nowhere else: the
+  test does not pass in the second (that checkout may lack what it needs, such
+  as a file git ignores), it is green in the third (`it failed now and then`),
+  a start timed out, or the read itself broke, which never ends the run. a
+  test the run changed itself is the `test-edits` check's, and on a declared
+  suite, which has no replay, and in a place with no start commit nothing is
+  read.
 
-  what it does not see: a file is on the test side by its path, so product
-  data under a `test/`, `tests/` or `spec/` folder is laid out as a test file
-  is, and a fix made there reads as the test side's. pyproject.toml,
+  what it does not see: a .coveragerc, a file git ignores and a file above the
+  place are no files the runner compares, and a product folder named like one
+  of tests (`test/`, `tests/`, `spec/`), its code and its data, is laid out
+  and named as test files are. pyproject.toml,
   setup.cfg and tox.ini are laid out as they are now each time, so a test
   turned green by their pytest options or by a plugin they name is not said.
   a test the code now makes skip is not red there, so it gets no line here;
