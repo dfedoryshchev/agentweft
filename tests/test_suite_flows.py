@@ -754,15 +754,43 @@ def test_a_runner_missing_in_a_runs_own_checkout_is_named_from_its_top(
         "\\\\", "/").replace("\\", "/")
 
 
-@pytest.mark.parametrize("broken", [True, False])
+PACKAGES = ". a checkout made with --worktree holds no installed packages and" \
+    " is gone again: start it without --worktree, in a clone that has them"
+COMMITTED = ". the checkout --worktree made holds what is committed and is" \
+    " gone again: commit a tree whose tests pass, or take out what fails, then" \
+    " start it again"
+BROKEN = "src/broken.test.ts"
+BY_EXIT = {"runner": None, "start": None, "control": None,
+           "run": [sys.executable, "-c", "raise SystemExit(1)"]}
+
+
+@pytest.mark.parametrize("file, how, more, ends", [
+    ("", "", {"start": [sys.executable, "node_modules/vitest/vitest.mjs"]},
+     PACKAGES),
+    (BROKEN, "!load count", {}, PACKAGES),
+    (CONTROL, "!load count", {}, PACKAGES),
+    (BROKEN, "!fail", {}, COMMITTED),
+    (CONTROL, "!fail", {}, COMMITTED),
+    (BROKEN, "!stray", {}, COMMITTED),
+    # an exit does not say whether a test or a package is behind it
+    ("", "", BY_EXIT, COMMITTED + ", or start it without --worktree where a"
+     " package is what is missing: that checkout holds none"),
+    (BROKEN, "!hang", {"suite_timeout": 1}, ". the checkout --worktree made"
+     " holds what is committed and is gone again: commit a tree whose tests end"
+     " in that time, or raise suite_timeout: of the suite in the project file,"
+     " then start it again"),
+    (CONTROL, "!hang", {"timeout": 1}, "or raise timeout: of the suite in the"
+     " project file, then start it again"),
+], ids=["no runner", "not loaded", "control not loaded", "red", "control red",
+        "stray", "by exit", "late", "control late"])
 def test_a_refusal_in_a_runs_own_checkout_names_no_folder_that_is_gone(
-        web, capsys, broken):
+        web, capsys, file, how, more, ends):
     """the checkout --worktree made is taken away with the refusal, and the
-    next start makes another."""
-    if broken:
-        web.declare(start=[sys.executable, "node_modules/vitest/vitest.mjs"])
-    else:
-        put(web.place, "src/broken.test.ts", "!fail")
+    next start makes another. packages are what is missing only where the suite
+    did not start or a file did not load."""
+    web.declare(**more)
+    if file:
+        put(web.place, file, how)
         git(web.place, "add", ".")
         git(web.place, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
             "-qm", "broken")
@@ -771,9 +799,8 @@ def test_a_refusal_in_a_runs_own_checkout_names_no_folder_that_is_gone(
              if l.startswith("refused before")]
     assert code == 1 and asked == []
     assert " pass in " not in line and "worktrees" not in line
-    assert line.endswith(". a checkout made with --worktree holds no installed"
-                         " packages and is gone again: start it without"
-                         " --worktree, in a clone that has them")
+    assert line.endswith(ends)
+    assert ("holds no installed packages" in line) is (ends == PACKAGES)
 
 
 def test_the_projects_ceiling_is_no_word_on_how_long_the_suite_takes(web):

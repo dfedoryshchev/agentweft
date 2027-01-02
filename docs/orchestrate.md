@@ -680,7 +680,9 @@ that is not green, since each step would be sent back for what was red before it
 bug's own failing test is given on a run started with `--continue HEAD` while it is not
 committed, with `--continue <the commit before it>` once it is, or left out until the
 tests step writes it. a checkout made with
-`--worktree` holds no `node_modules`, so it is refused there too. a resumed run
+`--worktree` holds no `node_modules`, so it is refused there too, and the refusal
+says so where the suite did not start or a file did not load; for a test that is
+red there it says to commit a tree whose tests pass or to take out what fails. a resumed run
 finds the place as a step left it: there only a runner that does not run
 refuses, and a control that is not green is printed. with no `control:` the run
 says so and goes on.

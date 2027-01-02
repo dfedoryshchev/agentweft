@@ -42,6 +42,8 @@ NO_REPLAY = "this suite has no replay"
 REFUSED = "refused before any step, nothing is spent: "
 GONE_AGAIN = ". a checkout made with --worktree holds no installed packages" \
     " and is gone again: start it without --worktree, in a clone that has them"
+COMMITTED = ". the checkout --worktree made holds what is committed and is" \
+    " gone again: commit a tree whose tests "
 CARRY = ". a failing test that is there for this very task is given with" \
     " --continue HEAD while it is not committed, and with --continue <the" \
     " commit before it> once it is"
@@ -357,12 +359,28 @@ def began_on(gate, suite, place, carrying, own):
     raise ValueError(
         REFUSED + called + " is not green as it is: " + words
         + ". each step would be sent back for what was there before it" + (
-            GONE_AGAIN if own else ". make `" + typed(suite) + "` pass in "
+            way_out(suite, ran, key("suite_timeout", suite, cmd))
+            if own else ". make `" + typed(suite) + "` pass in "
             + str(suite.at(place)) + (
                 ", or raise " + key("suite_timeout", suite, cmd) if ran.late
                 else ", or take out what fails")
             + ", then start it again"
             + (CARRY if o.state in (suites.RED, suites.LOAD) else "")))
+
+
+def way_out(suite, ran, ceiling):
+    """-> what to do about `ran`, a run of `suite` that is not green in the
+    checkout --worktree made, `ceiling` the key its time is set by. packages
+    are what is missing where it did not start or did not load; an exit alone
+    does not say which."""
+    if ran.late:
+        return COMMITTED + "end in that time, or raise " + ceiling \
+            + ", then start it again"
+    if ran.outcome.state in (suites.BROKE, suites.LOAD):
+        return GONE_AGAIN
+    return COMMITTED + "pass, or take out what fails, then start it again" + (
+        ", or start it without --worktree where a package is what is missing:"
+        " that checkout holds none" if suite.by_exit else "")
 
 
 def unplaced(found, place, resuming=False):
@@ -450,7 +468,7 @@ def control_green(fm, suite, runs, place, resuming, own, cmd=None):
             + (", or raise " + key("timeout", suite, cmd) if ran.late
                else "") \
             + ", then start it again"
-        todo = GONE_AGAIN if own else todo
+        todo = way_out(suite, ran, key("timeout", suite, cmd)) if own else todo
     else:
         said = "the control test " + suite.control + " is no file in " \
             + ("the commit --worktree checked out" if own else str(place))
