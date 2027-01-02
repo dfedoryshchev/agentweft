@@ -182,7 +182,8 @@ def passes(trail, run, fm):
                                                      fm, entry.step)),
                                   entry.ungated, outcome, said,
                                   facts=summary.facts_of(entry.written or {},
-                                                         run.workdir),
+                                                         run.workdir,
+                                                         trail.folder),
                                   writes=summary.writes_of(fm, entry.step),
                                   case=(entry.written or {}).get("case")
                                   or entry.case,

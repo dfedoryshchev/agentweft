@@ -1558,7 +1558,9 @@ five sections are written by the runner alone:
   own complaint or git's, the cli's `(Bash completed with no output)` or a bare `Exit code N`), prints only
   counts or names (an option by any start of its name, `--coun` too), or whose output goes to a file or
   into anything but a reader, holds nothing; nor does another program's line in the call that names the
-  file. a READ line that names a file none of those calls covered is `said, not in its transcript:`. a pass
+  file. a file only a shell command of the pass names to a reader, as the shell-read hook kept it in `shell-reads.jsonl`,
+  follows as `in shell commands, by the files they name:`, and a READ line on it is `said, only named in a shell command:`:
+  what the command printed of it is not claimed. a READ line that names a file none of those calls covered is `said, not in its transcript:`. a pass
   with no transcript says so. last comes `cites past a file's last line:`, each `<file>:<lines>` the step's block named (a VERIFIED item by its claim alone) whose last line is past the end of the file as the place held it when the step answered, before any gate ran (a step that asks, parks or stops on a conflict before its gates is read the same way), with the file's line count, and `after this step, which changed the file` (or `which may have changed the file` when neither the snapshot taken before the step nor git can say) when it changed under the step; a file not in the place is not read. the lead's go at a question is read the same way, with `which may have changed the file`, since the place was last looked at before the step that asked; the retro's cites, read off its whole answer, come once it has run, as a line of their own: `- retro.md cites past a file's last line: ...`.
 - **tests and checks**: each new test's red-first record, ending `- encodes
   TASK.md:12 (patcher)` when a step's line names the test and a spec line.

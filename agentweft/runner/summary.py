@@ -904,10 +904,24 @@ def searched_of(sessions, root=None, earlier=None):
     return out
 
 
-def facts_of(line, root=None):
+def shell_of(sessions, folder):
+    """-> the files of the place the sessions' shell commands name to a
+    reader, as the shell-read hook kept them in the run folder `folder`, each
+    once; a command it refused read nothing, and a whole folder is no file."""
+    from agentweft.guardrails import shellwrite
+
+    out = []
+    for kept in shellwrite.read_refusals(folder, sessions) if folder else ():
+        for path in kept.get("paths") or () if kept.get("observed") else ():
+            if isinstance(path, str) and path != "." and path not in out:
+                out.append(path)
+    return out
+
+
+def facts_of(line, root=None, folder=None):
     """-> a pass's facts from its steps.jsonl line: the retro's fields, and
     what its sessions read and searched, from `root` when the path is under
-    it."""
+    it, and, from the run folder `folder`, what their shell commands name."""
     out = dict((k, line.get(k)) for k in RETRO)
     if out["won"] is None:
         out["won"] = trace.won(line.get("outcome"), line.get("cause"),
@@ -917,6 +931,7 @@ def facts_of(line, root=None):
                     if isinstance(t, dict) and t.get("session"))
     out["read"] = read_of(sessions, root, line.get("continued"))
     out["searched"] = searched_of(sessions, root, line.get("continued"))
+    out["shell"] = shell_of(sessions, folder)
     out["conformance"] = line.get("conformance") or []
     out["past_end"] = line.get("past_end") or []
     if isinstance(line.get("found"), list):
@@ -1082,7 +1097,7 @@ def line_pass(line, folder, roles, fm, root=None):
                              if isinstance(g, dict)]),
                          gate_names(fm, step)),
                   line.get("ungated"), line.get("outcome") or "", said,
-                  facts=facts_of(line, root), writes=writes_of(fm, step),
+                  facts=facts_of(line, root, folder), writes=writes_of(fm, step),
                   case=line.get("case")
                   if isinstance(line.get("case"), dict) else None,
                   went_on=line.get("went_on") or "",
@@ -2862,8 +2877,10 @@ def past_marked(text, counts):
 
 def read_lines(passes):
     """the files and ranges each pass read, from its transcript, and the
-    READ lines the step wrote beside them; a READ line naming a file no call
-    of its transcript printed or searched is marked so, and so is every
+    READ lines the step wrote beside them; a file only a shell command names
+    is said as that, since what the command printed is not read here. a READ
+    line naming a file no call of its transcript printed or searched is
+    marked so, or as named in a shell command, and so is every
     `<file>:<lines>` its block named past the end of the file as the step
     left it (`past_end`)."""
     out = []
@@ -2873,23 +2890,29 @@ def read_lines(passes):
         past = p.get("facts", {}).get("past_end") or []
         if found is None and not said and not past:
             continue
-        if found is None:
-            out.append("- " + at(p) + ": no transcript to read it from")
-        elif found:
-            out.append("- " + at(p) + " read: " + _grouped(found))
-        else:
-            out.append("- " + at(p) + " read no file, by its transcript")
         paths = [path for path, _ in found or []]
         paths.extend(p.get("facts", {}).get("searched") or [])
+        shell = [path for path in p.get("facts", {}).get("shell") or []
+                 if path not in paths]
+        if found is None:
+            out.append("- " + at(p) + ": no transcript to read it from")
+        elif found or shell:
+            out.append("- " + at(p) + " read: " + "; ".join(filter(None, [
+                _grouped(found) if found else "",
+                IN_SHELL + ", ".join(shell) if shell else ""])))
+        else:
+            out.append("- " + at(p) + " read no file, by its transcript")
         for item in said:
-            shown = found is None or _named(item, paths)
-            out.append(("  said: " if shown else
+            out.append(("  said: " if found is None or _named(item, paths) else
+                        "  said, only named in a shell command: "
+                        if _named(item, shell) else
                         "  said, not in its transcript: ") + item)
         if past:
             out.append("  cites past a file's last line: " + _past_said(past))
     return out or [NO_READ]
 
 
+IN_SHELL = "in shell commands, by the files they name: "
 NO_READ = "- no pass has a transcript or a READ line"
 
 
