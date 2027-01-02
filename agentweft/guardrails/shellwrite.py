@@ -1447,8 +1447,10 @@ def git_verb(args, cwd, env=None):
     """-> ([the folders a git call can work in] (`readings`), its verb, the
     words after it, the `-c` settings it carries) of git's arguments `args`;
     the verb "" when there is none. the work tree named by `--work-tree` or
-    GIT_WORK_TREE, else the git folder's parent by `--git-dir` or GIT_DIR, is
-    the folder over `-C`."""
+    GIT_WORK_TREE is the folder over `-C`. with none named and a git folder by
+    `--git-dir` or GIT_DIR, git takes the folder it runs in as the work tree,
+    and one its config names otherwise: that folder and the git folder's
+    parent both count."""
     env = env or {}
     where, k, tree, gitdir, settings = [cwd], 0, None, None, []
     while k < len(args) and unquoted(args[k]).startswith("-"):
@@ -1470,8 +1472,8 @@ def git_verb(args, cwd, env=None):
     if tree:
         where = readings(where, tree)
     elif gitdir:
-        where = [os.path.dirname(w.rstrip("/\\"))
-                 for w in readings(where, gitdir)]
+        where = where + [os.path.dirname(w.rstrip("/\\"))
+                         for w in readings(where, gitdir)]
     if k >= len(args):
         return where, "", [], settings
     return (where, unquoted(args[k]).lower(),
@@ -1504,6 +1506,14 @@ def launched(words):
     return None, False
 
 
+# no branch can be named so: git reads such a word as paths, or for `:/words`
+# as a commit by its message, which the words alone do not tell apart
+PATTERN = re.compile(r"^:|[*?[]")
+# no pattern: what the shell fills in before git reads the word, and the `?`
+# that opens a windows device name
+FILLED = re.compile(r"\$\(.*\)|\$\{.*?\}|`.*?`|^[\\/]+\?+(?=[\\/])", re.S)
+
+
 def throws_away(verb, rest, where, fed):
     """whether git's `verb` with the words `rest` after it, working in
     `where`, drops or hides work in its tree. a checkout of a lone branch, a
@@ -1529,8 +1539,9 @@ def throws_away(verb, rest, where, fed):
         return False
     if fed:
         return True
-    return any(not a.startswith("-") and any(
-        os.path.lexists(p) for p in readings([where], a)) for a in rest)
+    return any(not a.startswith("-") and (PATTERN.search(FILLED.sub("", a))
+               or any(os.path.lexists(p) for p in readings([where], a)))
+               for a in rest)
 
 
 def undoes(command, cwd=None, places=()):

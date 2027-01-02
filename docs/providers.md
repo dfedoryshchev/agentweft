@@ -1275,11 +1275,14 @@ since the runner's record of what a step changed would no longer hold:
 `git stash` (but `stash list`, `stash show` and `stash create`), `git
 restore`, `git reset`, `git clean` (but with `-n` or `--dry-run`), a `git
 checkout` with `--`, `-f` or `-p` or naming a path that is there (`.`
-included), a `git switch` with `-f` or `--discard-changes`, and any git call
+included) or a pattern (a word that opens on `:` or holds `*`, `?` or `[`, so
+`git checkout ':/words'`, a commit by its message, is refused too: name it by
+its id), a `git switch` with `-f` or `--discard-changes`, and any git call
 that sets an alias with `-c alias.<name>`. a checkout of a branch, `-b` /
 `-B`, and a help page pass. it reads git's own options (`-C`, `-c`,
 `--no-pager`, `--work-tree`, `--git-dir`, and GIT_WORK_TREE / GIT_DIR before
-the call, the work tree winning over `-C`), a command handed to a shell by
+the call, the work tree winning over `-C`; with a git folder and no work tree
+named, git works in the folder it runs in, so that counts as well), a command handed to a shell by
 `-c` or a heredoc, and git started by `nice`, `timeout`, `stdbuf`, `ionice`,
 `nohup`, `chrt`, `taskset`, PowerShell's `Start-Process`, `xargs`, `find
 -exec` and `parallel` (the last three may hand a checkout paths it cannot

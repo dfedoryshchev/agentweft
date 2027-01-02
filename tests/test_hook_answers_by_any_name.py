@@ -121,6 +121,34 @@ def test_git_is_refused_in_the_place_by_each_spelling_of_it(
 
 
 @pytest.mark.parametrize("command, code", [
+    ("git checkout '*.py'", 2), ("git checkout *.py", 2),
+    ("git checkout main 'a?.py'", 2), ("git checkout [ab].py", 2),
+    ("git checkout :/", 2), ("git checkout ':(top)a.py'", 2),
+    ("git checkout ':/the words of a commit'", 2),
+    ("git -C D:/other checkout '*.py'", 0),
+    ("git checkout -b x", 0), ("git checkout feature/x", 0),
+    ("git checkout v1.2", 0), ("git checkout HEAD~2", 0),
+    ("git checkout HEAD^", 0), ("git checkout @{u}", 0),
+    ("git checkout 1f3c9ab", 0), ("git checkout ${BRANCH##*/}", 0),
+    ("git checkout $(git branch --list 'x*')", 0),
+    ("git checkout \"$(git branch --list 'x*')\"", 0),
+    ("git checkout `git branch --list x*`", 0),
+    ("git checkout //?/D:/repo/gone.py", 0),
+    ("git --git-dir=D:/other/.git reset --hard", 2),
+    ("git --git-dir D:/other/.git checkout .", 2),
+    ("GIT_DIR=/d/other/.git git stash", 2),
+    ("git -C /d/repo --git-dir=../other/.git clean -fd", 2),
+    ("git -C D:/other --git-dir=.git reset --hard", 0),
+    ("git --git-dir=D:/other/.git --work-tree=D:/other reset --hard", 0),
+    ("git --git-dir=D:/other/.git log", 0)])
+def test_a_checkout_of_a_pattern_and_a_git_folder_elsewhere_are_the_place_s(
+        command, code):
+    assert shellwrite.decide([shellwrite.PLACE, "D:/repo"], json.dumps({
+        "tool_name": "Bash", "cwd": "D:/repo",
+        "tool_input": {"command": command}}))[0] == code
+
+
+@pytest.mark.parametrize("command, code", [
     ("git " + "-C ~ " * 4000 + "-C D:/repo stash", 2),
     ("git " + "-C ~x " * 3300 + "stash", 2),
     ("git -C D:/other " + "-C ~ " * 60 + "-C x " * 3900 + "stash", 0),
