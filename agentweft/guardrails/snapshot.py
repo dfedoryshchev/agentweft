@@ -407,12 +407,14 @@ def text_of(data):
     return data.decode("utf-8", "replace")
 
 
-def names_set(rel, data):
+def names_set(rel, data, ignored=False):
     """-> {(name, which one): secret} for each name the file `rel`, holding
-    `data`, sets to a secret written out (`secretline.values`)."""
+    `data`, sets to a secret written out (`secretline.values`). a word of
+    letters is a test's made-up one there, but in no file git is told to
+    ignore (`ignored`)."""
     from agentweft.guardrails import secretline
 
-    return secretline.values(text_of(data), rel, is_test(rel))
+    return secretline.values(text_of(data), rel, is_test(rel) and not ignored)
 
 
 def secrets_in(rel, data):
@@ -548,7 +550,7 @@ class Snapshot(object):
             paths = "\n".join([str(self.place), str(self.root), *self.tests,
                                *self.specs, *self.product,
                                *(self.rest or ())])
-            for (name, n), value in names_set(rel, data).items():
+            for (name, n), value in names_set(rel, data, ignored).items():
                 if value not in paths:
                     redact.written(value, (rel, name, n))
 
@@ -748,24 +750,27 @@ class Snapshot(object):
             return _git(self.root, "show", self.start + ":" + name,
                         text=False) if self.start else None
 
-        def held_by(own, read):
+        def held_by(own, read, ignored):
             out = names_set(rel, own) if own is not None else {}
             for name in set(k[0] for k in unkept.cut if len(k) == 4):
                 data = read(name)
-                for key, value in (names_set(name, data) if data is not None
-                                   else {}).items():
+                for key, value in (names_set(name, data, ignored)
+                                   if data is not None else {}).items():
                     out.update(((name,) + key + (n,), spelling) for n, spelling
                                in enumerate(redact.spelt(value)))
             return out
 
-        now = held_by(now, lambda name: _read(self.root / name))
-        then = held_by(committed(rel), committed)
-        for held in (now, then, {**then, **now}):
-            text = secretline.filled(pieces, unkept.cut, held)
-            if text is not None and _sha(text.encode("utf-8")) == unkept.sha:
-                unkept.back = text.encode("utf-8")
-                break
-        return unkept.back
+        # whether git was told to ignore the other file then is not kept
+        for ignored in (False, True):
+            here = held_by(now, lambda name: _read(self.root / name), ignored)
+            then = held_by(committed(rel), committed, ignored)
+            for held in (here, then, {**then, **here}):
+                text = secretline.filled(pieces, unkept.cut, held)
+                if text is not None \
+                        and _sha(text.encode("utf-8")) == unkept.sha:
+                    unkept.back = text.encode("utf-8")
+                    return unkept.back
+        return None
 
     def _as_hashed(self, rel, unkept):
         from agentweft.runner import manifest

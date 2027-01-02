@@ -176,6 +176,37 @@ def test_an_ignored_settings_file_is_hidden_whatever_folder_it_is_in(tmp_path,
     assert redact.redact("type " + MARK) == "type <hidden>"
 
 
+@pytest.mark.parametrize("folder", ["api/Shop", "api/Shop.UnitTests"])
+def test_a_login_of_letters_and_a_digit_is_hidden_there_too(tmp_path, folder):
+    place = a_place(tmp_path / "repo")
+    put(place, ".gitignore", "*.Local.json" + NL)
+    put(place, folder + "/old.json", "{}")
+    git(place, "add", ".")
+    git(place, "commit", "-qm", "folder")
+    put(place, folder + "/appsettings.Local.json", json.dumps(
+        {"Password": "Winterfell9"}))
+    snapshot.take(place)
+    assert redact.redact("type Winterfell9") == "type <hidden>"
+
+
+def test_a_file_that_says_an_ignored_login_of_a_test_folder_reads_back(
+        tmp_path):
+    """what stood where a login was cut out is told by which one of the file's
+    names it is, counted the same way each time."""
+    place = a_place(tmp_path / "repo")
+    login, text = "tests/a.local.conf", "type Winterfell9, then " + MARK + NL
+    put(place, ".gitignore", "*.local.conf" + NL)
+    put(place, "tests/b.txt", "x")
+    git(place, "add", ".")
+    git(place, "commit", "-qm", "folder")
+    put(place, login, "DB_PASSWORD=Winterfell9" + NL + "DB_PASSWORD=" + MARK
+        + NL)
+    put(place, "notes.md", text)
+    snapshot.take(place).save(tmp_path / "run")
+    put(place, "notes.md", "gone")
+    assert snapshot.load(tmp_path / "run").before("notes.md") == text.encode()
+
+
 def test_the_retros_patch_and_what_it_saves_hold_none(tmp_path):
     set_ = LINE.replace("=", " = '") + "'" + NL
     where = retro_place(tmp_path, {
