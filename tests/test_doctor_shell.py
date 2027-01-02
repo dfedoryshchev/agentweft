@@ -77,6 +77,37 @@ def test_it_warns_where_there_is_no_full_path_to_give(tmp_path):
                                 " claude")
 
 
+def test_a_session_s_own_shell_with_the_environment_active_is_ok(tmp_path):
+    """doctor asked by a session whose shell lost the environment's folder
+    from PATH: a recorded run was told to activate what was active."""
+    venv = tmp_path / "venv"
+    found = program(venv / "Scripts", "agentweft")
+    system = program(tmp_path / "system", "python")
+
+    def said(env, scripts=venv / "Scripts", **more):
+        return doctor.shell_line(environ(
+            system.parent, MSYSTEM="MINGW64", VIRTUAL_ENV=str(env),
+            **dict({"CLAUDECODE": "1"}, **more)),
+            scripts=scripts, executable=venv / "Scripts" / ("python" + EXE))
+    line = said(venv)
+    assert line.level == doctor.OK
+    assert '"' + found.as_posix() + '"' in line.detail.replace(".EXE", ".exe")
+    assert names(line, venv) and "activate" not in line.detail
+    # the plugin's server and hooks start `agentweft` by name, so a terminal
+    # of the operator's that does not find it starts nothing
+    line = said(venv, CLAUDECODE="")
+    assert line.level == doctor.WARN
+    assert "finds no agentweft on PATH" in line.detail
+    # another environment active, or no full path to give, is as before
+    other = tmp_path / "other"
+    other.mkdir()
+    assert said(other).level == doctor.WARN
+    bad = tmp_path / "a$b"
+    program(bad / "Scripts", "agentweft")
+    assert said(bad, bad / "Scripts").level == doctor.WARN
+    assert "finds no agentweft on PATH" in said(bad, bad / "Scripts").detail
+
+
 def test_no_agentweft_on_path_warns_and_says_what_to_put_there(tmp_path):
     scripts = tmp_path / "venv" / "Scripts"
     program(scripts, "agentweft")

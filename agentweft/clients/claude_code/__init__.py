@@ -26,6 +26,7 @@ class ClaudeCode(Client):
     # Claude Code shows structuredContent as JSON in the tool's box and folds
     # a text result to its first three lines
     folds = True
+    shell_var = "CLAUDECODE"
 
     @classmethod
     def capabilities(cls):

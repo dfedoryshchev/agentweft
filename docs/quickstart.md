@@ -220,7 +220,9 @@ reads the environment of the shell that started Claude Code, so start it from
 the shell where the project's environment is active, or set
 `AGENTWEFT_PYTHON`. doctor's `shell` line names that shell and the
 `agentweft` and `python` a session started from it finds on `PATH`, and
-warns when that `agentweft` is missing or another install's. on Windows, Git
+warns when that `agentweft` is missing or another install's; only in a shell
+Claude Code itself opened is a missing one ok, where agentweft's environment is
+active and the session has its full path. on Windows, Git
 Bash and PowerShell keep `PATH` apart: an environment activated in one is not
 active in the other, so start `claude` from the shell where `agentweft
 doctor` says ok on that line. the session itself types agentweft's full path,

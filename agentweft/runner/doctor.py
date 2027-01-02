@@ -163,11 +163,20 @@ def client_programs():
     return " or ".join(out) or "the client"
 
 
+def in_session(environ):
+    """whether a client adapter core has opened this shell for its session."""
+    from agentweft import clients
+
+    return any(cls.shell_var and environ.get(cls.shell_var)
+               for cls in clients.core())
+
+
 def shell_line(environ=None, scripts=None, executable=None):
     """-> the Line naming the agentweft and the python a client's session
     started from this shell finds on its PATH: a warn when that agentweft is
     none, or another install's than this one (`scripts`, where this
-    install's commands are)."""
+    install's commands are). none is no trouble in a session's own shell,
+    where this install's environment is active and its full path is given."""
     import shutil
     import sysconfig
 
@@ -185,6 +194,16 @@ def shell_line(environ=None, scripts=None, executable=None):
     if not _same(python or executable, executable) or not python:
         pythons = pythons + " on PATH; agentweft itself runs on " \
             + str(executable)
+    own, env = typed.program(scripts), environ.get("VIRTUAL_ENV")
+    if found is None and own and env and in_session(environ) \
+            and _same(env, scripts.parent):
+        # an activated environment whose commands are not on PATH: a session's
+        # own Git Bash, which built PATH again from before the activation
+        return Line(OK, "shell", "the environment agentweft is in is active, "
+                    + env + ", and this shell (" + shell_name(environ) + ")"
+                    " does not find the name alone: a session's own shell"
+                    " builds PATH again. agentweft's server gives the session"
+                    " the full path, " + own)
     if found is None:
         return Line(WARN, "shell", said + " finds no agentweft on PATH"
                     + pythons + ". put " + str(scripts) + " on PATH, or"
@@ -200,7 +219,6 @@ def shell_line(environ=None, scripts=None, executable=None):
     if not environ.get("MSYSTEM") or not before or \
             shutil.which("agentweft", path=before):
         return Line(OK, "shell", said)
-    own = typed.program(scripts)
     said = said + ". the session's own shell does not find the name alone:" \
         " Git Bash builds PATH again there from ORIGINAL_PATH, as it was" \
         " before the environment was activated"

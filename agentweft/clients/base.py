@@ -52,6 +52,9 @@ class Client(object):
     # the usage's words on starting a session in this client, after "then a
     # flow from a terminal, or "; "" for none
     install = ""
+    # the environment variable the client sets in each shell it opens, by
+    # which doctor knows one from the operator's own; "" for none
+    shell_var = ""
 
     @classmethod
     def capabilities(cls):
