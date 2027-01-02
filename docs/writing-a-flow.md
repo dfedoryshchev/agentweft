@@ -250,7 +250,9 @@ the operator's tree free to commit in. a repo of its own under the place is
 read too, once its HEAD or the branch it is on moves: one at most two folders
 down, or a submodule `.gitmodules` names, that was there as the run started,
 the first twenty of them in the first two thousand folders. one deeper, in `node_modules` or in a folder that
-opens on a dot is not looked for, nor is one a step made. `agentweft step`
+opens on a dot is not looked for, nor is one a step made. one whose `.git` file
+names a folder on a network share the place is not on is not read, so that no
+host is asked, and is named on stderr as the run starts. `agentweft step`
 reads the repo the same way: it prints the answer, says the commit on stderr
 and exits 2. in a place outside git only the repos under it are read. a flow
 that asks for `wip` or `squash` there is refused before its first step.

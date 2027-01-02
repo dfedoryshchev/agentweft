@@ -217,6 +217,33 @@ def test_a_repo_whose_git_file_or_head_names_a_share_asks_no_host(
 
 @ON_WINDOWS
 @on_a_share
+def test_a_repo_whose_git_folder_is_on_a_share_is_said_once_not_to_be_watched(
+        tmp_path, asked, capsys, root):
+    modules(tmp_path, "web", "a/b/c/x")
+    for name in ("web", "a/b/c/x"):
+        (tmp_path / name).mkdir(parents=True)
+        (tmp_path / name / ".git").write_text("gitdir: " + root + "/web" + NL,
+                                              encoding="utf-8")
+    a_repo(tmp_path / "api")
+    held = commits.Unmoved(tmp_path)
+    assert [r.name for r in held.inside] == ["api"]
+    [line] = [l for l in capsys.readouterr().err.splitlines()
+              if "network share" in l]
+    assert line == "commits: not watched, since the git folder of each is on" \
+        " a network share: " + str(tmp_path / "web") + ", " \
+        + str(tmp_path / "a" / "b" / "c" / "x") + ". a commit in one is not seen"
+    assert held.said("worker.md") == "" and capsys.readouterr().err == ""
+    assert asked == []
+
+
+def test_a_place_with_no_repo_on_a_share_says_nothing_of_one(tmp_path, capsys):
+    a_repo(tmp_path / "api")
+    commits.repos_in(tmp_path)
+    assert capsys.readouterr().err == ""
+
+
+@ON_WINDOWS
+@on_a_share
 def test_a_transcript_s_read_or_search_on_a_share_asks_no_host(
         tmp_path, asked, root):
     said = root.replace("\\", "/") + "/a.py"

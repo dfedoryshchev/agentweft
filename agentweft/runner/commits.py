@@ -274,15 +274,18 @@ DEEP, LOOKED_IN, REPOS = 2, 2000, 20
 SUBMODULE = re.compile(r"^\s*path\s*=\s*(.+?)\s*$", re.M)
 
 
-def git_folder(where):
+def git_folder(where, away=None):
     """-> the folder git keeps the repo at `where` in, None when there is
     none or `where` is a work tree of another repo, whose branches are that
-    repo's."""
+    repo's. one on a share the place is not on is None too, with `where` put
+    in the list `away`."""
     at = Path(where) / ".git"
     try:
         if at.is_file():
             said = at.read_text(encoding="utf-8")[len("gitdir:"):].strip()
             if other_share(said, where):
+                if away is not None and where not in away:
+                    away.append(where)
                 return None
             at = Path(where) / said
         return at if (at / "HEAD").is_file() and \
@@ -294,7 +297,7 @@ def git_folder(where):
 def repos_in(place):
     """-> the repos under `place`: DEEP folders down, in none that opens on a
     dot nor in node_modules, and wherever its .gitmodules names one."""
-    found, looked, level = [], 0, [Path(place)]
+    found, away, looked, level = [], [], 0, [Path(place)]
     for _ in range(DEEP):
         below = []
         for folder in level:
@@ -310,7 +313,7 @@ def repos_in(place):
             except OSError:
                 continue
             for name in names:
-                (found if git_folder(folder / name) else below).append(
+                (found if git_folder(folder / name, away) else below).append(
                     folder / name)
         level = below
     try:
@@ -321,8 +324,13 @@ def repos_in(place):
         at = Path(place) / rel
         # git writes a path from the top; a whole one names another place,
         # and on a share windows asks the host for it at the first look
-        if at.is_relative_to(place) and at not in found and git_folder(at):
+        if at.is_relative_to(place) and at not in found \
+                and git_folder(at, away):
             found.append(at)
+    if away:
+        print("commits: not watched, since the git folder of each is on a"
+              " network share: " + few([str(p) for p in away])
+              + ". a commit in one is not seen", file=sys.stderr)
     if len(found) > REPOS:
         print("commits: more than " + str(REPOS) + " repo"
               + ("" if REPOS == 1 else "s") + " under " + str(place)
