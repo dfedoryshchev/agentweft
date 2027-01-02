@@ -134,6 +134,12 @@ def test_git_is_refused_in_the_place_by_each_spelling_of_it(
     ("git checkout \"$(git branch --list 'x*')\"", 0),
     ("git checkout `git branch --list x*`", 0),
     ("git checkout //?/D:/repo/gone.py", 0),
+    ("git checkout $branches[0]", 0), ("git checkout $b[-1].Name", 0),
+    ("git checkout $b[$i]", 0), ("git checkout $b?.Name", 0),
+    ("git checkout $(git branch)[0]", 0),
+    ("git checkout ${X:-${Y[0]}}", 0), ("git checkout $b[0]*", 2),
+    ("git checkout '${X}*.py'", 2), ("git checkout \"$DIR/*.py\"", 2),
+    ("git checkout $X[ab].py", 2), ("git checkout \"$(pwd)/*.py\"", 2),
     ("git --git-dir=D:/other/.git reset --hard", 2),
     ("git --git-dir D:/other/.git checkout .", 2),
     ("GIT_DIR=/d/other/.git git stash", 2),
@@ -152,8 +158,11 @@ def test_a_checkout_of_a_pattern_and_a_git_folder_elsewhere_are_the_place_s(
     ("git " + "-C ~ " * 4000 + "-C D:/repo stash", 2),
     ("git " + "-C ~x " * 3300 + "stash", 2),
     ("git -C D:/other " + "-C ~ " * 60 + "-C x " * 3900 + "stash", 0),
-    ("git " + "-C ~ " * 60 + "checkout " + "x " * 9800, 0)],
-    ids=["home", "a user's home", "folders after home", "words"])
+    ("git " + "-C ~ " * 60 + "checkout " + "x " * 9800, 0),
+    ("git checkout '" + "${" * 60000 + "'", 0),
+    ("git checkout '" + "$(" * 60000 + "'", 0)],
+    ids=["home", "a user's home", "folders after home", "words", "braces",
+         "brackets"])
 def test_a_long_command_is_answered_before_the_hook_is_timed_out(command,
                                                                  code):
     start = time.process_time()

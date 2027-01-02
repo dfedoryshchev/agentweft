@@ -1509,9 +1509,13 @@ def launched(words):
 # no branch can be named so: git reads such a word as paths, or for `:/words`
 # as a commit by its message, which the words alone do not tell apart
 PATTERN = re.compile(r"^:|[*?[]")
-# no pattern: what the shell fills in before git reads the word, and the `?`
-# that opens a windows device name
-FILLED = re.compile(r"\$\(.*\)|\$\{.*?\}|`.*?`|^[\\/]+\?+(?=[\\/])", re.S)
+# no pattern: what the shell fills in before git reads the word, powershell's
+# `$b[0].Name` and `$b?.Name` too, and the `?` that opens a windows device
+# name. a `$(` or `${` never closed must not be looked for again from each one,
+# or a long run of them outlasts the hook
+FILLED = re.compile(r"(?:\$\((?:.*\)|.*)|\$\w+)"
+                    r"(?:\??\.\w+|\??\[(?:-?\d+|\$\w+)\])*"
+                    r"|\$\{[^{}]*\}|`.*?`|^[\\/]+\?+(?=[\\/])", re.S)
 
 
 def throws_away(verb, rest, where, fed):
