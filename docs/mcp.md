@@ -629,19 +629,31 @@ run's own `->` into `-&gt;`.
 
 an end comes to `claude-code` with `show` in place of the head and `said`:
 the operator's view of the end, built by a program from the head's own
-sections, never worded by a model: the outcome line; under `waits on you:`
+sections, never worded by a model: the outcome line; under `what was done:`
+the building step's first DID line as its word (`patcher says: ...`, whole or
+left out), each spec line changed where the operator's answer lets it, as it
+was and is, for a run that got through the last line each gate
+that ran tests printed, whole (`the runner says: ...`) and never added up,
+since one counts cases and another functions, and how many tests the run added
+and changed, five at most by name, and last, for a run that got
+through, the first command the handoff gives to see it by hand (`to see it:
+...`), with no claim beside it and none where its test is gone. none of it
+says that a defect is fixed: the runner has no such word. then under `waits on you:`
 what in the head's one decision waits on the operator (not the lead's own
 decisions, nor the operator's answers), a stop saying in the view itself
 what carries it on (`to carry on: <the command>`, once, or `nothing carries
 it on.`), never pointing at a section the view does not show; under `to know:`
 first each decision the lead took in the run, in the head's own words (the
 question, then `its decision: <the answer>`, the operator's to overrule; what
-settled it stays in the handoff), then each part a step left that a later
+settled it stays in the handoff), one on a defect left beside the request
+said only there, where its own line is shown (`beside the request, ticket
+F-0001: <the defect>`), then each part a step left that a later
 step worked after, saying only whether the product code changed after it and
 what the operator changed while the run waited (docs/journal.md, "how a run
-ended"), three at most and one line counting the rest, then the work left
-undone, the doubts, a defect found beside the change, a test left red, a
-spec line or a check the run did not wait on, five of these at most, then one line
+ended"), three at most and one line counting the rest, then a spec line left
+as it was with how it is opened, the work left undone, the doubts, a test left
+red, a spec line or a check the run did not wait on, and last a defect found
+beside the request, by its ticket, five of these at most, then one line
 after the last, `- and <n> more in the handoff`, counting the rest and what
 the head itself left out; then, for a run whose `handoff.md` could not be
 updated, the line that says so and what the run cost (docs/journal.md, "the

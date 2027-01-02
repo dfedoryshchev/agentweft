@@ -125,7 +125,7 @@ session's shell may not find the name. With no path there, type the name.
    the guard refuses any shell line holding those words, in any folder.
 8. At the end (`completed`, `failed`, `cancelled`): print `show` once, as it
    is, every line and blank line, changing nothing and indenting nothing:
-   the outcome line, what waits on the operator, what they must know, and
+   the outcome line, what was done, what waits on the operator, what they must know, and
    the handoff's path. At an end the text under the result's first line is
    `show` itself, with no data around it: print it once, never a second time.
    An end that comes back to your own `run_cancel`, or to a `run_wait` that

@@ -12,9 +12,11 @@ after the data line, in a fence they cannot close (`ask.fenced`), never a
 tag the markdown view would escape."""
 import re
 
+from agentweft.clients.notices import safe
 from agentweft.guardrails import police
 from agentweft.runner import front, stops, taskstate
 
+from . import did
 from .ask import fenced
 
 LED = (front.LED, front.LED_HANDED, front.LED_DEPARTS)
@@ -185,12 +187,14 @@ PROTOCOL = re.compile(r"\b(?:QUESTION|NEEDS|HANDOFF|RECOMMEND|DOUBTS|ASSUMED"
                       + r"\b(?: (?:and|or) " + SHARED + r"\b)* lines?\b")
 
 
-def decided(parts):
+def decided(parts, notes):
     """-> the lines of each decision the lead took in the run, in the head's
-    own words: the question and what was decided, never what settled it."""
+    own words: the question and what was decided, never what settled it. one
+    on a defect that `notes`, the lines shown after it, hold is said there
+    (`did.same`)."""
     out = []
     for e in entries(parts.get(front.OPEN[0]) or []):
-        if e[0].startswith(LED):
+        if e[0].startswith(LED) and not did.same(e[0], notes):
             out += [e[0]] + [l for l in e[1:] if l.startswith(LED_SO)]
     return out
 
@@ -221,10 +225,10 @@ def left_parts(parts):
 
 def known(parts, first=()):
     """-> the head's lines the operator must know of, `first` before them:
-    a defect left on the request's own path, a finding not settled, the work
-    left undone, a doubt, a
-    defect found beside the change, a test
-    left red, a spec line or a check the run did not wait on; at most
+    a defect left on the request's own path, a finding not settled, a spec
+    line left as it was with how it is opened, the work left undone, a
+    doubt, a test left red, a spec line or a check the run did not wait on,
+    and last a defect found beside the request, by its ticket; at most
     NOTES_MOST, then one line after the last counting the rest, the head's
     own counts of what it left out added in, and the command that takes a
     ticket up last. only a doubt or a defect is ever
@@ -233,17 +237,19 @@ def known(parts, first=()):
     from agentweft.runner import leftred, summary
 
     noted = grouped(parts.get(front.OPEN[1]) or [], (front.DOUBTS_LEFT,
-                                                      front.BESIDE_LEFT,
-                                                      front.ONLY_FOUND,
+                                                      front.ONLY_FOUND))
+    apart = grouped(parts.get(front.OPEN[1]) or [], (front.BESIDE_LEFT,
                                                       front.BESIDE_EARLIER))
     own = grouped(parts.get(front.OPEN[1]) or [], (front.OWN_LEFT,
                                                     front.UNSETTLED,
                                                     front.STAY))
-    take_up = [l for l in own + noted if l.startswith("- " + front.TAKE_UP)]
-    own, noted = ([l for l in lines if l not in take_up]
-                  for lines in (own, noted))
-    said = [l for l in noted if PROTOCOL.search(l) and not COUNTED.match(l)]
-    out = list(first) + own
+    take_up = [l for l in own + noted + apart
+               if l.startswith("- " + front.TAKE_UP)]
+    own, noted, apart = ([l for l in lines if l not in take_up]
+                         for lines in (own, noted, apart))
+    said = [l for l in noted + apart
+            if PROTOCOL.search(l) and not COUNTED.match(l)]
+    out = list(first) + own + did.kept(parts)
     out += [l for l in (parts.get(front.LEFT) or []) if l.startswith("- ")]
     out += [l for l in noted if l not in said]
     out += grouped(parts.get(summary.NEEDS) or [], (leftred.LEFT_RED,
@@ -251,6 +257,7 @@ def known(parts, first=()):
     for e in entries(parts.get(front.OPEN[0]) or []):
         if e[0].startswith(UNWAITED):
             out.append(e[0])
+    out += [did.beside(l) for l in apart if l not in said]
     more = len(said) + sum(int(COUNTED.match(l).group(1)) for l in out
                            if COUNTED.match(l)) + sum(
         int(REST.match(l).group(1)) for lines in parts.values()
@@ -285,8 +292,9 @@ def cancelled(parts, waits, unanswered, spent):
     return out + ([SPENT + spent] if spent else [])
 
 
-def view(head, status=None, unanswered=True, spent=""):
-    """-> the blocks under an end's outcome line: what waits on the
+def view(head, status=None, unanswered=True, spent="", record=""):
+    """-> the blocks under an end's outcome line: what was done (`did.block`,
+    read off `record`, the whole handoff, too), then what waits on the
     operator, then what he must know, the lead's decisions first and the
     parts a step left (`left_parts`) next, each its
     label and its lines, none when the head holds neither. a cancelled run
@@ -299,10 +307,12 @@ def view(head, status=None, unanswered=True, spent=""):
     if status == taskstate.CANCELLED:
         notes = known(parts, cancelled(parts, waits, unanswered, spent))
     else:
+        done = did.block(parts, record or "", status == taskstate.COMPLETED)
+        out += [done] if done else []
         if waits:
             out.append([WAITS] + [l for e in waits for l in e])
         notes = known(parts)
-    notes = decided(parts) + left_parts(parts) + notes
+    notes = decided(parts, notes) + left_parts(parts) + notes
     if notes:
         out.append([KNOW] + notes)
     home = front.TAKE_HOME.split("{")[0]
@@ -324,15 +334,16 @@ def ended(result):
         "line") or ""
     seen = result["view"]
     blocks = [[line]] + view(result.get("head"), result.get("status"),
-                             seen.get("unanswered", True), seen.get("spent"))
-    body = "\n\n".join("\n".join(b) for b in blocks)
+                             seen.get("unanswered", True), seen.get("spent"),
+                             result.get("record"))
+    body = safe("\n\n".join("\n".join(b) for b in blocks))
     if result.get("data_marked"):
         out = [data_line(result.get("run")) + "\n" + fenced(body)]
     else:
         out = [body]
     late = seen.get("handoff_late")
     if late:
-        out.append(late)
+        out.append(safe(late))
     path = handoff_of(result)
     if path:
         out.append("handoff: " + path)
@@ -345,7 +356,7 @@ def waiting(result):
     above it for a policed run."""
     said = result.get("said") or ""
     out = [data_line(result.get("run"))] if result.get("data_marked") else []
-    return "\n".join(out + ([fenced(said)] if said else []))
+    return "\n".join(out + ([fenced(safe(said))] if said else []))
 
 
 def render(result):

@@ -564,6 +564,8 @@ def result_of(found, client=None):
             "run": found.get("run"), "status": status,
             "said": cut(own),
             "head": cut(found.get("head")) if status in ENDED else None,
+            "record": left_by(found.get("leg"), "handoff.md")
+            if status in ENDED else None,
             "handoff": seen.get("handoff"), "progress": seen.get("progress"),
             "asking": None, "line": shown(found), "view": seen,
             "data_marked": policed(found)}
