@@ -1847,6 +1847,11 @@ def subjects(toks, k, specs):
     return [path_of(toks[n]) for n in chain]
 
 
+# the sentence an operator is told to open a whole spec file with, one
+# `named_to_change` opens it by wherever it stands in an answer
+OPENS_FILE = "update {file}."
+
+
 def named_to_change(text, specs):
     """-> the spec files, of the paths from the place in `specs`, that a
     sentence of `text` asks to change by naming each by its exact path:

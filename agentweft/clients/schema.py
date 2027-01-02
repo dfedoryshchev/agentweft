@@ -46,13 +46,13 @@ ASKING = shape("asking", [
     "free_text": {"type": "boolean"}, "recommended": {},
     "cites": {"type": "array"}, "notes": WORDS, "later": ANY_TEXT,
     "data_marked": {"type": "boolean"},
-    "named": NAMED,
+    "named": NAMED, "cited": WORDS, "stays": WORDS,
     "recommends": ANY_TEXT,
     "parts": {"type": "array", "items": {
         "type": "object", "additionalProperties": False,
         "x-unknown": "is not a key of a question's part",
         "required": ["title", "named", "recommends"],
-        "properties": {"title": TEXT, "named": NAMED,
+        "properties": {"title": TEXT, "named": NAMED, "cited": WORDS,
                        "recommends": ANY_TEXT}}}},
     "is not a key of an Asking")
 

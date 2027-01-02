@@ -67,6 +67,32 @@ def test_the_start_notice_shows_no_skill_text_and_no_written_out_cr(
     assert "    do it\n    now\n" in said
 
 
+def start_asked(task, answer="start it"):
+    return {"type": "user", "message": {"role": "user", "content": [
+        {"type": "tool_result", "content": "answered"}]},
+        "toolUseResult": {"answers": {
+            "Start f in C:\\x on this task?\nnot small\n\n" + task: answer}}}
+
+
+@pytest.mark.parametrize("shown, sent, differs", [
+    (["fix it\nall of it"], "fix it\r\nall of it\n", False),
+    (["fix it"], "fix it, and the docs", True),
+    (["fix it, and the docs"], "the docs", True),
+    (["another task", "fix it"], "fix it", False),
+    (["fix it", "another task"], "fix it", True), ([], "fix it", False)])
+def test_the_start_notice_says_when_the_task_sent_is_not_the_one_shown(
+        tmp_path, monkeypatch, shown, sent, differs):
+    from agentweft.clients import notices
+
+    monkeypatch.setattr(door.state, "RUNS", tmp_path / "runs")
+    path = transcript(tmp_path / "t.jsonl", [typed_entry(TYPED_1)] + [
+        start_asked(t) for t in shown])
+    said, _ = notice.shown_task({"tool_input": {"flow": "f", "task": sent},
+                                 "transcript_path": str(path)})
+    assert said.startswith(notices.NOT_SHOWN + "\n") == differs, said
+    assert (notices.NOT_SHOWN in said) == differs
+
+
 def test_a_lone_control_character_is_still_written_out(tmp_path):
     path = transcript(tmp_path / "t.jsonl", [typed_entry("a\rb\x1b[2J")])
     said, _ = notice.shown_task({"tool_input": {"flow": "f", "task": "x"},

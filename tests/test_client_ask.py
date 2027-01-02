@@ -22,6 +22,8 @@ NEEDS_Q = ("NEEDS: which colour should the button be?\n"
            "OPTIONS:\n- blue\n- red\n"
            "RECOMMEND: blue, it matches the header\n"
            "SIZE: one line")
+SHOWN_Q = ('which colour should the button be?\n"the button is visible"'
+           " (spec.md:3)")
 
 
 def of(stopped, leads=True, q=None):
@@ -77,7 +79,8 @@ def test_every_shape_goes_round_the_picker(name):
         else picker["answers"]
     assert (2 <= len(labels) <= 4) == ("picker" in ask), name
     assert len(set(labels)) == len(labels)
-    assert picker["question"] == asking["title"]
+    assert picker["question"] == "\n".join(
+        [asking["title"]] + (asking["cited"] if "picker" in ask else []))
     assert "show" not in ask
     reached = set()
     for option in asking["options"]:
@@ -316,7 +319,7 @@ def test_a_claude_code_park_with_elicitation_is_data_with_an_ask_block():
                         False)
     assert got.get("resultType") != "input_required"
     ask = server.unfolded(got)["ask"]
-    assert ask["picker"]["question"] == "which colour should the button be?"
+    assert ask["picker"]["question"] == SHOWN_Q
     assert [(o["label"], o["description"]) for o in ask["picker"][
         "options"]] == [("blue (recommended)",
                          "the step runs again with this answer"),
@@ -357,7 +360,7 @@ def test_a_claude_code_start_with_tasks_is_a_task_whose_question_ends_it(
     assert task["status"] == "completed", task
     assert "inputRequests" not in task
     assert server.unfolded(task["result"])["ask"]["picker"][
-        "question"] == "which colour should the button be?"
+        "question"] == SHOWN_Q
 
 
 def test_a_claude_code_start_without_tasks_keeps_the_bounded_wait(
@@ -373,7 +376,7 @@ def test_a_claude_code_start_without_tasks_keeps_the_bounded_wait(
                            False)
     assert got.get("resultType") != "task"
     assert server.unfolded(got)["ask"]["picker"]["question"] == \
-        "which colour should the button be?"
+        SHOWN_Q
 
 
 def tasked(name):
@@ -429,7 +432,7 @@ def test_a_claude_code_wait_on_a_waiting_run_answers_at_once(monkeypatch):
     got = server.run_wait({"run": "b-1"}, tasked("claude-code"), False)
     assert got.get("resultType") != "task"
     assert server.unfolded(got)["ask"]["picker"]["question"] == \
-        "which colour should the button be?"
+        SHOWN_Q
 
 
 def test_a_claude_code_answer_carries_the_run_on_as_a_new_task(monkeypatch):

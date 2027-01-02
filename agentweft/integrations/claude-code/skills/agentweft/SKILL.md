@@ -51,7 +51,9 @@ session's shell may not find the name. With no path there, type the name.
    was not their ruling. Then ask with AskUserQuestion, every time, before
    every start, built from `run_offer`'s `ask.picker` exactly, as item 7
    builds a picker: its question is `Start <flow> in <place> on this task?`,
-   the sizer's line, and the exact task text you will send, whole; its two
+   the sizer's line, any line on a project file and what the flow gives, then a blank line and the exact task text
+   you will send, whole and word for word: the start notice tells the
+   operator when the task sent is not the one shown. Its two
    options are `start it` (start the run with exactly this task) and `do not
    start` (nothing starts). Words typed under Other are the operator's
    changes: write the task again with them and call `run_offer` again. Start
@@ -85,8 +87,10 @@ session's shell may not find the name. With no path there, type the name.
    While the picker is open, say nothing beyond it: no lean toward an
    answer, no reading of the question, and no other way to answer it. If
    the label that comes back is a
-   key of `ask.picker.then_words`, ask that line in a plain turn and take
-   the operator's next message as their words. Send what came back with
+   key of `ask.picker.then_words`, print what it holds as it is, every
+   line, with nothing of your own before or after it, and end your turn: its
+   last line tells the operator that the run waits for their words. Their
+   next message is those words. Send what came back with
    `run_answer(run, question, picked, words)`: `question` the id the result
    carries beside `ask`, `picked` the answer string
    the picker gave, the label or what the operator typed under Other, and

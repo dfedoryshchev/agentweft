@@ -226,6 +226,13 @@ def test_item_7_prints_a_words_question_as_given_and_never_owns_its_lean():
     assert "ask.words.question` as one line" not in seven
 
 
+def test_item_7_prints_the_follow_up_lines_last_and_whole():
+    seven = " ".join(item(7).split())
+    assert ("key of `ask.picker.then_words`, print what it holds as it is,"
+            " every line, with nothing of your own before or after it, and"
+            " end your turn") in seven
+
+
 def test_item_7_asks_the_picker_as_given_with_no_wording_of_its_own():
     from agentweft.clients.claude_code import ask
     from agentweft.runner import question, ruling

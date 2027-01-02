@@ -113,9 +113,13 @@ run another one started, and a run goes on with its server gone.
   `start it` and `do not start`. a client adapter that asks with a picker
   (`claude-code`) gets it as `ask.picker`, which the session asks as given,
   so the size reaches the operator in the program's words and never in the
-  session's; it is laid out as words under the sizer's line, the header, the
-  options, then the question to the end of the text, never as JSON, which
-  the session would show above the picker. the line counts the change the
+  session's; under the sizer's line stands what the flow gives, in the words
+  of its own promises. it is laid out as words, never as JSON: the header, the
+  options, then the question but for the task, which the session sent and puts
+  under it word for word, so nothing the picker shows stands above it too.
+  the start notice opens on a line of its own when the task sent is not the
+  one the last answered start question ends on, read off the transcript.
+  the line counts the change the
   files hold now, so a file its task has not touched yet is `0 logic
   lines`, and stays `not small`. any other client gets the question and the answers in its
   text, and `size`, `task`, `question` and `options` in the structured
@@ -545,7 +549,24 @@ session's model can call, so the question travels as data: a park inside
 structured half, never as `input_required`, even where the request takes
 form elicitation. `ask.picker` is the picker as the session sends it: the
 question alone as its text (no "asks:", no NEEDS line, nothing the run
-cites or recommends before it), and real answers only: the recommended one
+cites or recommends before it), then the words of each line it cites, the
+file and line after them: `the spec: "<the line>" (SPEC.md:4)` and `the
+request says: "<its sentence>"` for a conflict, where the step quoted one,
+and `also in the spec: ...` for each other line of that spec file the step's
+own reasons cite; none of those once the quoted line no longer reads so at
+its number. it is said to stay as it is unless the answer holds the sentence
+`update SPEC.md.` only where the program knows that: the first stop of a run
+of a `spec_files: read-only` flow whose request does not ask for that file to be
+changed. a line cited
+with no words is read in the run's folder as it is now, and one that cannot
+be read says so with why; a name in the question itself that is no file there
+(a host and its port, a time) gets no line. every word of the picker and of
+an end has its secrets hidden and its control characters written out
+(`notices.safe`). four lines at most, 200 characters each. a cut quote of the
+step's, or a count of its cites left out, says that `agentweft questions
+<run>` holds the whole; a line read in the folder is cut with only its file
+and line after it, and the spec lines there was no room for are named (`the
+step cites too: SPEC.md:9`). then real answers only: the recommended one
 first, its label ending ` (recommended)`, then the other answers the run
 named under its OPTIONS (each sent as the words of the question's reply, so
 the recorded answer is the reply option as before), then the question's
@@ -567,14 +588,18 @@ description). a single value, an answer past five words and a list with no
 such phrase are never answers, so a prose question stays a question in
 words. the reply in words is the picker's own
 free text, and leaving the question is its Esc, so neither is an option;
-`then_words` names the one follow-up line for an answer that needs words
-(override, request, a raise). the picker takes 2 to 4 options: past four the
+`then_words` holds the lines the session prints for an answer that needs
+words (override, request, a raise): what to type, on a spec conflict an
+example whose first sentence, `update SPEC.md.`, opens the rest of the spec
+file whatever the rule after it says, with `without it only SPEC.md:4 may
+change` only where the program knows it, as above, and last that the run is
+waiting for it, typed there and sent with Enter. the picker takes 2 to 4 options: past four the
 named answers that are not recommended are left to the free text; a
 question with fewer than two answers to offer (a pause, a raised cap, a
 reply with nothing named) comes as `ask.words` instead, the question and the
 answers it takes, and `say`, the lines the session prints as they are: the
 question, those answers, the run's RECOMMEND as `the run recommends: <its
-words>`, never as the session's own, and a line telling the operator the next message is the answer
+words>`, never as the session's own, and last that the run is waiting for the answer to be typed there
 (a policed run's lines after the data line, fenced). a question of several
 parts (several NEEDS lines, which the run numbers `NEEDS: 1. `, or one NEEDS
 line that numbers its own parts `(1)` to `(n)`) shows every part: where each

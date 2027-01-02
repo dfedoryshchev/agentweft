@@ -41,6 +41,20 @@ def plain(text):
         else SAID.get(c, "\\x%02x" % ord(c)) for c in text)
 
 
+def safe(value):
+    """-> `value`, words that reach a picker or an end, as they may be shown:
+    each string in it with its secrets hidden (`redact`) and every line of it
+    `plain`; a list or a dict with each of its values so."""
+    from agentweft.guardrails.redact import redact
+
+    if isinstance(value, str):
+        return "\n".join(map(plain, redact(value.replace("\r\n", "\n"))
+                             .split("\n")))
+    if isinstance(value, dict):
+        return dict((k, safe(v)) for k, v in value.items())
+    return [safe(v) for v in value] if isinstance(value, list) else value
+
+
 def digest(text):
     return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
 
@@ -290,13 +304,31 @@ def project_line(named, place):
                                      else None))) + ", where there is one")
 
 
-def start_text(flow, task, mine, place, project=None):
-    """-> the start notice's words: the project file `project` the start
-    names, first so that no cut takes it off, the task (None for a start with
-    none), the operator's last lines `mine` (oldest first, [] when the client
-    cannot read them), the changes already in `place`, cut at SHOWN_MOST."""
+ON_THIS = " on this task?"
+NOT_SHOWN = "the task sent is not the one the start question showed: read it" \
+    " below before the run goes on"
+
+
+def not_shown(asked, task):
+    """whether the last start question in `asked`, the questions the operator
+    answered, oldest first, ends on another text than `task`; False with none
+    to compare: a client that cannot read them says nothing."""
+    start = [q.replace("\r\n", "\n") for q in asked
+             if q.startswith("Start ") and ON_THIS in q.split("\n")[0]][-1:]
+    return bool(start) and task is not None and not start[0].rstrip().endswith(
+        "\n\n" + task.replace("\r\n", "\n").rstrip())
+
+
+def start_text(flow, task, mine, place, project=None, asked=()):
+    """-> the start notice's words: that the task is not the one the question
+    in `asked` showed (`not_shown`) and the project file `project` the start
+    names, first so that no cut takes them off, the task (None for a start
+    with none), the operator's last lines `mine` (oldest first, [] when the
+    client cannot read them), the changes already in `place`, cut at
+    SHOWN_MOST."""
     said = project_line(project, place)
-    lines = [said] if said else []
+    lines = ([NOT_SHOWN] if not_shown(asked, task) else []) + (
+        [said] if said else [])
     lines.append("agentweft will start " + plain(str(flow))
                  + (" on this task, written by the session's model:"
                     if task is not None else " with no task"))
@@ -342,7 +374,7 @@ def held_lines(place):
     """-> (the lines a session opening in `place` is told of the run that
     holds it: working, or waiting on a question, named with the question's
     first line; that run's id or None)."""
-    from agentweft.runner import door, taskstate
+    from agentweft.runner import cited, door, taskstate
 
     from .guard import waits_on
 
@@ -353,6 +385,7 @@ def held_lines(place):
         asks = found.get("questions") or [{}]
         first = str(asks[0].get("text") or "").replace("\r\n", "\n").split(
             "\n")[0]
+        first = cited.headline(asks[0], first)
         lines.append(RUN_LINE + run + " is waiting on "
                      + waits_on(asks[0]) + " in this folder"
                      + (": " + plain(first[:QUESTION_MOST])

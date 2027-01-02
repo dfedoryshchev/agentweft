@@ -531,8 +531,11 @@ def line_of(found):
     if status == taskstate.WORKING:
         return moved(found)
     if status == taskstate.INPUT and found.get("questions"):
-        return "run " + run + " waits on the operator: " + question.shown(
-            found["questions"][0]).split("\n")[0]
+        from agentweft.runner import cited
+
+        q = found["questions"][0]
+        return "run " + run + " waits on the operator: " + cited.headline(
+            q, question.shown(q).split("\n")[0])
     end = str(found.get("outcome") or found.get("head") or "")
     title = str(found.get("head") or "").split("\n")[0]
     if status == taskstate.CANCELLED and end == stops.outcome(
@@ -642,8 +645,13 @@ def asking_of(found, q):
     decide" and why, a folder that refuses an answer from a session), the
     command that answers it later and the data mark; None when it cannot be
     built, which no adapter turns into a picker."""
+    from agentweft.runner import cited
+
     try:
-        out = question.asking(q, found.get("run"))
+        stays = cited.shut(Path(state.RUNS) / str(q.get("id"))) \
+            if q.get("kind") == question.CONFLICT else ()
+        out = question.asking(q, found.get("run"), found.get("place"),
+                              left_by(q.get("id"), q.get("step")), stays)
         notes = [uncited(q)] if not q.get("cites") else []
         why = question.leadless(q)
         if why:
@@ -658,6 +666,16 @@ def asking_of(found, q):
         return out
     except Exception:
         return None
+
+
+def left_by(leg, name):
+    """-> the text of `name` in leg `leg`'s folder, "" when it cannot be
+    read."""
+    try:
+        return (Path(state.RUNS) / str(leg) / str(name)).read_text(
+            encoding="utf-8")
+    except (OSError, ValueError):
+        return ""
 
 
 def asked_as(found, client, can_form):
@@ -1387,20 +1405,37 @@ def offered(flow, place, task, line, held=None):
         if unasked(held, place):
             line = line + "\n" + "\n".join(
                 projectfile.listed(held) + [projectfile.COMES])
+    line = notices.safe(line + gives(flow))
     return ("Start " + flow + " in " + place + " on this task?\n" + line
             + "\n\n" + task)
 
 
-def laid_out(picker):
+def gives(flow):
+    """-> a line of what `flow` gives, in the words of its own promises, so
+    the question says why this flow; "" for one that cannot be read."""
+    from agentweft.runner.config import config
+
+    try:
+        said = " ".join((config(flow).promises.outputs or "").split())
+    except Exception:
+        return ""
+    return "\n" + flow + " gives " + said if said else ""
+
+
+QUESTION_BELOW = "question, every line below, then a blank line and the task," \
+    " word for word as sent:"
+
+
+def laid_out(picker, task):
     """-> the start picker as words, for a client that shows a result's text
-    in the session, where JSON would stand above the picker it holds. the
-    question comes last and runs to the end, so no line of the task can be
-    read as an option or a header."""
+    in the session, where JSON would stand above the picker it holds. `task`
+    is the session's own words, so it is not said back: the operator reads
+    the question once, in the picker."""
     return "\n".join(
         ["ask.picker", "header: " + picker["header"], "options:"]
         + ["- " + o["label"] + ": " + o["description"]
            for o in picker["options"]]
-        + ["question, every line below:", picker["question"]])
+        + [QUESTION_BELOW, picker["question"].removesuffix("\n\n" + task)])
 
 
 def size_line(files, place):
@@ -1498,7 +1533,8 @@ def run_offer(args, params, legacy):
                                             for l, d in START_OPTIONS)
     if getattr(client, "folds", False):
         if "ask" in out:
-            text = text + FOLD + laid_out(out["ask"]["picker"])
+            text = "a start of " + flow + " to ask about; nothing has" \
+                " started" + FOLD + laid_out(out["ask"]["picker"], task)
         return said(text, error=False)
     return {"content": [{"type": "text", "text": text}],
             "structuredContent": out, "isError": False}

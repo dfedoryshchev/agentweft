@@ -14,7 +14,8 @@ data.
 """
 import re
 
-from agentweft.runner import lead, question
+from agentweft.clients.notices import safe
+from agentweft.runner import lead, question, ruling
 
 HEADER = "agentweft"
 MOST = 4
@@ -22,7 +23,7 @@ RECOMMENDED = " (recommended)"
 NAMED = "the step runs again with this answer"
 RUN_SAID = " (the run's words: %s)"
 RECOMMENDS = "the run recommends: "
-NEXT = "the next message is the answer"
+NEXT = "the run is waiting for it: type it here and press Enter"
 # how many questions one AskUserQuestion call takes; a header is at most 12
 # characters
 QUESTIONS = 4
@@ -37,6 +38,16 @@ THEN = {"override": "type the ruling: what changes, and why",
         "request": "type how the request is narrowed",
         "answer": "type the reply",
         "raise": "type the new cap, a whole number"}
+# a sentence with a "no" in it opens nothing, and the operator's own rule may
+# hold one, so the words that open the file stand first, in their own sentence.
+# a `request:` that names the spec file is said back, so that example names none
+FOLLOWS = {
+    question.OVERRIDE: 'for example: "' + ruling.OPENS_FILE
+    + ' <the new rule>"\n'
+    'the first sentence opens every line of {file}',
+    question.REQUEST: 'for example: "the spec is right: <what is left to'
+    ' do>"'}
+WITHOUT = "; without it only {lines} may change"
 
 
 def fenced(text):
@@ -88,6 +99,28 @@ def typed(asking, answer):
     return re.sub(re.escape(RECOMMENDED) + "$", "", label)
 
 
+def follow_up(asking, option):
+    """-> the lines printed once `option`, an answer that needs words, was
+    picked: what to type, for a spec conflict an example with how the rest
+    of the spec file is opened, that it stays shut without that only where
+    the Asking knows it (`stays`), and last that the run waits for it."""
+    from agentweft.guardrails import snapshot
+    from agentweft.runner import cited
+
+    out = [THEN.get(option["id"], "type the words for: " + option["label"])]
+    spec = [ref for ref, _ in cited.spec_lines(asking)
+            if snapshot.is_spec(ref.rpartition(":")[0].replace("\\", "/"))]
+    files = set(ref.rpartition(":")[0] for ref in spec)
+    if spec and option["id"] in FOLLOWS:
+        said = FOLLOWS[option["id"]]
+        if option["id"] == question.OVERRIDE and files <= set(
+                asking.get("stays") or []):
+            said += WITHOUT
+        out.append(said.format(file=spec[0].rpartition(":")[0],
+                               lines=", ".join(spec)))
+    return "\n".join(out + [NEXT])
+
+
 def recommends(words):
     """-> the run's RECOMMEND words when they name an answer, "" when they
     hold none (`none, ask the operator`, `tbd`, a question back): those are
@@ -102,12 +135,12 @@ def worded(asking, answers):
     """-> the question asked in words: its title, the answers it takes, and
     `say`, the lines the session prints as they are: the question, those
     answers, the run's RECOMMEND as the run's where it names an answer, and
-    that the operator's next message is the answer. an option's own label
+    last that the run waits for it to be typed. an option's own label
     (`the lead decides`) is never printed in it: typed, it still maps."""
     lead = [o["label"] for o in asking["options"]
             if o["id"] == question.YOU_DECIDE]
     shown = [a for a in answers if a not in lead]
-    say = [asking["title"]]
+    say = [asking["title"]] + list(asking.get("cited") or [])
     if shown:
         say.append(" / ".join(shown))
     if recommends(asking.get("recommends")):
@@ -128,6 +161,7 @@ def numbered(asking):
             " (" + " / ".join(named) + ")" if named else "") + (
             "; " + RECOMMENDS + recommends(part["recommends"])
             if recommends(part["recommends"]) else ""))
+        say.extend("   " + l for l in part.get("cited") or [])
     if recommends(asking.get("recommends")) and not any(
             recommends(p["recommends"]) for p in parts):
         say.append(RECOMMENDS + recommends(asking["recommends"]))
@@ -163,8 +197,9 @@ def parted(asking):
         labels = [g[0] for g in got]
         if len(got) < 2 or len(got) > MOST or len(set(labels)) != len(labels):
             return "words", numbered(asking)
-        out.append({"question": said_too("%d. %s" % (n, part["title"]), [
-                        g[0] for g in got], part["recommends"]),
+        out.append({"question": under(said_too(
+                        "%d. %s" % (n, part["title"]),
+                        [g[0] for g in got], part["recommends"]), part),
                     "header": HEADED % (n, len(parts)),
                     "options": [{"label": l, "description": d}
                                 for l, d in got], "other": True})
@@ -181,6 +216,11 @@ def said_too(title, labels, words):
     if not words or any(l.endswith(RECOMMENDED) for l in labels):
         return title
     return title + " (" + RECOMMENDS + words + ")"
+
+
+def under(title, asked):
+    """-> `title` with the words of each line `asked` cites under it."""
+    return "\n".join([title] + list(asked.get("cited") or []))
 
 
 def picker(asking):
@@ -200,12 +240,10 @@ def picker(asking):
         return "words", worded(asking, [typed(asking, a) for a in got])
     then = dict((PLAIN.get(o["label"], o["label"])
                  + (RECOMMENDED if o["id"] == asking.get("recommended")
-                    else ""), THEN.get(o["id"], "type the words for: "
-                                       + o["label"]))
-                for o in asking["options"]
+                    else ""), follow_up(asking, o)) for o in asking["options"]
                 if o["words"] == "must" and o["id"] != question.ANSWER)
-    shaped = {"question": said_too(asking["title"], labels,
-                                   asking.get("recommends")),
+    shaped = {"question": under(said_too(asking["title"], labels,
+                                         asking.get("recommends")), asking),
               "header": HEADER,
               "options": [{"label": a[0], "description": a[1]}
                           for a in got], "other": True}
@@ -219,10 +257,11 @@ def ask(asking, can_form):
     question in words where it has fewer than two answers to offer, else the
     form where the request can show one, else data. no Asking, or one that
     cannot be read, is never a picker. the picker is all the session shows
-    of the question: nothing is printed beside it."""
+    of the question: nothing is printed beside it. every word of it is
+    `notices.safe`, and `answer_of` reads the answer against the same."""
     fallback = {"route": "form"} if can_form else {"route": "data"}
     try:
-        got = picker(asking) if isinstance(asking, dict) else None
+        got = picker(safe(asking)) if isinstance(asking, dict) else None
         if got is None:
             return fallback
         return {"route": "picker", got[0]: got[1]}
@@ -286,6 +325,7 @@ def answer_of(asking, said):
     ValueError with no Asking to map onto, or for a part left out."""
     if not isinstance(asking, dict) or not asking.get("options"):
         raise ValueError("no open question to map the answer onto")
+    asking = safe(asking)
     said = said if isinstance(said, dict) else {}
     if said.get("parts") is not None:
         return parts_answer(asking, said["parts"])

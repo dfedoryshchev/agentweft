@@ -575,7 +575,8 @@ def test_claude_code_gets_a_park_inside_the_start_s_wait_as_a_picker(home):
     assert view["status"] == "input_required"
     assert view["ask"]["words"] == {
         "question": "which colour?", "answers": [],
-        "say": "which colour?\nthe next message is the answer"}
+        "say": "which colour?\nthe run is waiting for it: type it here and"
+        " press Enter"}
     said.write_text("done b" + NL, encoding="utf-8")
     sent = c.call("run_answer", run=view["run"], question=view["question"],
                   picked="green")

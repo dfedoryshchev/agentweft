@@ -300,8 +300,9 @@ NUMBER = re.compile(r"^\d+\.\s+")
 
 
 def parts_of(q):
-    """-> [{"title", "named", "recommends"}] of each part of `q` when it
-    asks more than one thing: each `NEEDS: <n>. ` of a numbered ask, or
+    """-> [{"title", "named", "recommends", "cited"}] of each part of `q`,
+    `cited` its own text, "" where the parts share one, when it asks more
+    than one thing: each `NEEDS: <n>. ` of a numbered ask, or
     each of `(1)` to `(n)` in one NEEDS line; `named` as `named` reads it,
     off the part's own OPTIONS, RECOMMEND and words. [] for a question of
     one part, or one words do not answer."""
@@ -311,20 +312,21 @@ def parts_of(q):
         return []
     text = q.get("text") or ""
     if lead.numbers(text):
-        said = [verbs.parse(p) for _, p in sorted(lead.parts(text).items())]
-        asks = [(NUMBER.sub("", v.needs or ""), v.options, v.recommend)
-                for v in said]
+        said = [(p, verbs.parse(p))
+                for _, p in sorted(lead.parts(text).items())]
+        asks = [(NUMBER.sub("", v.needs or ""), v.options, v.recommend, p)
+                for p, v in said]
     else:
         v = verbs.parse(text)
         titles, recs = inline(v.needs), inline(v.recommend)
         if len(recs) != len(titles):
             recs = [None] * len(titles)
-        asks = [(t, [], r) for t, r in zip(titles, recs)]
-    if len(asks) < 2 or not all(t for t, _, _ in asks):
+        asks = [(t, [], r, "") for t, r in zip(titles, recs)]
+    if len(asks) < 2 or not all(a[0] for a in asks):
         return []
     return [{"title": title, "named": named_of(options, title, rec),
-             "recommends": (rec or "").strip()}
-            for title, options, rec in asks]
+             "recommends": (rec or "").strip(), "cited": own}
+            for title, options, rec, own in asks]
 
 
 def named_of(options, words, recommend):
@@ -551,14 +553,21 @@ def listed(part, either):
     return out
 
 
-def asking(q, run):
+def asking(q, run, place=None, page="", stays=()):
     """-> the Asking a client adapter asks `q` of the run `run` with
     (`agentweft/clients/schema.py`): the question alone as its title, the
-    rest as its body, each answer with its effect and whether it takes
-    words, the recommended one as a field, and the answers the run named
-    (`named`). the server adds the notes, the later command and the data
+    rest as its body, under `cited` the words of each line it cites, read in
+    `place` where the step quoted none (`cited.lines`; `page` is that step's
+    answer), each answer with its effect and whether it takes words, the
+    recommended one as a field, the answers the run named (`named`), and
+    `stays`, the spec files it may change only the cited lines of
+    (`cited.shut`). the server adds the notes, the later command and the data
     mark."""
+    from . import cited
+
     title, body = titled(q)
+    said = cited.lines(q, title, place=place, page=page, kept=stays)
+    title = cited.retitled(title, said)
     ids = ids_of(q)
     names = dict((o["id"], o) for o in q["options"])
     return {"v": 1, "run": str(run), "question": str(q["id"]),
@@ -572,9 +581,13 @@ def asking(q, run):
             "recommended": q.get("recommended")
             if q.get("recommended") in ids else None,
             "cites": list(q.get("cites") or []), "notes": [], "later": "",
-            "data_marked": False, "named": named(q),
+            "data_marked": False, "named": named(q), "cited": said,
+            "stays": list(stays),
             "recommends": (verbs.parse(q.get("text") or "").recommend
-                           or "").strip(), "parts": parts_of(q)}
+                           or "").strip(),
+            "parts": [dict(p, cited=cited.lines(q, p["title"], p["cited"],
+                                                place))
+                      for p in parts_of(q)]}
 
 
 def decidable(q):

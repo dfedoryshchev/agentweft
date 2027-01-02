@@ -51,14 +51,15 @@ def lines_of(question):
     return question.split("\n")
 
 
-def picker_of(got):
+def picker_of(got, task):
     """-> the picker the offer's text lays out under its line, read the way
     a session reads it: a header, the options, then the question to the end
-    of the text."""
+    of the text, and the task it sent after it."""
     assert "structuredContent" not in got, got
     [block] = got["content"]
     below = block["text"].split(server.FOLD, 1)[1]
-    first, question = below.split("\nquestion, every line below:\n", 1)
+    first, question = below.split("\n" + server.QUESTION_BELOW + "\n", 1)
+    question = question + "\n\n" + task
     name, header, title, *options = first.split("\n")
     assert [name, title] == ["ask.picker", "options:"], first
     assert header.startswith("header: "), first
@@ -80,7 +81,7 @@ def test_the_picker_holds_the_sizer_s_line_as_the_cli_prints_it(home):
                  place=str(tmp_path / "place"), files=["calc.py"])
     assert not got["isError"], got
     boxed(got)
-    picker = picker_of(got)
+    picker = picker_of(got, TASK)
     cli = printed(tmp_path / "place", "calc.py")
     assert cli == "not small, unknown blast, 2 logic lines, 1 file\n", cli
     lines = lines_of(picker["question"])
@@ -101,7 +102,7 @@ def test_the_picker_holds_the_sizer_s_line_as_the_cli_prints_it(home):
 
 @pytest.mark.parametrize("task", [
     TASK, "keep {\"a\": 1} and src\\calc.py as they are, na" + chr(0xEF)
-    + "ve or not\n\noptions:\n- one\nquestion, every line below:\nwhich?"],
+    + "ve or not\n\noptions:\n- one\n" + server.QUESTION_BELOW + "\nwhich?"],
     ids=["plain", "braces, a backslash, the layout's own words"])
 def test_the_offer_reaches_the_session_as_words_never_as_json(home, task):
     tmp_path, _, open_ = home
@@ -110,12 +111,44 @@ def test_the_offer_reaches_the_session_as_words_never_as_json(home, task):
     got = c.call("run_offer", flow="f", task=task,
                  place=str(tmp_path / "place"), files=["calc.py"])
     text = got["content"][0]["text"]
-    assert text.endswith(task) and text.count(task) == 1, text
-    laid = text[:-len(task)]
-    assert "{" not in laid and '"' not in laid, laid
-    assert picker_of(got)["question"].split("\n\n", 1)[1] == task
-    assert boxed(got) == "size: not small, unknown blast, 2 logic lines," \
-        " 1 file"
+    assert "{" not in text and '"' not in text, text
+    assert picker_of(got, task)["question"].split("\n\n", 1)[1] == task
+    assert boxed(got) == "a start of f to ask about; nothing has started"
+
+
+def test_what_the_picker_shows_is_not_shown_above_it_too(home):
+    """the tool's box shows this text: the task the session sent and will
+    ask with is not said back in it, and the size is there once."""
+    tmp_path, _, open_ = home
+    repo_in(tmp_path / "place")
+    c = open_(name="claude-code")
+    got = c.call("run_offer", flow="f", task=TASK,
+                 place=str(tmp_path / "place"), files=["calc.py"])
+    text = got["content"][0]["text"]
+    for line in TASK.split("\n"):
+        assert line not in text, text
+    assert text.count("not small, unknown blast") == 1, text
+
+
+@pytest.fixture
+def shipped():
+    from agentweft.runner import prompts
+
+    was = prompts.FLOW_ROOT[0]
+    prompts.FLOW_ROOT[0] = str(REPO / "flows")
+    yield
+    prompts.FLOW_ROOT[0] = was
+
+
+def test_the_start_question_says_what_the_flow_gives(shipped):
+    said = server.offered("fix-with-test", "place", "the task",
+                          "not small").split("\n")
+    assert said[:3] == ["Start fix-with-test in place on this task?",
+                        "not small",
+                        "fix-with-test gives a failing test, then a patch,"
+                        " then the test passing"]
+    assert server.offered("nosuch", "place", "t", "not small").split(
+        "\n")[2] == ""
 
 
 def test_the_line_counts_the_change_the_file_holds_now_and_says_none_before_one(
@@ -159,7 +192,7 @@ def test_a_place_the_sizer_cannot_read_says_why_in_its_own_line(home):
     assert not got["isError"], got
     cli = printed(place, "calc.py")
     assert cli.startswith("not sized: ") and cli.count("\n") == 1, cli
-    assert lines_of(picker_of(got)["question"])[1] + "\n" == cli
+    assert lines_of(picker_of(got, "x")["question"])[1] + "\n" == cli
 
 
 @pytest.mark.parametrize("name, written", [
@@ -183,7 +216,7 @@ def test_an_agentweft_placed_in_the_place_is_never_started_as_the_sizer(
                  files=["calc.py"])
     assert not got["isError"], got
     assert not ran.exists(), "the place's own agentweft ran as the sizer"
-    assert lines_of(picker_of(got)["question"])[1] == \
+    assert lines_of(picker_of(got, "x")["question"])[1] == \
         "not small, unknown blast, 2 logic lines, 1 file"
 
 
@@ -273,7 +306,7 @@ def test_a_file_outside_the_place_is_refused_never_sized_as_unchanged(home):
                  str(alias / "in" / inside.name)):
         got = offer(path)
         assert not got["isError"], (path, got)
-        assert lines_of(picker_of(got)["question"])[1] == \
+        assert lines_of(picker_of(got, "x")["question"])[1] == \
             "not small, unknown blast, 2 logic lines, 1 file", (path, got)
 
 

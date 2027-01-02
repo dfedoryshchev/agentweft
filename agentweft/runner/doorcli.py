@@ -6,7 +6,7 @@ import json
 import sys
 import time
 
-from . import door, events, report, taskstate
+from . import cited, door, events, report, taskstate
 
 TAIL = 10
 
@@ -62,7 +62,8 @@ def cmd_status():
         print("spent: " + found["spent"])
     for q in found["questions"]:
         print("waiting on " + q["id"] + " (" + q["kind"] + ", from "
-              + str(q["from"]) + "): " + q["text"].strip().split("\n")[0])
+              + str(q["from"]) + "): " + cited.headline(
+                  q, q["text"].strip().split("\n")[0]))
         print("  answers: " + ", ".join(o["id"] for o in q["options"]))
     if found.get("handoff_late"):
         print(found["handoff_late"])
